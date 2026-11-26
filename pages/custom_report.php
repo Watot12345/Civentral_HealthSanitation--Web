@@ -49,11 +49,11 @@ $assignedDeptSlug = $deptResolver->resolveDepartmentSlug();
 $assignedFacility = trim($_SESSION['facility'] ?? $_SESSION['user']['facility'] ?? '');
 if (empty($assignedFacility)) {
     $assignedFacility = match($assignedDept) {
-        'Health Center Services' => 'Central Health Center',
-        'Sanitation Permits'    => 'South Sanitation Depot',
-        'Immunization & Nutrition' => 'Central Health Center',
-        'Wastewater Services'   => 'South Sanitation Depot',
-        'Health Surveillance'   => 'Central Health Center',
+        'Health Center Services' => 'Caloocan City Health Department (North & South Health Centers)',
+        'Sanitation Permits'    => 'Caloocan City Environmental Sanitation Division',
+        'Immunization & Nutrition' => 'Caloocan City NIP & Nutrition Division',
+        'Wastewater Services'   => 'Caloocan City Wastewater & Septage Management Office',
+        'Health Surveillance'   => 'Caloocan City Epidemiology & Surveillance Unit (CESU)',
         default => 'All Departments & Facilities'
     };
 }
@@ -61,14 +61,14 @@ if (empty($assignedFacility)) {
 // Export Formats
 $exportFormats = [
     'pdf' => 'PDF Document (.pdf)',
-    'word' => 'Word Document (.docx)'
+    'csv' => 'CSV Spreadsheet (.csv)'
 ];
 
 // Available report types per role tier
 $availableReportTypes = [];
 if ($isAdmin) {
     $availableReportTypes = [
-        'unified'       => 'Unified Global Report (All Modules)',
+        'unified'       => 'All Reports (All Modules)',
         'health_center' => 'Health Center Services',
         'sanitation'    => 'Sanitation Permits',
         'immunization'  => 'Immunization & Nutrition',
@@ -217,4 +217,3 @@ if ($isAdmin) {
     };
 </script>
 <script src="../assets/js/pages/custom_report.js?v=<?= time() ?>"></script>
-

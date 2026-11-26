@@ -247,17 +247,11 @@ class Payment
      */
     public function getFeeStructure(): array
     {
-        // This could be from a database table or configuration
+        // Generic citizen-focused PD 856 sanitation permit fee schedule (3 categories)
         return [
-            ['category' => 'Food Establishment', 'base_fee' => 1500.00, 'inspection_fee' => 500.00, 'total' => 2000.00],
-            ['category' => 'Market Vendor', 'base_fee' => 800.00, 'inspection_fee' => 300.00, 'total' => 1100.00],
-            ['category' => 'Bakery', 'base_fee' => 1200.00, 'inspection_fee' => 400.00, 'total' => 1600.00],
-            ['category' => 'Recreational Facility', 'base_fee' => 2000.00, 'inspection_fee' => 600.00, 'total' => 2600.00],
-            ['category' => 'Retail Store', 'base_fee' => 1000.00, 'inspection_fee' => 350.00, 'total' => 1350.00],
-            ['category' => 'Pharmacy', 'base_fee' => 1800.00, 'inspection_fee' => 500.00, 'total' => 2300.00],
-            ['category' => 'Agricultural', 'base_fee' => 900.00, 'inspection_fee' => 300.00, 'total' => 1200.00],
-            ['category' => 'Office/Commercial', 'base_fee' => 2500.00, 'inspection_fee' => 700.00, 'total' => 3200.00],
-            ['category' => 'Hotel/Lodging', 'base_fee' => 3000.00, 'inspection_fee' => 800.00, 'total' => 3800.00],
+            ['category' => 'Food & Water Establishment', 'base_fee' => 1500.00, 'inspection_fee' => 500.00, 'total' => 2000.00],
+            ['category' => 'Personal Care & Service', 'base_fee' => 1000.00, 'inspection_fee' => 400.00, 'total' => 1400.00],
+            ['category' => 'Non-Food / Public Accommodation', 'base_fee' => 1200.00, 'inspection_fee' => 400.00, 'total' => 1600.00],
         ];
     }
 

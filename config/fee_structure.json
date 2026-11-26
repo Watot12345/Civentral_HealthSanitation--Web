@@ -1,50 +1,56 @@
 [
     {
-        "category": "Desludging (Residential)",
-        "base_fee": 1200.00,
-        "per_unit": null,
-        "description": "Standard residential desludging service"
-    },
-    {
-        "category": "Desludging (Commercial)",
-        "base_fee": 2000.00,
-        "per_unit": null,
-        "description": "Commercial establishment desludging"
-    },
-    {
-        "category": "Septic Tank Inspection",
-        "base_fee": 800.00,
-        "per_unit": null,
-        "description": "Complete septic tank inspection"
-    },
-    {
-        "category": "Septic Tank Maintenance",
+        "category": "Residential",
         "base_fee": 1500.00,
         "per_unit": null,
-        "description": "Regular maintenance service"
+        "description": "Residential septic tank desludging & environmental sanitation fee (Caloocan City Revenue Code)"
     },
     {
-        "category": "Installation (New Tank)",
-        "base_fee": 5000.00,
+        "category": "Commercial",
+        "base_fee": 3500.00,
         "per_unit": null,
-        "description": "New septic tank installation"
+        "description": "Commercial establishment septic tank desludging & wastewater compliance fee"
     },
     {
-        "category": "Emergency Service",
-        "base_fee": 2500.00,
+        "category": "Industrial",
+        "base_fee": 6000.00,
         "per_unit": null,
-        "description": "Emergency call-out service"
+        "description": "Industrial facility high-capacity desludging & wastewater regulatory fee"
     },
     {
-        "category": "Pipe Inspection",
-        "base_fee": 600.00,
+        "category": "Institutional (Public/LGU)",
+        "base_fee": 0.00,
         "per_unit": null,
-        "description": "CCTV pipe inspection"
+        "description": "Public schools, barangay halls, health centers & LGU facilities (Exempt per Local Revenue Code)"
     },
     {
-        "category": "Wastewater Treatment",
-        "base_fee": 3000.00,
+        "category": "Septic Tank Desludging (Residential)",
+        "base_fee": 1500.00,
         "per_unit": null,
-        "description": "Wastewater treatment service"
+        "description": "Standard LGU residential septic tank desludging service"
+    },
+    {
+        "category": "Septic Tank Desludging (Commercial/Industrial)",
+        "base_fee": 3500.00,
+        "per_unit": null,
+        "description": "Commercial/industrial establishment septic tank desludging"
+    },
+    {
+        "category": "Septic Tank Compliance Inspection",
+        "base_fee": 800.00,
+        "per_unit": null,
+        "description": "PD 856 Ch. XVII septic tank sanitary compliance inspection"
+    },
+    {
+        "category": "Wastewater / Grease Trap Inspection",
+        "base_fee": 800.00,
+        "per_unit": null,
+        "description": "Commercial wastewater & grease trap regulatory inspection"
+    },
+    {
+        "category": "LGU Public Facility Desludging",
+        "base_fee": 0.00,
+        "per_unit": null,
+        "description": "Exempt LGU public facility desludging service"
     }
 ]

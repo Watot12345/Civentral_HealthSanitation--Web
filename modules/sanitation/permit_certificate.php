@@ -50,7 +50,7 @@ if (!$permit && $permitId > 0) {
 $businessName = $permit['business_name'] ?? ($permit['applicant'] ?? 'Commercial Establishment');
 $ownerName = $permit['owner_name'] ?? ($permit['applicant'] ?? 'Authorized Business Owner');
 $permitNumber = $permit['permit_id'] ?? ('SP-' . date('Y') . '-' . str_pad((string)($permit['id'] ?? 1), 4, '0', STR_PAD_LEFT));
-$businessType = $permit['business_type'] ?? 'Food Establishment & Services';
+$businessType = $permit['business_type'] ?? 'Food & Water Establishment';
 $address = $permit['address'] ?? ($permit['barangay'] ?? 'City Municipality, Philippines');
 $fee = number_format((float)($permit['fee'] ?? 500), 2);
 $issuedDate = !empty($permit['approved_date']) ? date('F d, Y', strtotime($permit['approved_date'])) : date('F d, Y');

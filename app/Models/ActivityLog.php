@@ -173,7 +173,7 @@ class ActivityLog
             'ip_address' => $detectedIp,
             'device'     => $detectedDevice,
             'status'     => $extra['status'] ?? null,
-            'created_at' => date('Y-m-d H:i:s')
+            'created_at' => (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d\TH:i:sP')
         ];
 
         if (!empty($extra['user_id']) || !empty($_SESSION['user_id'])) {
@@ -279,7 +279,7 @@ class ActivityLog
 
                 $errors[] = [
                     'id'          => 'ERR-' . sprintf('%03d', $log['id'] ?? rand(100, 999)),
-                    'timestamp'   => $log['created_at'] ?? date('Y-m-d H:i:s'),
+                    'timestamp'   => $log['created_at'] ?? (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d\TH:i:sP'),
                     'level'       => $level,
                     'source'      => $source,
                     'message'     => $log['action'] . (!empty($log['details']) ? ' — ' . $log['details'] : ''),

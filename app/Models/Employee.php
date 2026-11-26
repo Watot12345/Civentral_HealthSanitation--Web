@@ -353,7 +353,7 @@ class Employee
                 9  => ['role' => 'Sanitation Director', 'position' => 'Sanitation Director'],
                 10 => ['role' => 'Sanitation Officer', 'position' => 'Inspector'],
                 11 => ['role' => 'Sanitation Officer', 'position' => 'Permit Clerk'],
-                12 => ['role' => 'Sanitation Officer', 'position' => 'Cashier'],
+                12 => ['role' => 'Sanitation Officer', 'position' => 'Permit Clerk'],
                 13 => ['role' => 'Immunization Lead', 'position' => 'Immunization Coordinator'],
                 14 => ['role' => 'Immunization Lead', 'position' => 'Midwife'],
                 15 => ['role' => 'Nutrition Staff', 'position' => 'Nutritionist'],
@@ -371,6 +371,9 @@ class Employee
                     $employee['role_description'] = $roleIdMap[$rId]['position'];
                 }
             }
+        }
+        if (isset($employee['role_description']) && strcasecmp(trim((string)$employee['role_description']), 'Cashier') === 0) {
+            $employee['role_description'] = 'Permit Clerk';
         }
 
         // Build initials

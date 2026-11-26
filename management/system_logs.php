@@ -11,6 +11,22 @@
 // ============================================================
 // 1. PHP BACKEND - Fetch Data
 // ============================================================
+require_once __DIR__ . '/../config/paths.php';
+
+if (empty($_SESSION['logged_in'])) {
+    $_SESSION['flash_error'] = 'Access Denied: Please log in to access the system.';
+    header('Location: ' . site_url('login.php'));
+    exit;
+}
+
+$isSystemAdmin = hasPermission(App\Constants\Permissions::ROLES_MANAGE) || getPermissionService()->isAdminRole($_SESSION['role'] ?? '') || getPermissionService()->isAdminRole($_SESSION['role_description'] ?? '');
+
+if (!$isSystemAdmin) {
+    $_SESSION['flash_error'] = 'Access Denied: System Logs are strictly reserved for System Administrators.';
+    header('Location: ' . site_url('pages/dashboard.php'));
+    exit;
+}
+
 require_once '../includes/header.php';
 require_once '../includes/sidebar.php';
 
@@ -24,14 +40,6 @@ $schedulerLogModel = new SchedulerLog();
 $schedulerLogs = $schedulerLogModel->all(['limit' => 150]);
 $schedulerStats = $schedulerLogModel->getStats();
 $totalScheduler  = count($schedulerLogs);
-
-$isSystemAdmin = hasPermission(App\Constants\Permissions::ROLES_MANAGE) || getPermissionService()->isAdminRole($_SESSION['role'] ?? '') || getPermissionService()->isAdminRole($_SESSION['role_description'] ?? '');
-
-if (!$isSystemAdmin) {
-    $_SESSION['flash_error'] = 'Access Denied: System Logs are strictly reserved for System Administrators.';
-    header('Location: ' . site_url('pages/dashboard.php'));
-    exit;
-}
 
 $logOptions = ['limit' => 250, 'order' => 'created_at.desc'];
 $allLogs = $activityLogModel->all($logOptions);
@@ -346,8 +354,8 @@ $title = 'System Logs';
                     </thead>
                     <tbody id="activityTableBody">
                         <?php foreach ($activityLogs as $log): 
-                            $logRole = $log['role'] ?? 'Citizen';
-                            $roleBadgeColor = $logRole === 'Citizen' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700';
+                            $logRole = $log['role'] ?? 'Staff';
+                            $roleBadgeColor = 'bg-slate-100 text-slate-700';
                             if (strpos($logRole, 'Doctor') !== false || strpos($logRole, 'Nurse') !== false || strpos($logRole, 'Health') !== false) {
                                 $roleBadgeColor = 'bg-blue-100 text-blue-700';
                             } elseif (strpos($logRole, 'Admin') !== false) {
@@ -355,7 +363,7 @@ $title = 'System Logs';
                             } elseif (strpos($logRole, 'Inspector') !== false || strpos($logRole, 'Sanitation') !== false) {
                                 $roleBadgeColor = 'bg-amber-100 text-amber-700';
                             }
-                            $dateStr = !empty($log['created_at']) ? date('M d, Y h:i A', strtotime($log['created_at'])) : date('M d, Y h:i A');
+                            $dateStr = !empty($log['created_at']) ? format_ph_datetime($log['created_at'], 'M d, Y h:i A') : date('M d, Y h:i A');
                         ?>
                         <tr class="border-b border-slate-100 hover:bg-slate-50 transition log-row" data-type="activity" data-status="<?php echo $log['status']; ?>">
                             <td class="px-4 py-3 font-medium text-slate-700 text-xs">ACT-<?php echo sprintf('%03d', $log['id'] ?? 1); ?></td>
@@ -435,7 +443,7 @@ $title = 'System Logs';
                         ?>
                         <tr class="border-b border-slate-100 hover:bg-slate-50 transition log-row" data-type="error" data-status="<?php echo $log['status']; ?>">
                             <td class="px-4 py-3 font-medium text-slate-700 text-xs"><?php echo $log['id']; ?></td>
-                            <td class="px-4 py-3 text-slate-500 text-xs"><?php echo date('M d, Y h:i A', strtotime($log['timestamp'])); ?></td>
+                            <td class="px-4 py-3 text-slate-500 text-xs"><?php echo format_ph_datetime($log['timestamp'], 'M d, Y h:i A'); ?></td>
                             <td class="px-4 py-3">
                                 <span class="px-2 py-1 <?php echo $levelColors[$log['level']] ?? 'bg-slate-100 text-slate-700'; ?> rounded-full text-xs font-semibold">
                                     <?php echo $log['level']; ?>
@@ -603,7 +611,7 @@ $title = 'System Logs';
 
                             $durationMs = (int)($log['duration_ms'] ?? 0);
                             $durationFormatted = $durationMs >= 1000 ? round($durationMs / 1000, 2) . 's' : $durationMs . 'ms';
-                            $runDate = !empty($log['created_at']) ? date('M d, Y h:i A', strtotime($log['created_at'])) : date('M d, Y h:i A');
+                            $runDate = !empty($log['created_at']) ? format_ph_datetime($log['created_at'], 'M d, Y h:i A') : date('M d, Y h:i A');
                             $displayId = is_numeric($log['id'] ?? null) ? ('SCH-' . sprintf('%04d', (int)$log['id'])) : (string)($log['id'] ?? 'SCH-0001');
 
                             $rawOutput = $log['output'] ?? ($log['error_message'] ?? 'No output captured');

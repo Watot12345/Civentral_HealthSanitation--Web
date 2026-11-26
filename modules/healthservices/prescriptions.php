@@ -6,9 +6,11 @@
     require_once '../../includes/sidebar.php';
 requireDepartmentAccess('health center services');
 
+    require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
     require_once __DIR__ . '/../../app/Models/Prescription.php';
     require_once __DIR__ . '/../../app/Models/Patient.php';
     require_once __DIR__ . '/../../app/Models/Employee.php';
+    require_once __DIR__ . '/../../app/Models/Consultation.php';
 
     $title = 'Prescriptions';
 
@@ -16,6 +18,28 @@ requireDepartmentAccess('health center services');
     $prescriptionModel = new Prescription();
     $patientModel = new Patient();
     $employeeModel = new Employee();
+    $consultationModel = new Consultation();
+
+    $refillValidityDays = HealthPolicy::refillConsultValidityDays(); // 30 days default per PhilPEN / DOH AO 2012-0029
+    $consultationPatientMap = [];
+    try {
+        $rawConsultations = $consultationModel->all(['order' => 'consultation_date.desc']);
+        foreach ($rawConsultations as $c) {
+            $pId = (int)($c['patient_id'] ?? 0);
+            if ($pId > 0 && !isset($consultationPatientMap[$pId])) {
+                $consultationPatientMap[$pId] = [
+                    'consultation_id'   => $c['id'] ?? 0,
+                    'consultation_date' => $c['consultation_date'] ?? $c['date'] ?? $c['created_at'] ?? '',
+                    'diagnosis'         => $c['diagnosis'] ?? $c['findings'] ?? '',
+                    'doctor_name'       => $c['doctor_name'] ?? '',
+                    'doctor_id'         => (int)($c['employee_id'] ?? $c['doctor_id'] ?? 0),
+                    'employee_id'       => (int)($c['employee_id'] ?? $c['doctor_id'] ?? 0)
+                ];
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('Error fetching consultations for prescriptions: ' . $e->getMessage());
+    }
 
     // Get all prescriptions
     $rawPrescriptions = [];
@@ -443,7 +467,7 @@ requireDepartmentAccess('health center services');
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Patient</label>
-                        <select id="rx_patient" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                        <select id="rx_patient" onchange="handleRxPatientChange(this.value)" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                             <option value="">Select Patient</option>
                         </select>
                     </div>
@@ -453,6 +477,12 @@ requireDepartmentAccess('health center services');
                             <option value="">Select Doctor</option>
                         </select>
                     </div>
+                </div>
+
+                <!-- Latest Consultation Diagnosis (Read-only Clinical Reference) -->
+                <div id="rx_diagnosis_preview_wrapper" class="hidden p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-xs text-blue-900">
+                    <span class="font-bold flex items-center gap-1.5 mb-0.5"><i class="fa-solid fa-stethoscope text-blue-600"></i> Latest Consultation Diagnosis:</span>
+                    <p id="rx_diagnosis_preview_text" class="font-medium text-slate-800 ml-4">—</p>
                 </div>
                 
                 <!-- Date -->
@@ -1188,16 +1218,71 @@ requireDepartmentAccess('health center services');
         // ============================================================
         // POPULATE PATIENT & DOCTOR SELECTS
         // ============================================================
+        const CONSULTATION_PATIENT_MAP = <?php echo json_encode($consultationPatientMap); ?>;
+        const REFILL_VALIDITY_DAYS = <?php echo (int)$refillValidityDays; ?>;
+
         function populatePatientSelects() {
             const select = document.getElementById('rx_patient');
             if (!select) return;
-            select.innerHTML = '<option value="">Select Patient</option>';
+            select.innerHTML = '<option value="">Select Consulted Patient</option>';
+
+            // Group: Consulted Patients vs Other Registered Patients
+            const consultedOptGroup = document.createElement('optgroup');
+            consultedOptGroup.label = `Consulted Patients (Within ${REFILL_VALIDITY_DAYS}-day Refill Window)`;
+            const allOptGroup = document.createElement('optgroup');
+            allOptGroup.label = 'Other Registered Patients (Requires Consultation)';
+
+            const now = new Date();
             patients.forEach(p => {
                 const option = document.createElement('option');
                 option.value = p.id;
-                option.textContent = `${p.first_name} ${p.last_name} (${p.patient_id || p.id})`;
-                select.appendChild(option);
+                const cInfo = CONSULTATION_PATIENT_MAP[p.id];
+                if (cInfo && cInfo.consultation_date) {
+                    const cDate = new Date(cInfo.consultation_date);
+                    const diffDays = Math.round((now - cDate) / (1000 * 60 * 60 * 24));
+                    const isWithinValidity = diffDays <= REFILL_VALIDITY_DAYS;
+                    option.textContent = `${p.first_name} ${p.last_name} (${p.patient_id || p.id}) — Consulted ${cInfo.consultation_date.substring(0, 10)}${isWithinValidity ? ' [Valid for Refill]' : ' [Renewal Needed]'}`;
+                    consultedOptGroup.appendChild(option);
+                } else {
+                    option.textContent = `${p.first_name} ${p.last_name} (${p.patient_id || p.id}) — Requires Doctor Consultation First`;
+                    option.disabled = true;
+                    option.className = 'text-slate-400 bg-slate-50 italic';
+                    allOptGroup.appendChild(option);
+                }
             });
+
+            if (consultedOptGroup.children.length > 0) {
+                select.appendChild(consultedOptGroup);
+            }
+            if (allOptGroup.children.length > 0) {
+                select.appendChild(allOptGroup);
+            }
+        }
+
+        function handleRxPatientChange(patientId) {
+            const pId = parseInt(patientId, 10);
+            const cInfo = CONSULTATION_PATIENT_MAP && CONSULTATION_PATIENT_MAP[pId];
+            const diagWrapper = document.getElementById('rx_diagnosis_preview_wrapper');
+            const diagText = document.getElementById('rx_diagnosis_preview_text');
+            const docSelect = document.getElementById('rx_doctor');
+
+            if (cInfo && (cInfo.diagnosis || cInfo.consultation_date)) {
+                if (diagWrapper && diagText) {
+                    diagText.textContent = cInfo.diagnosis ? cInfo.diagnosis : 'Consulted on ' + (cInfo.consultation_date ? cInfo.consultation_date.substring(0, 10) : 'recent date') + ' (No specific diagnosis recorded)';
+                    diagWrapper.classList.remove('hidden');
+                }
+                if (docSelect && (cInfo.employee_id || cInfo.doctor_id)) {
+                    const docId = String(cInfo.employee_id || cInfo.doctor_id);
+                    for (let i = 0; i < docSelect.options.length; i++) {
+                        if (String(docSelect.options[i].value) === docId) {
+                            docSelect.selectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                if (diagWrapper) diagWrapper.classList.add('hidden');
+            }
         }
 
         const LOGGED_IN_DOCTOR_ID = <?php echo json_encode($loggedInDoctorId); ?>;

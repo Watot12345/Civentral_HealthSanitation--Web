@@ -93,7 +93,7 @@ class DepartmentResolver
                 'Medical Practitioner', 'Health Center Staff'
             ],
             'Sanitation Permits' => [
-                'Sanitation Director', 'SD', 'Inspector', 'Permit Clerk', 'Cashier',
+                'Sanitation Director', 'SD', 'Inspector', 'Permit Clerk',
                 'Sanitation Officer'
             ],
             'Immunization & Nutrition' => [

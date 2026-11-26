@@ -28,8 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 }
 
 require_once __DIR__ . '/../../app/Models/SepticTank.php';
+require_once __DIR__ . '/../../app/Models/Barangay.php';
+require_once __DIR__ . '/../../includes/partials/barangay_select.php';
 require_once __DIR__ . '/../../app/Policies/SepticTankPolicy.php';
-$septicTankModel = new SepticTank();
+$septicTankModel   = new SepticTank();
+$barangayModel     = new Barangay();
+$caloocanBarangays = $barangayModel->allForSurveillance();
 
 // Fetch live Septic Tanks from Supabase, then apply the maintenance policy
 // (derives next-due date and effective status from last_maintenance + frequency).
@@ -222,10 +226,11 @@ $title = 'Septic Tank Registry';
                     <option value="Zone 13">Zone 13 (Brgy 141–150)</option>
                     <option value="Zone 14">Zone 14 (Brgy 151–160)</option>
                     <option value="Zone 15">Zone 15 (Brgy 161–164)</option>
-                    <option value="Zone 16">Zone 16 (Brgy 165–188)</option>
+                    <option value="Zone 16">Zone 16 (Brgy 165 to 193 / Bagong Silang 176-A to 176-F)</option>
                 </select>
                 <select id="filterBarangay" class="w-36 sm:w-44 px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white text-slate-700 truncate">
                     <option value="">All Barangays</option>
+                    <?php echo render_barangay_options(); ?>
                 </select>
                 <button type="button" onclick="openSpecificDateModal()" id="specificDateBtn"
                         class="px-3.5 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 hover:bg-slate-50 transition flex items-center gap-2 whitespace-nowrap shadow-2xs shrink-0">
@@ -539,16 +544,14 @@ $title = 'Septic Tank Registry';
                         <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
                         <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
                         <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
-                        <option value="Zone 16">Zone 16 (Brgy 165 to 188)</option>
+                        <option value="Zone 16">Zone 16 (Brgy 165 to 193 / Bagong Silang 176-A to 176-F)</option>
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Barangay <span class="text-rose-500">*</span></label>
                     <select id="tank_barangay" onchange="onBarangayChange('tank_barangay', 'tank_zone')" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                         <option value="">Select Barangay</option>
-                        <?php for ($b = 1; $b <= 188; $b++): ?>
-                        <option value="Barangay <?= $b ?>">Barangay <?= $b ?></option>
-                        <?php endfor; ?>
+                        <?php echo render_barangay_options(); ?>
                     </select>
                 </div>
             </div>
@@ -596,7 +599,7 @@ $title = 'Septic Tank Registry';
                         <option value="12">12 months (Annual)</option>
                         <option value="24">24 months (2 years)</option>
                         <option value="36" selected>36 months (3 yrs - 5+ occupants)</option>
-                        <option value="60">60 months (5 yrs - 2-4 occupants / Free Maynilad/Manila Water)</option>
+                        <option value="60">60 months (5 yrs - 1-4 residential occupants)</option>
                     </select>
                 </div>
                 <div>
@@ -610,11 +613,38 @@ $title = 'Septic Tank Registry';
             </div>
             <div class="p-2.5 rounded-lg bg-teal-50/70 border border-teal-200 text-[11px] text-teal-900 flex items-start gap-2">
                 <i class="fa-solid fa-circle-info text-teal-600 mt-0.5"></i>
-                <span><strong>Policy Standard:</strong> Siphon every 3 yrs for 5+ people; every 5 yrs for 2-4 people. In QC, free every 5 yrs via Maynilad (1626) / Manila Water (1627).</span>
+                <span><strong>Policy Standard:</strong> Desludge every 3 years for 5+ occupants or commercial establishments; every 5 years for 1–4 residential occupants (PD 856 / RA 9275). Applies city-wide across North & South Caloocan.</span>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Notes</label>
                 <textarea id="tank_notes" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none" placeholder="Additional notes..."></textarea>
+            </div>
+
+            <!-- PD 856 / RA 9275 Septic Compliance Verification Checklist -->
+            <div class="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2 text-xs text-slate-700">
+                <div class="flex items-center justify-between pb-1 border-b border-emerald-200/60">
+                    <span class="font-bold text-emerald-900 uppercase tracking-wide flex items-center gap-1.5 text-[11px]">
+                        <i class="fa-solid fa-clipboard-check text-emerald-700"></i>
+                        PD 856 / RA 9275 Septic Compliance Checklist
+                    </span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">Mandatory</span>
+                </div>
+                <label class="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" id="policy_chamber_check" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Watertight design:</strong> Multi-chamber watertight septic tank verified (No bottomless cesspools or direct untreated discharge)</span>
+                </label>
+                <label class="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" id="policy_setback_check" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Setback distance:</strong> Safe setback distance from drinking water wells &amp; property lines verified per PD 856 IRR</span>
+                </label>
+                <label class="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" id="policy_manhole_check" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Desludging access:</strong> Accessible desludging manhole and inspection port confirmed unblocked</span>
+                </label>
+                <label class="flex items-start gap-2 cursor-pointer">
+                    <input type="checkbox" id="policy_clearance_check" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Sanitary clearance:</strong> Sanitary / plumbing building installation clearance verified on site</span>
+                </label>
             </div>
 
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -666,16 +696,14 @@ $title = 'Septic Tank Registry';
                         <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
                         <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
                         <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
-                        <option value="Zone 16">Zone 16 (Brgy 165 to 188)</option>
+                        <option value="Zone 16">Zone 16 (Brgy 165 to 193 / Bagong Silang 176-A to 176-F)</option>
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Barangay <span class="text-rose-500">*</span></label>
                     <select id="edit_tank_barangay" onchange="onBarangayChange('edit_tank_barangay', 'edit_tank_zone')" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                         <option value="">Select Barangay</option>
-                        <?php for ($b = 1; $b <= 188; $b++): ?>
-                        <option value="Barangay <?= $b ?>">Barangay <?= $b ?></option>
-                        <?php endfor; ?>
+                        <?php echo render_barangay_options(); ?>
                     </select>
                 </div>
             </div>
@@ -920,7 +948,7 @@ $title = 'Septic Tank Registry';
             `;
         } else if (daysLeft <= 90) {
             // -> IF <=90 days left = DUE_SOON
-            // -> Action: Yellow alert, "Book Soon", show Maynilad 1626 / Manila Water 1627
+            // -> Action: Yellow alert and "Book Soon" notice.
             resultContainer.innerHTML = `
                 <div class="space-y-3">
                     <div class="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-300">
@@ -947,11 +975,9 @@ $title = 'Septic Tank Registry';
                             <span class="font-bold text-teal-900 flex items-center gap-1.5">
                                 <i class="fa-solid fa-phone text-teal-600"></i> Free Concessionaire Desludging
                             </span>
-                            <span class="text-[11px] text-slate-500 block">Call Maynilad (<strong>1626</strong>) or Manila Water (<strong>1627</strong>)</span>
+                            <span class="text-[11px] text-slate-500 block">Coordinate with the City sanitation office for desludging service.</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <a href="tel:1626" class="px-2.5 py-1.5 bg-white border border-teal-300 text-teal-900 rounded-lg text-xs font-bold hover:bg-teal-100 transition">Maynilad 1626</a>
-                            <a href="tel:1627" class="px-2.5 py-1.5 bg-white border border-teal-300 text-teal-900 rounded-lg text-xs font-bold hover:bg-teal-100 transition">Manila Water 1627</a>
                             <button type="button" onclick="openBookServiceAction('concessionaire')" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold transition">Book Service</button>
                         </div>
                     </div>
@@ -1112,7 +1138,7 @@ $title = 'Septic Tank Registry';
                         </div>
                         <p class="text-xs text-slate-600 leading-relaxed">
                             <strong>Standard Desludging:</strong> Every 3 yrs (5+ occupants) or 5 yrs (2–4 occupants). 
-                            In Quezon City, free every 5 yrs via <strong>Maynilad (1626)</strong> or <strong>Manila Water (1627)</strong>. 
+                            Applies city-wide across North and South Caloocan.
                             Must hire DENR-accredited haulers with vacuum tanker trucks. Siphon immediately if slow draining, foul odor, or water backflow occurs.
                         </p>
                     </div>
@@ -1171,7 +1197,7 @@ $title = 'Septic Tank Registry';
     }
 
     // ============================================================
-    // CALOOCAN ALL ZONES & BARANGAYS CONFIGURATION (ZONES 1-16)
+    // CALOOCAN ALL ZONES & BARANGAYS CONFIGURATION (ZONES 1-16, 193 BARANGAYS)
     // ============================================================
     const CALOOCAN_ZONES = {
         'Zone 1':  [1, 2, 3, 4],
@@ -1189,16 +1215,19 @@ $title = 'Septic Tank Registry';
         'Zone 13': [141, 142, 143, 144, 145, 146, 147, 148, 149, 150],
         'Zone 14': [151, 152, 153, 154, 155, 156, 157, 158, 159, 160],
         'Zone 15': [161, 162, 163, 164],
-        'Zone 16': [165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188]
+        'Zone 16': [165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, '176-A', '176-B', '176-C', '176-D', '176-E', '176-F', 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193]
     };
+
+    const ALL_CALOOCAN_BRGYS = Object.values(CALOOCAN_ZONES).flat();
 
     function getZoneForBarangay(barangayName) {
         if (!barangayName) return '';
-        const match = String(barangayName).match(/\b(\d{1,3})\b/);
+        const match = String(barangayName).match(/\b(\d{1,3}(?:-[A-F])?)\b/i);
         if (!match) return '';
-        const num = parseInt(match[1]);
+        const rawCode = match[1].toUpperCase();
+        const codeOrNum = /^\d+$/.test(rawCode) ? parseInt(rawCode, 10) : rawCode;
         for (const [zone, brgys] of Object.entries(CALOOCAN_ZONES)) {
-            if (brgys.includes(num)) return zone;
+            if (brgys.includes(codeOrNum) || brgys.includes(rawCode)) return zone;
         }
         return '';
     }
@@ -1210,18 +1239,19 @@ $title = 'Septic Tank Registry';
         const defaultText = selectId.startsWith('filter') ? 'All Barangays' : 'Select Barangay';
         select.innerHTML = '<option value="">' + defaultText + '</option>';
         
-        // If a specific zone is chosen and exists in CALOOCAN_ZONES, render its barangays
-        // Otherwise (e.g. "All Zones"), render all 188 barangays directly as selectable options
         const brgysToRender = (targetZone && CALOOCAN_ZONES[targetZone])
             ? CALOOCAN_ZONES[targetZone]
-            : Array.from({ length: 188 }, (_, i) => i + 1);
+            : ALL_CALOOCAN_BRGYS;
             
-        brgysToRender.forEach(num => {
-            const val = `Barangay ${num}`;
+        const seen = new Set();
+        brgysToRender.forEach(item => {
+            const val = String(item).startsWith('Barangay ') ? String(item) : `Barangay ${item}`;
+            if (seen.has(val)) return;
+            seen.add(val);
             const opt = document.createElement('option');
             opt.value = val;
             opt.textContent = val;
-            if (val === selectedValue) opt.selected = true;
+            if (val === selectedValue || String(item) === selectedValue) opt.selected = true;
             select.appendChild(opt);
         });
         
@@ -1651,6 +1681,14 @@ $title = 'Septic Tank Registry';
             const barangay = document.getElementById('tank_barangay').value;
             if (!owner || !address || !barangay) {
                 showToast('Owner name, address, and barangay are required.', 'warning');
+                return;
+            }
+            const chamberCheck = document.getElementById('policy_chamber_check')?.checked;
+            const setbackCheck = document.getElementById('policy_setback_check')?.checked;
+            const manholeCheck = document.getElementById('policy_manhole_check')?.checked;
+            const clearanceCheck = document.getElementById('policy_clearance_check')?.checked;
+            if (!chamberCheck || !setbackCheck || !manholeCheck || !clearanceCheck) {
+                showToast('Please confirm all 4 mandatory PD 856 / RA 9275 septic compliance items before registering.', 'warning');
                 return;
             }
             const payload = {

@@ -6,15 +6,48 @@ require_once '../../includes/header.php';
 require_once '../../includes/sidebar.php';
 requireDepartmentAccess('health center services');
 
+require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
 require_once __DIR__ . '/../../app/Models/Referral.php';
 require_once __DIR__ . '/../../app/Models/Patient.php';
 require_once __DIR__ . '/../../app/Models/Employee.php';
+require_once __DIR__ . '/../../app/Models/Consultation.php';
+require_once __DIR__ . '/../../app/Models/Triage.php';
 
 $title = 'Referrals';
 
-$referralModel = new Referral();
-$patientModel  = new Patient();
-$employeeModel = new Employee();
+$referralModel     = new Referral();
+$patientModel      = new Patient();
+$employeeModel     = new Employee();
+$consultationModel = new Consultation();
+$triageModel       = new Triage();
+
+$allowEmergencyReferralFromAssessment = HealthPolicy::allowEmergencyReferralFromAssessment(); // R4 emergency referral
+$patientConsultMap = [];
+$patientTriageMap  = [];
+try {
+    foreach ($consultationModel->all(['order' => 'consultation_date.desc']) as $c) {
+        $pId = (int)($c['patient_id'] ?? 0);
+        if ($pId > 0 && !isset($patientConsultMap[$pId])) {
+            $patientConsultMap[$pId] = [
+                'id' => $c['id'] ?? 0,
+                'date' => $c['consultation_date'] ?? $c['created_at'] ?? '',
+                'diagnosis' => $c['diagnosis'] ?? $c['findings'] ?? ''
+            ];
+        }
+    }
+    foreach ($triageModel->all(['order' => 'triage_date.desc']) as $t) {
+        $pId = (int)($t['patient_id'] ?? 0);
+        if ($pId > 0 && !isset($patientTriageMap[$pId])) {
+            $patientTriageMap[$pId] = [
+                'id' => $t['id'] ?? 0,
+                'date' => $t['triage_date'] ?? $t['created_at'] ?? '',
+                'complaint' => $t['chief_complaint'] ?? ''
+            ];
+        }
+    }
+} catch (Throwable $e) {
+    error_log('Error loading clinical history for referrals: ' . $e->getMessage());
+}
 
 // ── Fetch all referrals ──────────────────────────────────────
 $rawReferrals = [];
@@ -370,17 +403,17 @@ $currentUserId = $_SESSION['user_id'] ?? 1;
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Referral Type *</label>
                 <select id="ref_type" onchange="toggleReferralTypeFields()" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <option value="hospital" selected>Outbound Hospital / Facility Referral</option>
                     <option value="specialist">Specialist Referral</option>
-                    <option value="hospital">Hospital Referral</option>
                 </select>
             </div>
-            <div id="ref_specialist_wrapper">
+            <div id="ref_specialist_wrapper" class="hidden">
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Refer To (Specialist) *</label>
                 <select id="ref_to_doctor" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                     <option value="">Select Specialist</option>
                 </select>
             </div>
-            <div id="ref_hospital_wrapper" class="hidden">
+            <div id="ref_hospital_wrapper">
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Hospital / Facility *</label>
                 <input type="text" id="ref_hospital" placeholder="e.g. Caloocan City Medical Center, Philippine General Hospital"
                        class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
@@ -633,7 +666,7 @@ document.addEventListener('DOMContentLoaded', function () {
 // TOGGLE SPECIALIST VS HOSPITAL REFERRAL FIELDS
 // ============================================================
 function toggleReferralTypeFields() {
-    const refType = document.getElementById('ref_type')?.value || 'specialist';
+    const refType = document.getElementById('ref_type')?.value || 'hospital';
     const specWrapper = document.getElementById('ref_specialist_wrapper');
     const hospWrapper = document.getElementById('ref_hospital_wrapper');
     const toDoctorSelect = document.getElementById('ref_to_doctor');
@@ -658,6 +691,10 @@ function toggleReferralTypeFields() {
     }
 }
 
+const PATIENT_CONSULT_MAP = <?php echo json_encode($patientConsultMap); ?>;
+const PATIENT_TRIAGE_MAP  = <?php echo json_encode($patientTriageMap); ?>;
+const ALLOW_EMERGENCY_FROM_ASSESSMENT = <?php echo json_encode($allowEmergencyReferralFromAssessment); ?>;
+
 // ============================================================
 // POPULATE SELECTS IN NEW REFERRAL FORM
 // ============================================================
@@ -665,13 +702,63 @@ function populateFormSelects() {
     // Patients
     const patSel = document.getElementById('ref_patient');
     if (patSel) {
-        patSel.innerHTML = '<option value="">Select Patient</option>';
+        patSel.innerHTML = '<option value="">Select Eligible Patient</option>';
+        const consultedGroup = document.createElement('optgroup');
+        consultedGroup.label = 'Consulted Patients (Standard Specialist / Hospital Referral)';
+        const emergencyGroup = document.createElement('optgroup');
+        emergencyGroup.label = 'Assessed Patients (R4 Emergency / Critical Care Referral)';
+        const othersGroup = document.createElement('optgroup');
+        othersGroup.label = 'Other Registered Patients (Requires Assessment or Consultation)';
+
         patients.forEach(p => {
             const name = `${p.first_name || ''} ${p.last_name || ''}`.trim();
             const pid  = p.patient_id || p.id;
-            const opt  = new Option(`${name} (${pid})`, p.id);
-            patSel.appendChild(opt);
+            const cInfo = PATIENT_CONSULT_MAP[p.id];
+            const tInfo = PATIENT_TRIAGE_MAP[p.id];
+
+            if (cInfo && cInfo.date) {
+                const opt = new Option(`${name} (${pid}) — Consulted ${cInfo.date.substring(0, 10)}`, p.id);
+                consultedGroup.appendChild(opt);
+            } else if (tInfo && tInfo.date && ALLOW_EMERGENCY_FROM_ASSESSMENT) {
+                const opt = new Option(`${name} (${pid}) — Assessed (Emergency Eligible)`, p.id);
+                emergencyGroup.appendChild(opt);
+            } else {
+                const opt = new Option(`${name} (${pid}) — Requires Assessment or Consultation First`, p.id);
+                opt.disabled = true;
+                opt.className = 'text-slate-400 bg-slate-50 italic';
+                othersGroup.appendChild(opt);
+            }
         });
+
+        if (consultedGroup.children.length > 0) patSel.appendChild(consultedGroup);
+        if (emergencyGroup.children.length > 0) patSel.appendChild(emergencyGroup);
+        if (othersGroup.children.length > 0) patSel.appendChild(othersGroup);
+
+        patSel.onchange = function() {
+            const pid = this.value;
+            if (!pid) return;
+            const cInfo = PATIENT_CONSULT_MAP[pid];
+            const tInfo = PATIENT_TRIAGE_MAP[pid];
+            const diagInput = document.getElementById('ref_diagnosis');
+            const docSelect = document.getElementById('ref_from_doctor');
+
+            if (diagInput && !diagInput.value.trim()) {
+                if (cInfo && cInfo.diagnosis) {
+                    diagInput.value = cInfo.diagnosis;
+                } else if (tInfo && tInfo.chief_complaint) {
+                    diagInput.value = tInfo.chief_complaint;
+                }
+            }
+            if (docSelect && (cInfo?.doctor_id || tInfo?.doctor_id)) {
+                const targetDoc = String(cInfo?.doctor_id || tInfo?.doctor_id);
+                for (let i = 0; i < docSelect.options.length; i++) {
+                    if (String(docSelect.options[i].value) === targetDoc) {
+                        docSelect.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+        };
     }
     // From-doctor
     const fromSel = document.getElementById('ref_from_doctor');

@@ -52,6 +52,27 @@ class Inspection
         }
     }
 
+    /**
+     * Returns true if the permit has at least one completed inspection marked compliant.
+     */
+    public function hasPassedInspection(int $permitId): bool
+    {
+        try {
+            $rows = $this->db->select($this->table, ['permit_id' => $permitId]);
+            foreach ($rows as $r) {
+                $st = strtolower(trim((string)($r['status'] ?? '')));
+                $outcome = strtolower(trim((string)($r['overall_status'] ?? '')));
+                if ($st === 'completed' && $outcome === 'compliant') {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable $e) {
+            error_log('Inspection Model Error (hasPassedInspection): ' . $e->getMessage());
+            return false;
+        }
+    }
+
     public function create(array $data): array
     {
         if (empty($data['inspection_id'])) {

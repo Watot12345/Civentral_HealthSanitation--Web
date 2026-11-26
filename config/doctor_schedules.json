@@ -1,0 +1,19 @@
+{
+    "_documentation": "Per-provider duty overrides for Task 1.2(2) / R7. Keys must match employee_id in the users table (e.g. HMP-0001). Session times and default slot capacity come from HealthPolicy (Settings > Health Policies) unless overridden here.",
+    "_research_basis": "docs/RESEARCH_BASIS_LOCAL_POLICIES.md",
+    "_placeholder": true,
+    "providers": {
+        "HMP-0001": {
+            "_placeholder": true,
+            "display_name": "Juan Dela Cruz (Doctor — sample seed user)",
+            "duty_days": ["Mon", "Wed", "Fri"],
+            "services": ["General Consultation"]
+        },
+        "HMP-0003": {
+            "_placeholder": true,
+            "display_name": "Carlo Ramos (Dentist — sample seed user)",
+            "duty_days": ["Tue", "Thu"],
+            "services": ["Dental Consultation"]
+        }
+    }
+}

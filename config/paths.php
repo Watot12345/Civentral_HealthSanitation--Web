@@ -1,4 +1,6 @@
 <?php
+date_default_timezone_set('Asia/Manila');
+
 // Transparent Gzip Compression for dynamic responses
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && PHP_SAPI !== 'cli') {
     @ini_set('zlib.output_compression', '4096');
@@ -416,6 +418,111 @@ if (!function_exists('formatSystemDate')) {
         $timeFormat = class_exists('Settings') ? Settings::get('general.time_format', 'H:i:s') : 'H:i:s';
         
         return $includeTime ? date("{$dateFormat} {$timeFormat}", $timestamp) : date($dateFormat, $timestamp);
+    }
+}
+
+if (!function_exists('format_ph_datetime')) {
+    function format_ph_datetime($ts, string $format = 'M d, Y h:i A'): string {
+        if ($ts === null || $ts === '') return '—';
+        try {
+            $str = trim((string)$ts);
+            $hasOffset = (bool)preg_match('/(Z|[+-]\d{2}:?\d{2})$/i', $str);
+            $dt = new DateTime($str, new DateTimeZone($hasOffset ? 'UTC' : 'Asia/Manila'));
+            $dt->setTimezone(new DateTimeZone('Asia/Manila'));
+            return $dt->format($format);
+        } catch (Throwable $e) {
+            $parsed = strtotime((string)$ts);
+            return $parsed ? date($format, $parsed) : htmlspecialchars((string)$ts);
+        }
+    }
+}
+
+if (!function_exists('get_user_tier')) {
+    /**
+     * Maps any internal employee role / role_description to the 4 Panelist User Types:
+     *   1. 'System Admin'
+     *   2. 'Admin'
+     *   3. 'Other Staff'
+     *   4. 'Staff'
+     */
+    function get_user_tier(?string $role, ?string $roleDescription = null): string {
+        $r = strtolower(trim($role ?? ''));
+        $d = strtolower(trim($roleDescription ?? ''));
+        $combined = trim($r . ' ' . $d);
+
+        if ($combined === '') {
+            return 'Staff';
+        }
+
+        // 1. System Admin
+        if (
+            $r === 'system admin' || $d === 'system administrator' || $d === 'system admin' ||
+            $r === 'system administrator' || ($r === 'admin' && ($d === 'admin' || $d === 'system administrator'))
+        ) {
+            return 'System Admin';
+        }
+
+        // 2. Admin (Department Heads, Directors, Coordinators, Division Leads)
+        if (
+            str_contains($d, 'director') || str_contains($d, 'coordinator') || str_contains($d, 'head') ||
+            str_contains($r, 'director') || str_contains($r, 'lead') ||
+            str_contains($d, 'lead')
+        ) {
+            return 'Admin';
+        }
+
+        // 3. Staff (Frontline Administrative, Intake & Encoding Clerks)
+        if (
+            str_contains($d, 'clerk') || str_contains($d, 'cashier') || str_contains($d, 'encoder') ||
+            str_contains($d, 'educator') ||
+            ($r === 'health center staff' && $d === '') ||
+            ($r === 'surveillance staff' && $d === '') ||
+            $r === 'staff'
+        ) {
+            return 'Staff';
+        }
+
+        // 4. Other Staff (Licensed Medical, Clinical & Technical Specialists:
+        //    Doctor, Dentist, Nurse, Midwife, Nutritionist, Lab Tech, Sanitary Inspector, Surveillance/Wastewater Officer)
+        if (
+            str_contains($d, 'doctor') || str_contains($d, 'physician') || str_contains($d, 'dentist') ||
+            str_contains($d, 'nurse') || str_contains($d, 'midwife') || str_contains($d, 'nutritionist') ||
+            str_contains($d, 'technician') || str_contains($d, 'inspector') || str_contains($d, 'officer') ||
+            str_contains($r, 'practitioner') || str_contains($r, 'officer') || str_contains($r, 'lead') ||
+            str_contains($r, 'nutrition')
+        ) {
+            return 'Other Staff';
+        }
+
+        return 'Staff';
+    }
+}
+
+if (!function_exists('get_user_tier_badge_class')) {
+    function get_user_tier_badge_class(string $tier): string {
+        return match (trim($tier)) {
+            'System Admin' => 'bg-purple-100 text-purple-700 border border-purple-200',
+            'Admin'        => 'bg-indigo-100 text-indigo-700 border border-indigo-200',
+            'Other Staff'  => 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+            default        => 'bg-sky-100 text-sky-700 border border-sky-200',
+        };
+    }
+}
+
+if (!function_exists('format_lgu_position')) {
+    /**
+     * Normalizes internal role_description/role into a clean LGU designation label
+     * (and replaces legacy 'Cashier' with 'Sanitation Permit Clerk').
+     */
+    function format_lgu_position(?string $role, ?string $roleDescription = null): string {
+        $desc = trim($roleDescription ?? '');
+        $r    = trim($role ?? '');
+        $raw  = $desc !== '' ? $desc : $r;
+        if ($raw === '') return 'LGU Staff';
+        if (strcasecmp($raw, 'Cashier') === 0) {
+            return 'Sanitation Permit Clerk';
+        }
+        return $raw;
     }
 }
 ?>

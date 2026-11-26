@@ -19,6 +19,11 @@ require_once __DIR__ . '/../../app/Models/Permit.php';
 require_once __DIR__ . '/../../app/Models/Employee.php';
 
 require_once __DIR__ . '/../../app/Policies/InspectionPolicy.php';
+require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
+
+$reinspectionDeadlineDays = method_exists('HealthPolicy', 'reinspectionDeadlineDays')
+    ? HealthPolicy::reinspectionDeadlineDays()
+    : HealthPolicy::defaultCompliancePeriodDays();
 
 $title = 'Inspections';
 $inspectionRoleText = strtolower(trim(($roleDescription ?? '') . ' ' . ($role ?? '') . ' ' . ($displayRole ?? '')));
@@ -544,12 +549,12 @@ try {
                             </div>
                             <div>
                                 <p class="text-xs font-bold text-amber-900">Conditional Approval — Follow-up Re-Inspection Required</p>
-                                <p class="text-[11px] text-amber-700 mt-0.5">Minor deficiencies identified. Schedule a grace period re-inspection date to verify corrective actions.</p>
+                                <p class="text-[11px] text-amber-700 mt-0.5">Minor deficiencies identified. Standard PD 856 compliance grace period is <strong><?= (int)$reinspectionDeadlineDays ?> days</strong> to verify corrective actions.</p>
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                             <div>
-                                <label class="block text-xs font-semibold text-amber-900 mb-1">Follow-up Inspection Date <span class="text-rose-500">*</span></label>
+                                <label class="block text-xs font-semibold text-amber-900 mb-1">Re-Inspection Compliance Deadline (+<?= (int)$reinspectionDeadlineDays ?> Days) <span class="text-rose-500">*</span></label>
                                 <input type="date" id="conduct_follow_up" oninput="autosaveInspectionDraft()" class="w-full px-3 py-2 border border-amber-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-amber-500/40 outline-none">
                             </div>
                         </div>
@@ -562,8 +567,8 @@ try {
                                 <i class="fa-solid fa-ban"></i>
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-rose-900">Inspection Failure / Rejection of Sanitary Permit</p>
-                                <p class="text-[11px] text-rose-700 mt-0.5">Critical sanitation hazards detected. Specify the primary rejection criteria and mandatory corrective orders.</p>
+                                <p class="text-xs font-bold text-rose-900">Inspection Failure / Sanitary Order — Re-Inspection Deadline (+<?= (int)$reinspectionDeadlineDays ?> Days)</p>
+                                <p class="text-[11px] text-rose-700 mt-0.5">Critical sanitation hazards detected. Per PD 856 IRR, the establishment is given a <strong><?= (int)$reinspectionDeadlineDays ?>-day compliance deadline</strong> to complete corrective orders before re-inspection.</p>
                             </div>
                         </div>
 
@@ -585,6 +590,10 @@ try {
                             <div id="conductCustomRejectionContainer" class="hidden">
                                 <label class="block text-xs font-semibold text-rose-900 mb-1">Custom Rejection Reason Details <span class="text-rose-500">*</span></label>
                                 <textarea id="conduct_custom_rejection" oninput="autosaveInspectionDraft()" rows="2" class="w-full px-3 py-2 border border-rose-200 rounded-lg text-sm focus:ring-2 focus:ring-rose-500/40 outline-none bg-white" placeholder="Describe the specific violation causing inspection failure..."></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-rose-900 mb-1">Mandatory Re-Inspection Compliance Deadline (+<?= (int)$reinspectionDeadlineDays ?> Days per PD 856)</label>
+                                <input type="date" id="conduct_reinspection_deadline" oninput="autosaveInspectionDraft()" class="w-full px-3 py-2 border border-rose-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-rose-500/40 outline-none font-semibold text-rose-900">
                             </div>
                         </div>
                     </div>
@@ -1431,12 +1440,21 @@ function updateCriteriaScore() {
     }
 }
 
+const REINSPECTION_DEADLINE_DAYS = <?= (int)$reinspectionDeadlineDays ?>;
+
+function computeComplianceDeadlineDate(days = REINSPECTION_DEADLINE_DAYS) {
+    const d = new Date();
+    d.setDate(d.getDate() + (parseInt(days, 10) || 15));
+    return d.toISOString().split('T')[0];
+}
+
 function handleVerdictChange() {
     const verdict = document.getElementById('conduct_overall')?.value || 'compliant';
     const approvedBanner = document.getElementById('verdictApprovedBanner');
     const conditionalSection = document.getElementById('verdictConditionalSection');
     const rejectionSection = document.getElementById('verdictRejectionSection');
     const followUpInput = document.getElementById('conduct_follow_up');
+    const reinspectionDeadlineInput = document.getElementById('conduct_reinspection_deadline');
     const rejectionSelect = document.getElementById('conduct_rejection_criteria');
 
     if (verdict === 'compliant') {
@@ -1452,9 +1470,7 @@ function handleVerdictChange() {
         if (followUpInput) {
             followUpInput.required = true;
             if (!followUpInput.value) {
-                const d = new Date();
-                d.setDate(d.getDate() + 7);
-                followUpInput.value = d.toISOString().split('T')[0];
+                followUpInput.value = computeComplianceDeadlineDate(REINSPECTION_DEADLINE_DAYS);
             }
         }
         if (rejectionSelect) rejectionSelect.required = false;
@@ -1464,6 +1480,9 @@ function handleVerdictChange() {
         rejectionSection?.classList.remove('hidden');
         if (followUpInput) followUpInput.required = false;
         if (rejectionSelect) rejectionSelect.required = true;
+        if (reinspectionDeadlineInput && !reinspectionDeadlineInput.value) {
+            reinspectionDeadlineInput.value = computeComplianceDeadlineDate(REINSPECTION_DEADLINE_DAYS);
+        }
     }
 }
 
@@ -1730,121 +1749,28 @@ async function viewInspection(id) {
     }
 }
 
+const CORE_SANITATION_DOCS = [
+    'Valid ID',
+    'Barangay Clearance',
+    'DTI/SEC Registration',
+    'Sanitary Compliance / Water-Pest Certificate'
+];
+
 const SANITATION_REQUIREMENTS_MATRIX = {
-    'Food Establishment': [
+    'Food & Water Establishment': [
+        ...CORE_SANITATION_DOCS,
         'Certificate of Water Potability (Drinking Water & Ice)',
-        'Contract for Abatement of Insect & Vermin (Accredited Pest Control)',
-        'Health Certificates for Food & Non-Food Handlers',
-        'Meat Handlers Permit (if serving meat)'
+        'Health Certificates for Food & Non-Food Handlers'
     ],
-    'Water Refilling Station': [
-        'Certificate of Water Potability (HPC, Physical-Chemical, Microbiological)',
-        'Heterotrophic Plate Count (HPC) Test Result',
-        'Physical-Chemical Analysis of H2O (not more than 6 mos)',
-        'Microbiological Exam of H2O',
-        'Payment of Delinquency Receipt (for delinquent WRS)'
+    'Personal Care & Service': [
+        ...CORE_SANITATION_DOCS,
+        'Tool Sterilization & Hygiene Compliance Record',
+        'Health Certificates for Service Staff / Attendants'
     ],
-    'Spa / Massage / Therapeutic Clinic': [
-        'Certificate of Water Potability (a, b, c)',
-        'Photocopy of DOH & TESDA License for Masseur / Masseuse',
-        'Certificate of Training to Conduct Massage',
-        'Certificate of DOH Accreditation for Training Institution',
-        'Health Certificate of Registered Masseur and Attendants',
-        'Pest Control Contract from Accredited Operator'
-    ],
-    'Medical / Dental Clinic / Hospital / Laboratory': [
-        'DOH License to Operate',
-        'Certificate of Proficiency (Drug Testing, HIV-AIDS Accredited)',
-        'Contract for Collection & Disposal of Hazardous Waste & Sharps',
-        'Certificate of Water Potability (a, b, c)',
-        'Copy of Employees PRC Licenses',
-        'Pest Control Contract from Accredited Operator'
-    ],
-    'Market Vendor / Supermarket': [
-        'Certificate of Accreditation from NMIC',
-        'Certificate of Training from NMIC',
-        'Certificate of Water Potability (a, b, c)',
-        'Health Certificates / Meat Handlers Permit / Butchers Permit',
-        'Contract for Insect & Vermin Abatement from Accredited Operator'
-    ],
-    'Hotel / Lodging / Condominium': [
-        'Certificate of Water Potability (a, b, c)',
-        'Contract for Insect & Vermin Prevention & Control',
-        'Water Quality Monitoring (pH, HPC, Microbio) for Swimming Pools',
-        'Certified Lifeguards Training Certificates'
-    ],
-    'Movie House': [
-        'Contract for Pest Control from Accredited Operator',
-        'Certificate of Water Potability (a, b, c)',
-        'Health Certificates of Ushers, Ticket Attendants, Utilities'
-    ],
-    'Funeral Parlor': [
-        'DOH Registered Mortician / Embalmer License',
-        'Certificate of Water Potability (a, b, c)',
-        'Contract for Pest Control from Accredited Operator',
-        'DENR/DOH Certificate of Approval on Wastewater & Hazardous Waste Disposal'
-    ],
-    'Tiangge': [
-        'Certificate of Water Potability (a, b, c)',
-        'Contract for Pest Control',
-        'Contract for Solid Waste Collection & Disposal',
-        'Health Certificate for Food / Non-Food Handlers',
-        'Access to Toilet Facilities & Prescribed Refuse Bins'
-    ],
-    'Department Store': [
-        'Certificate of Water Potability (a, b, c)',
-        'List of Employees for Health Certificate',
-        'Contract for Pest Control from Accredited Operator',
-        'Contract for Solid Waste Collection & Disposal'
-    ],
-    'Recreational Facility': [
-        'Certificate of Water Potability (a, b, c)',
-        'Contract for Pest Control',
-        'Contract for Solid Waste Collection & Disposal',
-        'Health Certificates for Employees'
-    ],
-    'Pharmacy': [
-        'Registered Licensed Pharmacist PRC License',
-        'Health Certificates for Employees (Tellers, Attendants, Security, Cashiers)',
-        'Pest Control Contract from Accredited Operator'
-    ],
-    'Beauty Parlor / Salon / Barbershop': [
-        'Sterilizing Device for Manicure / Pedicure Equipment',
-        'Certificate of Water Potability (a, b, c)',
-        'Pest Control Contract from Accredited Operator',
-        'Health Certificate for Employees'
-    ],
-    'Facial / Skin Clinic': [
-        'Dermatologist PRC License / Accreditation',
-        'Certificate of Training for Aestheticians',
-        'Health Certificate for Employees',
-        'Certificate of Water Potability (a, b, c)',
-        'Pest Control Contract from Accredited Operator',
-        'Contract for Disposal of Sharps, Needles & Hazardous Waste'
-    ],
-    'Amusement Center': [
-        'Noise Level Monitoring Device Certification',
-        'Contract for Pest Control',
-        'Health Certificate for Employees'
-    ],
-    'Construction Site': [
-        'Zoning & Engineering Building Permit',
-        'Certificate of Water Potability (a, b, c)',
-        'Contract for Pest Control from Accredited Operator',
-        'Temporary Sanitary Permit for Food Providers',
-        'Environmental Compliance Certificate (ECC) & DENR Waste Water Disposal Cert',
-        'On-site Medical Facility (Clinic, Nurse/Doctor, Transport Vehicle & Affiliate Hospital)',
-        'Personal Protective Equipment (PPE) & Toilet Facilities Provision'
-    ],
-    'Bank / Financial Institution': [
-        'Certificate of Water Potability (a, b, c)',
-        'Pest Control Contract from Accredited Operator',
-        'Health Certificate for Employees (Tellers, Managers, Security)'
-    ],
-    'Industrial Establishment': [
-        'Certificate of Water Potability (a, b, c)',
-        'PPE Provision (Noise, Dust, Pollutants, Gaseous Materials, Helmets)',
-        'Environmental Safety & Waste Management Permits'
+    'Non-Food / Public Accommodation': [
+        ...CORE_SANITATION_DOCS,
+        'Solid Waste Segregation & Basic Sanitary Compliance',
+        'Health Certificates for Employees / Caretakers'
     ]
 };
 

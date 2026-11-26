@@ -20,6 +20,7 @@ require_once __DIR__ . '/../../app/Models/Employee.php';
 require_once __DIR__ . '/../../app/Models/Triage.php';
 require_once __DIR__ . '/../../app/Models/TriageQueue.php'; // NEW: Triage Queue model
 require_once __DIR__ . '/../../app/Models/Appointment.php'; // Appointment model
+require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
 
 // Concurrently batch-fetch tables in a single HTTP multi-curl pass
 $patientModel     = new Patient();
@@ -209,13 +210,27 @@ foreach ($rawEmployees as $emp) {
             $displayName = 'Dr. ' . $cleanName;
         }
 
+        $empCode = (string)($emp['employee_id'] ?? ('EMP-' . $emp['id']));
+        $docSchedule = HealthPolicy::doctorSchedule($empCode);
+        if (empty($docSchedule['is_override'])) {
+            $altSched = HealthPolicy::doctorSchedule((string)$emp['id']);
+            if (!empty($altSched['is_override'])) {
+                $docSchedule = $altSched;
+            }
+        }
         $doctors[] = [
             'id' => $emp['id'],
+            'employee_id' => $empCode,
             'name' => $displayName,
-            'role_description' => $emp['role_description'] ?? 'Healthcare Practitioner'
+            'role_description' => $emp['role_description'] ?? 'Healthcare Practitioner',
+            'schedule' => $docSchedule,
         ];
     }
 }
+
+$clinicSessions = HealthPolicy::sessions();
+$dailySessionCapacity = (int)(($clinicSessions['AM']['capacity'] ?? 15) + ($clinicSessions['PM']['capacity'] ?? 15));
+$todayDayOfWeek = date('D');
 
 // Calculate today's appointments and triage queue assignments per doctor
 $doctorTodayCounts = [];
@@ -320,9 +335,9 @@ foreach ($rawTriage as $t) {
         'queue_number' => $qNum++,
         'bmi' => isset($t['bmi']) ? $t['bmi'] : (isset($t['weight'], $t['height']) && $t['height'] > 0 ? round($t['weight'] / (($t['height']/100) * ($t['height']/100)), 1) : null),
         'queue_status' => ($status === 'waiting' || $status === 'in_triage') ? 'waiting' : 'completed',
-        'date' => isset($t['created_at']) ? date('Y-m-d', strtotime($t['created_at'])) : date('Y-m-d'),
-        'arrival_time' => isset($t['created_at']) ? date('h:i A', strtotime($t['created_at'])) : date('h:i A'),
-        'wait_time' => '15 mins',
+        'date' => isset($t['created_at']) ? format_ph_datetime($t['created_at'], 'Y-m-d') : date('Y-m-d'),
+        'arrival_time' => isset($t['created_at']) ? format_ph_datetime($t['created_at'], 'h:i A') : date('h:i A'),
+        'wait_time' => isset($t['created_at']) ? format_ph_datetime($t['created_at'], 'M d, Y h:i A') : '—',
         'vital_signs' => [
             'blood_pressure' => $t['blood_pressure'] ?? '120/80',
             'heart_rate' => $t['heart_rate'] ?? 75,
@@ -397,10 +412,7 @@ foreach ($waitingCheckins as $c) {
         'arrival_time' => (function() use ($c) {
             $raw = $c['check_in_time'] ?? ($c['created_at'] ?? '');
             if (empty($raw)) return date('h:i A');
-            try {
-                $dt = new DateTime($raw);
-                return $dt->format('h:i A');
-            } catch (Throwable $e) { return date('h:i A'); }
+            return format_ph_datetime($raw, 'h:i A');
         })(),
     ];
 }
@@ -1073,9 +1085,14 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Select Replacement Practitioner / Station <span class="text-rose-500">*</span></label>
                 <select id="reassign_new_doctor_id" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                     <option value="">-- Select Available Practitioner / Station --</option>
-                    <?php foreach ($doctors as $d): ?>
-                        <option value="<?php echo $d['id']; ?>" data-name="<?php echo htmlspecialchars($d['name']); ?>">
-                            <?php echo htmlspecialchars($d['name']); ?>
+                    <?php foreach ($doctors as $d):
+                        $assignedToday = $doctorTodayCounts[$d['id']] ?? 0;
+                        $dutyDays = $d['schedule']['duty_days'] ?? HealthPolicy::defaultDutyDays();
+                        $isOnDutyToday = in_array($todayDayOfWeek, $dutyDays, true);
+                        $dutyLabel = implode('/', $dutyDays);
+                    ?>
+                        <option value="<?php echo $d['id']; ?>" data-name="<?php echo htmlspecialchars($d['name']); ?>" data-on-duty="<?php echo $isOnDutyToday ? '1' : '0'; ?>">
+                            <?php echo htmlspecialchars($d['name']); ?> [<?php echo $isOnDutyToday ? 'On-Duty' : 'Off-Duty (' . htmlspecialchars($dutyLabel) . ')'; ?> • <?php echo $assignedToday; ?>/<?php echo $dailySessionCapacity; ?> slots]
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -1086,53 +1103,6 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                 </button>
                 <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition text-xs font-semibold flex items-center gap-1.5">
                     <i class="fa-solid fa-user-gear"></i> Confirm Re-assignment
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- MARK DOCTOR NOT AVAILABLE MODAL (Practitioner / Director formal unavailability) -->
-<div id="markDoctorNotAvailableModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white rounded-t-2xl z-10">
-            <h3 class="font-bold text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-user-slash text-amber-600"></i> Mark Doctor / Director Not Available
-            </h3>
-            <button onclick="ModalSystem.close('markDoctorNotAvailableModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-        <form id="markDoctorNotAvailableForm" class="p-6 space-y-4" onsubmit="submitFormalNotAvailableRequest(event)">
-            <input type="hidden" id="not_available_appointment_id">
-            <div class="bg-amber-50 rounded-xl p-3.5 border border-amber-200 text-xs text-amber-900">
-                <p class="font-semibold text-amber-950 flex items-center gap-1.5 mb-1">
-                    <i class="fa-solid fa-shield-halved text-amber-600"></i> Formal Unavailability Notice
-                </p>
-                <p class="text-amber-800">
-                    Flagging unavailability notifies the Nurse Intake/Assessment staff to formally re-assign the patient without rejecting the appointment.
-                </p>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Formal Reason <span class="text-rose-500">*</span></label>
-                <select id="not_available_reason_select" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none">
-                    <option value="IN_EMERGENCY_CONSULT">In Emergency / Priority Consult</option>
-                    <option value="FIELD_DUTY_STATIONED">On Field / Satellite Duty</option>
-                    <option value="DAILY_CAPACITY_REACHED">Daily Patient Quota Reached</option>
-                    <option value="OFF_DUTY_LEAVE">Off-Duty / Approved Leave</option>
-                    <option value="SPECIALTY_MISMATCH">Referral Required to Specialist</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Additional Remarks (Optional)</label>
-                <textarea id="not_available_notes_input" rows="2" placeholder="Provide additional details for intake staff..." class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none"></textarea>
-            </div>
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button type="button" onclick="ModalSystem.close('markDoctorNotAvailableModal')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-xs font-semibold">
-                    Cancel
-                </button>
-                <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition text-xs font-semibold flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-paper-plane"></i> Submit Formal Notice
                 </button>
             </div>
         </form>
@@ -1278,8 +1248,11 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                     <select id="triage_doctor" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                         <?php foreach ($doctors as $d): 
                             $assignedToday = $doctorTodayCounts[$d['id']] ?? 0;
+                            $dutyDays = $d['schedule']['duty_days'] ?? HealthPolicy::defaultDutyDays();
+                            $isOnDutyToday = in_array($todayDayOfWeek, $dutyDays, true);
+                            $dutyLabel = implode('/', $dutyDays);
                         ?>
-                            <option value="<?php echo $d['id']; ?>" data-name="<?php echo htmlspecialchars($d['name']); ?>" data-role="<?php echo htmlspecialchars($d['role_description'] ?? ''); ?>"><?php echo htmlspecialchars($d['name']); ?> (<?php echo htmlspecialchars($d['role_description'] ?? 'General Medicine'); ?>) — <?php echo $assignedToday; ?> assigned/scheduled today</option>
+                            <option value="<?php echo $d['id']; ?>" data-name="<?php echo htmlspecialchars($d['name']); ?>" data-role="<?php echo htmlspecialchars($d['role_description'] ?? ''); ?>" data-on-duty="<?php echo $isOnDutyToday ? '1' : '0'; ?>"><?php echo htmlspecialchars($d['name']); ?> (<?php echo htmlspecialchars($d['role_description'] ?? 'General Medicine'); ?>) — [<?php echo $isOnDutyToday ? 'On-Duty' : 'Off-Duty (' . htmlspecialchars($dutyLabel) . ')'; ?> • <?php echo $assignedToday; ?>/<?php echo $dailySessionCapacity; ?> slots today]</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -1830,13 +1803,6 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                     <button onclick="ModalSystem.close('viewTriageModal'); openReassignDoctorModal('${t.id}', '${safePatientName}', '${safeDoctorName}')"
                             class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition text-sm font-semibold flex items-center gap-1.5">
                         <i class="fa-solid fa-user-doctor"></i> Re-assign Doctor
-                    </button>
-                `;
-            } else if (['sent_to_doctor', 'triaged', 'in_consultation', 'completed'].includes(t.status)) {
-                reassignButtonFooter = `
-                    <button onclick="ModalSystem.close('viewTriageModal'); requestDoctorNotAvailable('${t.id}')"
-                            class="px-4 py-2 bg-amber-50 text-amber-800 border border-amber-300 rounded-lg hover:bg-amber-100 transition text-sm font-semibold flex items-center gap-1.5" title="Doctor Not Available (Request Nurse Re-assignment)">
-                        <i class="fa-solid fa-user-slash text-amber-600"></i> Doctor Not Available
                     </button>
                 `;
             }
@@ -2916,7 +2882,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
             notes: t.notes || '',
             nurse_assigned: t.nurse_name || 'Nurse Maria Cruz',
             status: (t.notes && t.notes.includes('[REASSIGNMENT_PENDING')) ? 'reassignment_pending' : status,
-            arrival_time: t.created_at ? new Date(t.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '',
+            arrival_time: t.created_at ? new Date(t.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila' }) : '',
             wait_time: '15 mins',
             date: t.date ? String(t.date).substring(0, 10) : (t.created_at ? String(t.created_at).substring(0, 10) : TODAY_DATE_STR)
         };
@@ -3171,94 +3137,6 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
         checkPendingReassignments();
         setInterval(checkPendingReassignments, 15000);
     });
-
-    function requestDoctorNotAvailable(id) {
-        const idInput = document.getElementById('not_available_appointment_id');
-        const reasonSelect = document.getElementById('not_available_reason_select');
-        const notesInput = document.getElementById('not_available_notes_input');
-
-        if (idInput) idInput.value = id || '';
-        if (reasonSelect) reasonSelect.value = 'IN_EMERGENCY_CONSULT';
-        if (notesInput) notesInput.value = '';
-
-        if (typeof ModalSystem !== 'undefined') {
-            ModalSystem.open('markDoctorNotAvailableModal');
-        } else {
-            executeDoctorNotAvailableRequest(id, 'IN_EMERGENCY_CONSULT', '');
-        }
-    }
-
-    async function submitFormalNotAvailableRequest(e) {
-        if (e) e.preventDefault();
-        const id = document.getElementById('not_available_appointment_id').value;
-        const reasonSelect = document.getElementById('not_available_reason_select');
-        const notesInput = document.getElementById('not_available_notes_input');
-
-        const reason = reasonSelect ? reasonSelect.value : 'IN_EMERGENCY_CONSULT';
-        const notes = notesInput ? notesInput.value : '';
-
-        if (!id) return;
-
-        await executeDoctorNotAvailableRequest(id, reason, notes);
-        if (typeof ModalSystem !== 'undefined') {
-            ModalSystem.close('markDoctorNotAvailableModal');
-        }
-    }
-
-    async function executeDoctorNotAvailableRequest(id, reason, notes) {
-        try {
-            const csrfToken = (typeof CrudAjax !== 'undefined' && CrudAjax.getCsrfToken) 
-                ? CrudAjax.getCsrfToken() 
-                : ((typeof CSRF_TOKEN !== 'undefined' && CSRF_TOKEN) ? CSRF_TOKEN : '');
-
-            const res = await fetch(`../../api/appointments.php?id=${encodeURIComponent(id)}&action=request_reassignment`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': csrfToken,
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
-                    id: id,
-                    reason: reason || 'IN_EMERGENCY_CONSULT',
-                    notes: notes || '',
-                    csrf_token: csrfToken
-                })
-            });
-
-            const result = await res.json();
-            if (result.success) {
-                const toastTitle = '✅ Transaction Applied Successfully';
-                const toastMsg = result.message || 'Doctor formally marked Not Available. Reassignment notification sent to Nurse Intake Staff.';
-                
-                if (typeof showAppToast === 'function') {
-                    showAppToast('success', toastMsg, toastTitle);
-                } else if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                    ModalSystem.toast.success(toastMsg, { title: toastTitle, duration: 5000 });
-                }
-
-                checkPendingReassignments();
-                if (typeof loadTriageQueue === 'function') {
-                    loadTriageQueue();
-                } else {
-                    setTimeout(() => window.location.reload(), 800);
-                }
-            } else {
-                const errTitle = 'Transaction Failed';
-                const errMsg = result.message || 'Failed to process unavailability request.';
-                if (typeof showAppToast === 'function') {
-                    showAppToast('error', errMsg, errTitle);
-                } else if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                    ModalSystem.toast.error(errMsg, { title: errTitle });
-                }
-            }
-        } catch (err) {
-            console.error('Error requesting reassignment:', err);
-            if (typeof showAppToast === 'function') {
-                showAppToast('error', 'An error occurred while processing unavailability notice.', 'Error');
-            }
-        }
-    }
 
     function openReassignDoctorModal(id, patientName, currentDoctorName) {
         const idInput = document.getElementById('reassign_appointment_id');

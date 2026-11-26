@@ -37,7 +37,10 @@ $contact         = $_SESSION['contact'] ?? ($_SESSION['phone'] ?? '');
 $department      = $_SESSION['department'] ?? $_SESSION['user_department'] ?? 'City Health Department';
 $role            = $_SESSION['role'] ?? 'Employee';
 $roleDescription = $_SESSION['role_description'] ?? 'employee';
-$displayRole     = !empty($_SESSION['role']) ? $_SESSION['role'] : (!empty($_SESSION['role_description']) ? $_SESSION['role_description'] : 'Employee');
+$displayRole     = function_exists('format_lgu_position')
+    ? format_lgu_position($role, $roleDescription)
+    : (!empty($_SESSION['role']) ? $_SESSION['role'] : (!empty($_SESSION['role_description']) ? $_SESSION['role_description'] : 'Staff'));
+$userTier        = function_exists('get_user_tier') ? get_user_tier($role, $roleDescription) : 'Staff';
 $userStatus      = $_SESSION['status'] ?? 'Active';
 
 $now = time();
@@ -54,7 +57,12 @@ if ($currentUserId > 0 && ($now - $lastSync > 600 || empty($_SESSION['full_name'
             $contact     = !empty($liveUser['contact_number']) ? $liveUser['contact_number'] : (!empty($liveUser['contact']) ? $liveUser['contact'] : (!empty($liveUser['phone']) ? $liveUser['phone'] : $contact));
             $department  = !empty($liveUser['department']) ? $liveUser['department'] : $department;
             $userStatus  = !empty($liveUser['status']) ? $liveUser['status'] : $userStatus;
-            $displayRole = !empty($liveUser['role_description']) ? $liveUser['role_description'] : (!empty($liveUser['role']) ? $liveUser['role'] : $displayRole);
+            $liveRole    = $liveUser['role'] ?? $role;
+            $liveDesc    = $liveUser['role_description'] ?? $roleDescription;
+            $displayRole = function_exists('format_lgu_position')
+                ? format_lgu_position($liveRole, $liveDesc)
+                : (!empty($liveDesc) ? $liveDesc : (!empty($liveRole) ? $liveRole : $displayRole));
+            $userTier    = function_exists('get_user_tier') ? get_user_tier($liveRole, $liveDesc) : $userTier;
             if (!empty($liveUser['role'])) {
                 $_SESSION['role'] = $liveUser['role'];
                 $_SESSION['user_role'] = $liveUser['role'];
@@ -62,6 +70,7 @@ if ($currentUserId > 0 && ($now - $lastSync > 600 || empty($_SESSION['full_name'
             if (!empty($liveUser['role_description'])) {
                 $_SESSION['role_description'] = $liveUser['role_description'];
             }
+            $_SESSION['user_type'] = $userTier;
             if (!empty($liveUser['department'])) {
                 $_SESSION['department'] = $liveUser['department'];
                 $_SESSION['user_department'] = $liveUser['department'];
@@ -108,10 +117,19 @@ elseif (str_contains($dLower, 'admin')) $assignedStation = 'City Administration 
 // ------------------------------------------------------------
 $minimalHeader = $minimalHeader ?? false;
 
-// Dynamic System Notifications from Database
-require_once __DIR__ . '/../app/services/NotificationService.php';
-$notificationService = new NotificationService();
-$headerNotifications = $notificationService->getNotifications(10);
+// Dynamic System Notifications from Database (Cached 60s per user for fast navigation)
+require_once __DIR__ . '/../app/services/CacheService.php';
+$headerNotifCache = new CacheService();
+$headerNotifKey = 'header_notifs_' . $currentUserId;
+$cachedHeaderNotifs = $headerNotifCache->getStale($headerNotifKey);
+if ($cachedHeaderNotifs !== null && is_array($cachedHeaderNotifs['data']) && empty($cachedHeaderNotifs['is_stale'])) {
+    $headerNotifications = $cachedHeaderNotifs['data'];
+} else {
+    require_once __DIR__ . '/../app/services/NotificationService.php';
+    $notificationService = new NotificationService();
+    $headerNotifications = $notificationService->getNotifications(10);
+    $headerNotifCache->set($headerNotifKey, $headerNotifications, 60);
+}
 $initialTotalCount = count($headerNotifications);
 $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($n['is_read'])));
 ?>
@@ -171,6 +189,9 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
   </style>
 
   <style>
+    html {
+      font-size: 106.25%; /* 17px base scale for improved readability across Tailwind rem units */
+    }
     :root {
       --color-brand-light: #EEF5FF;
       --color-brand-border: #B4D4FF;
@@ -187,74 +208,398 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
     .border-c3 { border-color: #176B87 !important; }
     .from-c3 { --tw-gradient-from: #176B87 var(--tw-gradient-from-position); --tw-gradient-to: rgb(23 107 135 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
     .to-c3d { --tw-gradient-to: #0d4f64 var(--tw-gradient-to-position); }
+
+    /* ============================================================
+       SYNCED PAGE NAVIGATION LOADER (Determinate Ring + Top Bar)
+       ============================================================ */
+    @property --value {
+      syntax: "<number>";
+      inherits: true;
+      initial-value: 0;
+    }
+
+    #pageNavProgress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      background: rgba(180, 212, 255, 0.35);
+      overflow: hidden;
+    }
+    #pageNavProgress.active {
+      opacity: 1;
+    }
+    #pageNavProgress .nav-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #86B6F6 0%, #176B87 100%);
+      border-radius: 0 999px 999px 0;
+      box-shadow: 0 0 10px rgba(23, 107, 135, 0.55);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+    #pageNavProgress.complete .nav-progress-bar {
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+    }
+
+    #pageNavLoader {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.24);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    html.dark #pageNavLoader {
+      background: rgba(2, 6, 23, 0.62);
+    }
+    #pageNavLoader.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #pageNavLoader .nav-loader-card {
+      transform: scale(0.94) translateY(8px);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #pageNavLoader.active .nav-loader-card {
+      transform: scale(1) translateY(0);
+    }
+
+    /* Bouncing Balls Loading Animation */
+    .bouncing-balls {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 14px;
+      height: 52px;
+      padding-bottom: 6px;
+    }
+    .bouncing-balls .ball-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+    }
+    .bouncing-balls .ball {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #176B87;
+      box-shadow: inset -2px -2px 4px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(23, 107, 135, 0.35);
+      will-change: transform;
+      animation: civBallBounce 0.72s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+    }
+    .bouncing-balls .ball-wrap:nth-child(1) .ball {
+      background: #86B6F6;
+      animation-delay: 0s;
+    }
+    .bouncing-balls .ball-wrap:nth-child(2) .ball {
+      background: #176B87;
+      animation-delay: 0.14s;
+    }
+    .bouncing-balls .ball-wrap:nth-child(3) .ball {
+      background: #0d4f64;
+      animation-delay: 0.28s;
+    }
+    html.dark .bouncing-balls .ball-wrap:nth-child(3) .ball {
+      background: #B4D4FF;
+    }
+    .bouncing-balls .ball-shadow {
+      width: 14px;
+      height: 4px;
+      margin-top: 3px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.18);
+      will-change: transform, opacity;
+      animation: civBallShadow 0.72s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+    }
+    html.dark .bouncing-balls .ball-shadow {
+      background: rgba(148, 163, 184, 0.28);
+    }
+    .bouncing-balls .ball-wrap:nth-child(1) .ball-shadow { animation-delay: 0s; }
+    .bouncing-balls .ball-wrap:nth-child(2) .ball-shadow { animation-delay: 0.14s; }
+    .bouncing-balls .ball-wrap:nth-child(3) .ball-shadow { animation-delay: 0.28s; }
+
+    @keyframes civBallBounce {
+      0%, 100% {
+        transform: translateY(0) scale(1.12, 0.86);
+      }
+      18% {
+        transform: translateY(-6px) scale(0.95, 1.06);
+      }
+      48% {
+        transform: translateY(-28px) scale(0.98, 1.02);
+      }
+      82% {
+        transform: translateY(-4px) scale(0.96, 1.05);
+      }
+    }
+    @keyframes civBallShadow {
+      0%, 100% {
+        transform: scaleX(1.15);
+        opacity: 0.42;
+      }
+      48% {
+        transform: scaleX(0.45);
+        opacity: 0.12;
+      }
+    }
+
+    .nav-card-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    html.dark .nav-card-track {
+      background: #334155;
+    }
+    .nav-card-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #86B6F6 0%, #176B87 100%);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #pageNavLoader .nav-loader-card {
+        transform: none;
+        transition: none;
+      }
+      .bouncing-balls .ball,
+      .bouncing-balls .ball-shadow {
+        animation: none;
+      }
+    }
   </style>
 
   <style>
-    /* Ultra-Sleek Matte Dark Mode UI/UX Design System */
+    /* ============================================================
+       PREMIUM MATTE DARK MODE UI/UX DESIGN SYSTEM (NO GLASS / NO GLARE)
+       Adheres to W3C color-scheme & Modern Web Standards
+       ============================================================ */
     html.dark {
       color-scheme: dark;
     }
-    
-    /* Matte Base Canvas */
+
+    /* 1. Global Elimination of Glassmorphism, Blur & Glare */
+    html.dark *,
+    html.dark *::before,
+    html.dark *::after {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    /* 2. Remove Floating Shining Decorative Circles & Pseudo-Glow Blobs */
+    html.dark .rounded-full.opacity-50,
+    html.dark [class*="opacity-50 group-hover:scale-110"],
+    html.dark [class*="-top-12 -right-12"],
+    html.dark .group-hover\:scale-110 {
+      display: none !important;
+    }
+
+    /* 3. Strip Distracting Glowing Shadows & Rings */
+    html.dark .shadow-2xl,
+    html.dark .shadow-xl,
+    html.dark .shadow-lg,
+    html.dark .shadow-md,
+    html.dark .shadow-sm,
+    html.dark .shadow-xs,
+    html.dark .shadow {
+      box-shadow: none !important;
+    }
+    html.dark [class*="ring-white"],
+    html.dark [class*="ring-slate-"] {
+      --tw-ring-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    /* 4. Base Dark Matte Canvas */
     html.dark body, 
     html.dark main, 
     html.dark div.flex-1 {
-      background-color: #0b0f17 !important;
+      background-color: #0a0e17 !important;
       color: #e2e8f0 !important;
     }
 
-    /* Header & Navigation Bar */
-    html.dark header, 
-    html.dark aside, 
-    html.dark nav {
-      background-color: #111726 !important;
-      border-color: #1c2638 !important;
+    /* 5. Header, Sidebar & Top Bars (Solid Matte Surfaces) */
+    html.dark header {
+      background-color: #0f1523 !important;
+      border-bottom: 1px solid #1c2637 !important;
+    }
+    html.dark aside#sidebar {
+      background-color: #0f1523 !important;
+      border-right: 1px solid #1c2637 !important;
+    }
+    html.dark aside#sidebar .bg-white\/60,
+    html.dark aside#sidebar .bg-white\/40,
+    html.dark aside#sidebar [class*="bg-white/"] {
+      background-color: #192233 !important;
+      border-color: #26354c !important;
+      color: #38bdf8 !important;
+    }
+    html.dark aside#sidebar a:hover,
+    html.dark aside#sidebar button:hover {
+      background-color: #192233 !important;
+      color: #f8fafc !important;
+    }
+    html.dark aside#sidebar button {
+      background-color: #141c2c !important;
+      border-color: #243247 !important;
     }
 
-    /* Surfaces & Cards - Smooth Dark Matte Surface */
+    /* 6. Surfaces, Cards & Panels - Solid Opaque Matte */
     html.dark .bg-white, 
     html.dark .bg-slate-50, 
     html.dark .bg-zinc-50, 
     html.dark .bg-gray-50,
     html.dark .bg-brand-light,
-    html.dark [class*="bg-white"],
-    html.dark [class*="bg-slate-50"],
-    html.dark [class*="bg-zinc-50"] {
-      background-color: #151d2a !important;
+    html.dark [class*="bg-white/"],
+    html.dark [class*="bg-slate-50/"],
+    html.dark [class*="bg-zinc-50/"] {
+      background-color: #131b28 !important;
       color: #e2e8f0 !important;
-      border-color: #212c40 !important;
-      box-shadow: none !important;
+      border-color: #202b3d !important;
+    }
+    html.dark #bottomActionBar > div {
+      background-color: #131b28 !important;
+      border-color: #243247 !important;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6) !important;
+    }
+    html.dark #bottomActionBar .action-btn:hover {
+      background-color: #1a2538 !important;
     }
 
-    /* Soft Subdued Light-Tinted Boxes (No Glare / No Bright Pastels) */
-    html.dark .bg-indigo-50, html.dark .bg-indigo-50\/60 { background-color: rgba(99, 102, 241, 0.08) !important; color: #a5b4fc !important; border-color: rgba(99, 102, 241, 0.2) !important; }
-    html.dark .bg-blue-50, html.dark .bg-blue-50\/60 { background-color: rgba(59, 130, 246, 0.08) !important; color: #93c5fd !important; border-color: rgba(59, 130, 246, 0.2) !important; }
-    html.dark .bg-emerald-50, html.dark .bg-emerald-50\/60 { background-color: rgba(16, 185, 129, 0.08) !important; color: #6ee7b7 !important; border-color: rgba(16, 185, 129, 0.2) !important; }
-    html.dark .bg-purple-50, html.dark .bg-purple-50\/60 { background-color: rgba(168, 85, 247, 0.08) !important; color: #c084fc !important; border-color: rgba(168, 85, 247, 0.2) !important; }
-    html.dark .bg-amber-50, html.dark .bg-amber-50\/60 { background-color: rgba(245, 158, 11, 0.08) !important; color: #fcd34d !important; border-color: rgba(245, 158, 11, 0.2) !important; }
-    html.dark .bg-teal-50, html.dark .bg-teal-50\/60 { background-color: rgba(20, 184, 166, 0.08) !important; color: #5eead4 !important; border-color: rgba(20, 184, 166, 0.2) !important; }
-    html.dark .bg-rose-50, html.dark .bg-rose-50\/60 { background-color: rgba(244, 63, 94, 0.08) !important; color: #fda4af !important; border-color: rgba(244, 63, 94, 0.2) !important; }
-
-    /* Soft Subtle Borders (Zero Glare) */
-    html.dark .border-slate-100, 
-    html.dark .border-slate-200, 
-    html.dark .border-zinc-100, 
-    html.dark .border-zinc-200,
-    html.dark .border-brand-border,
-    html.dark .border-gray-200,
-    html.dark .border-indigo-100,
-    html.dark .border-blue-100 {
-      border-color: #212c40 !important;
+    /* Flatten Shiny Gradient Cards & Icon Blocks */
+    html.dark [class*="bg-gradient-to-br"],
+    html.dark [class*="bg-gradient-to-r"] {
+      background-image: none !important;
+      background-color: #1c273a !important;
+      border: 1px solid #28374d !important;
     }
 
-    /* Comfortable Eye-Care Typography */
+    /* 7. Modal Scrims & Dialogue Popups - Solid Deep Scrim */
+    html.dark .fixed.inset-0[class*="bg-slate-900"],
+    html.dark .fixed.inset-0[class*="bg-black"],
+    html.dark .fixed.inset-0[class*="bg-slate-900/"],
+    html.dark .fixed.inset-0.backdrop-blur-sm,
+    html.dark .fixed.inset-0.backdrop-blur-md,
+    html.dark .fixed.inset-0.backdrop-blur-xs {
+      background-color: rgba(5, 8, 15, 0.88) !important;
+    }
+    html.dark [id*="Modal"] > div,
+    html.dark .modal-content,
+    html.dark [role="dialog"],
+    html.dark #profileDropdown,
+    html.dark #notificationDropdown {
+      background-color: #131b28 !important;
+      border: 1px solid #26354b !important;
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.8) !important;
+    }
+    html.dark [id*="Modal"] .sticky,
+    html.dark [id*="Modal"] header,
+    html.dark [id*="Modal"] .border-b,
+    html.dark [id*="Modal"] .border-t,
+    html.dark #profileDropdown .border-b,
+    html.dark #notificationDropdown .border-b,
+    html.dark #notificationDropdown .border-t,
+    html.dark #accessibilityPopover .border-b {
+      background-color: #131b28 !important;
+      border-color: #212c40 !important;
+    }
+    html.dark #accessibilityPopover {
+      background-color: #131b28 !important;
+      border: 1px solid #26354b !important;
+    }
+    html.dark #accessibilityPopover .a11y-card-row {
+      background-color: #182233 !important;
+      border-color: #243247 !important;
+    }
+    html.dark #accessibilityPopover .a11y-card-row:hover {
+      background-color: #1e2a3e !important;
+    }
+    html.dark #floatingA11yBtn {
+      background-image: none !important;
+      background-color: #14617a !important;
+      border: 1px solid #2b3d58 !important;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+    }
+
+    /* 8. Form Controls & Inputs (Crisp, High-Readability Matte) */
+    html.dark input, 
+    html.dark select, 
+    html.dark textarea {
+      background-color: #0c121d !important;
+      color: #f1f5f9 !important;
+      border-color: #233147 !important;
+    }
+    html.dark select option {
+      background-color: #0c121d !important;
+      color: #f1f5f9 !important;
+    }
+    html.dark input:focus, 
+    html.dark select:focus, 
+    html.dark textarea:focus {
+      border-color: #38bdf8 !important;
+      background-color: #0e1522 !important;
+      outline: none !important;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+    }
+    html.dark input::placeholder, 
+    html.dark textarea::placeholder {
+      color: #556987 !important;
+    }
+
+    /* 9. Buttons & Interactive States */
+    html.dark .bg-white.border,
+    html.dark button.bg-white {
+      background-color: #182233 !important;
+      border-color: #28374d !important;
+      color: #cbd5e1 !important;
+    }
+    html.dark .bg-white.border:hover,
+    html.dark button.bg-white:hover {
+      background-color: #202d42 !important;
+      color: #f8fafc !important;
+    }
+    html.dark .bg-brand-dark {
+      background-color: #14617a !important;
+      color: #ffffff !important;
+    }
+    html.dark .bg-brand-dark:hover {
+      background-color: #0f4b5e !important;
+    }
+    html.dark .bg-slate-100, 
+    html.dark .hover\:bg-slate-50:hover,
+    html.dark .hover\:bg-slate-100:hover,
+    html.dark .hover\:bg-brand-light:hover {
+      background-color: #1a2436 !important;
+      color: #f1f5f9 !important;
+    }
+
+    /* 10. Eye-Care Typography (No Blinding White Glare) */
     html.dark .text-slate-900, 
     html.dark .text-slate-800, 
     html.dark .text-zinc-900, 
     html.dark .text-zinc-800,
     html.dark .text-gray-900,
     html.dark .text-black {
-      color: #f1f5f9 !important; /* Soft reading off-white */
+      color: #f8fafc !important;
     }
     html.dark .text-slate-700, 
     html.dark .text-zinc-700,
@@ -264,89 +609,110 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
     html.dark .text-slate-600, 
     html.dark .text-slate-500, 
     html.dark .text-zinc-600, 
-    html.dark .text-zinc-500, 
+    html.dark .text-zinc-500 {
+      color: #8da2bb !important;
+    }
+    html.dark .text-slate-400, 
     html.dark .text-zinc-400,
-    html.dark .text-gray-600,
-    html.dark .text-gray-500 {
-      color: #94a3b8 !important;
+    html.dark .text-gray-400 {
+      color: #627690 !important;
     }
 
-    /* Form Controls & Inputs */
-    html.dark input, 
-    html.dark select, 
-    html.dark textarea {
-      background-color: #0e1524 !important;
-      color: #f1f5f9 !important;
-      border-color: #26354b !important;
+    /* 11. Soft Muted Status Badges (Anti-Glare) */
+    html.dark .bg-emerald-100, html.dark .bg-emerald-50, html.dark .bg-emerald-50\/60, html.dark .bg-emerald-50\/70 {
+      background-color: rgba(16, 185, 129, 0.12) !important;
+      color: #6ee7b7 !important;
+      border: 1px solid rgba(16, 185, 129, 0.25) !important;
     }
-    html.dark select option {
-      background-color: #0e1524 !important;
-      color: #f1f5f9 !important;
+    html.dark .bg-rose-100, html.dark .bg-rose-50, html.dark .bg-rose-50\/60 {
+      background-color: rgba(244, 63, 94, 0.12) !important;
+      color: #fda4af !important;
+      border: 1px solid rgba(244, 63, 94, 0.25) !important;
     }
-    html.dark input::placeholder, html.dark textarea::placeholder {
-      color: #64748b !important;
+    html.dark .bg-amber-100, html.dark .bg-amber-50, html.dark .bg-amber-50\/60 {
+      background-color: rgba(245, 158, 11, 0.12) !important;
+      color: #fcd34d !important;
+      border: 1px solid rgba(245, 158, 11, 0.25) !important;
+    }
+    html.dark .bg-blue-100, html.dark .bg-blue-50, html.dark .bg-blue-50\/60, html.dark .bg-blue-50\/80 {
+      background-color: rgba(59, 130, 246, 0.12) !important;
+      color: #93c5fd !important;
+      border: 1px solid rgba(59, 130, 246, 0.25) !important;
+    }
+    html.dark .bg-purple-100, html.dark .bg-purple-50, html.dark .bg-purple-50\/60 {
+      background-color: rgba(168, 85, 247, 0.12) !important;
+      color: #d8b4fe !important;
+      border: 1px solid rgba(168, 85, 247, 0.25) !important;
+    }
+    html.dark .bg-teal-100, html.dark .bg-teal-50, html.dark .bg-teal-50\/60 {
+      background-color: rgba(20, 184, 166, 0.12) !important;
+      color: #5eead4 !important;
+      border: 1px solid rgba(20, 184, 166, 0.25) !important;
+    }
+    html.dark .bg-slate-100, html.dark .bg-slate-200, html.dark .bg-slate-200\/70 {
+      background-color: rgba(148, 163, 184, 0.1) !important;
+      color: #cbd5e1 !important;
+      border: 1px solid rgba(148, 163, 184, 0.2) !important;
     }
 
-    /* Interactive Hover States */
-    html.dark .bg-slate-100, 
-    html.dark .bg-slate-200\/60,
-    html.dark .bg-zinc-100,
-    html.dark .hover\:bg-slate-50:hover,
-    html.dark .hover\:bg-slate-100:hover,
-    html.dark .hover\:bg-white\/60:hover {
-      background-color: #212d42 !important;
-      color: #f1f5f9 !important;
-    }
-
-    /* Clean Dark Tables */
+    /* 12. Flat Clean Dark Tables */
     html.dark table {
-      border-color: #212c40 !important;
+      border-color: #1e2838 !important;
     }
     html.dark thead, html.dark th {
-      background-color: #151d2a !important;
-      color: #94a3b8 !important;
-      border-color: #212c40 !important;
+      background-color: #101723 !important;
+      color: #8da2bb !important;
+      border-bottom: 1px solid #1e2838 !important;
     }
-    html.dark tbody tr, html.dark td {
-      background-color: #0b0f17 !important;
-      color: #cbd5e1 !important;
-      border-color: #212c40 !important;
+    html.dark tbody tr {
+      background-color: #131b28 !important;
+      border-bottom: 1px solid #1e2838 !important;
     }
     html.dark tbody tr:hover {
-      background-color: #151d2a !important;
+      background-color: #1a2434 !important;
+    }
+    html.dark td {
+      color: #cbd5e1 !important;
+      border-color: #1e2838 !important;
     }
 
-    /* Modals & Dropdowns - Elevated Dark Layers */
-    html.dark #profileDropdown,
-    html.dark #notificationDropdown,
-    html.dark #personalSettingsModal .bg-white,
-    html.dark #userProfileModal .bg-white,
-    html.dark .popup {
-      background-color: #151d2a !important;
-      border-color: #26354b !important;
-      color: #f1f5f9 !important;
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7) !important;
+    /* 13. Native-Grade Matte Scrollbars */
+    html.dark {
+      scrollbar-color: #243247 #0a0e17;
+    }
+    html.dark *::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    html.dark *::-webkit-scrollbar-track {
+      background: #0a0e17;
+    }
+    html.dark *::-webkit-scrollbar-thumb {
+      background: #243247;
+      border-radius: 4px;
+    }
+    html.dark *::-webkit-scrollbar-thumb:hover {
+      background: #344763;
     }
 
-    /* ApexCharts Dark Mode Tune */
+    /* 14. ApexCharts Dark Palette */
     html.dark .apexcharts-canvas text {
-      fill: #94a3b8 !important;
+      fill: #8da2bb !important;
     }
     html.dark .apexcharts-title-text, html.dark .apexcharts-subtitle-text {
-      fill: #f1f5f9 !important;
+      fill: #f8fafc !important;
     }
     html.dark .apexcharts-gridline {
-      stroke: #212c40 !important;
+      stroke: #1e2838 !important;
     }
     html.dark .apexcharts-tooltip {
-      background: #151d2a !important;
-      border-color: #26354b !important;
+      background: #131b28 !important;
+      border: 1px solid #233147 !important;
       color: #f1f5f9 !important;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
     }
     html.dark .apexcharts-tooltip-title {
-      background: #0e1524 !important;
-      border-color: #26354b !important;
+      background: #0c121d !important;
+      border-bottom: 1px solid #233147 !important;
       color: #f1f5f9 !important;
     }
   </style>
@@ -397,6 +763,31 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
   Skip to main content
 </a>
 
+<!-- Synced Page Navigation Loading Indicator -->
+<div id="pageNavProgress" aria-hidden="true">
+  <div id="pageNavProgressBar" class="nav-progress-bar"></div>
+</div>
+<div id="pageNavLoader" role="status" aria-live="polite" aria-hidden="true">
+  <div class="nav-loader-card flex flex-col items-center gap-3 px-7 py-5 rounded-2xl bg-white dark:bg-slate-800 border border-brand-border dark:border-slate-700 shadow-2xl w-[280px]">
+    <progress id="pageNavRing" value="0" max="100" aria-label="Page loading progress" aria-valuetext="0%" class="sr-only"></progress>
+    <div class="bouncing-balls" aria-hidden="true">
+      <div class="ball-wrap"><div class="ball"></div><div class="ball-shadow"></div></div>
+      <div class="ball-wrap"><div class="ball"></div><div class="ball-shadow"></div></div>
+      <div class="ball-wrap"><div class="ball"></div><div class="ball-shadow"></div></div>
+    </div>
+    <div class="w-full text-center">
+      <div id="pageNavLoaderLabel" class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-tight truncate">Loading page...</div>
+      <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1.5 mb-1.5">
+        <span id="pageNavLoaderStage">Connecting to server...</span>
+        <span id="pageNavPct" class="font-bold text-brand-dark dark:text-brand-medium tabular-nums" aria-hidden="true">0%</span>
+      </div>
+      <div class="nav-card-track" aria-hidden="true">
+        <div id="pageNavCardBar" class="nav-card-fill"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- PWA Install Prompt -->
 <div id="pwa-install-prompt" class="hidden fixed bottom-4 right-4 bg-white border border-slate-200 shadow-xl rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4 z-50">
   <div class="flex items-center gap-3">
@@ -439,6 +830,13 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
         <i id="offlineSyncIcon" class="fa-solid fa-cloud-arrow-up text-xs"></i>
         <span id="offlineSyncText">Checking Sync...</span>
       </div>
+
+      <!-- 1-Click Dark/Light Mode Quick Toggle Button -->
+      <button type="button" id="quickThemeToggleBtn" onclick="toggleQuickTheme()" 
+              class="p-2 text-slate-500 hover:text-brand-dark rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition focus:outline-none cursor-pointer flex items-center justify-center"
+              title="Toggle Dark / Light Mode" aria-label="Toggle Dark Mode">
+        <i id="quickThemeIcon" class="fa-solid fa-moon text-base"></i>
+      </button>
 
       <!-- Notification Bell Icon & Dropdown Container -->
       <div class="relative inline-block">
@@ -538,7 +936,7 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
               <span id="headerUserFullName"><?php echo htmlspecialchars($fullName); ?></span>
               <i class="fas fa-chevron-down text-[9px] text-slate-400"></i>
             </span>
-            <span class="text-[9px] font-bold text-slate-400 uppercase mt-0.5 tracking-wider"><?php echo htmlspecialchars($displayRole); ?></span>
+            <span class="text-[9px] font-bold text-slate-400 uppercase mt-0.5 tracking-wider"><?php echo htmlspecialchars($userTier . ' • ' . $displayRole); ?></span>
           </div>
         </button>
 
@@ -553,9 +951,14 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
             <div class="min-w-0 flex-1">
               <p id="dropdownUserFullName" class="text-xs font-bold text-slate-800 truncate"><?php echo htmlspecialchars($fullName); ?></p>
               <p class="text-[10px] font-medium text-slate-500 truncate"><?php echo htmlspecialchars($email); ?></p>
-              <span class="inline-block mt-1 px-2 py-0.5 bg-c3/10 text-c3 rounded-md text-[8px] font-extrabold uppercase tracking-wide">
-                <?php echo htmlspecialchars($displayRole); ?>
-              </span>
+              <div class="flex flex-wrap items-center gap-1 mt-1">
+                <span class="inline-block px-2 py-0.5 bg-c3/10 text-c3 rounded-md text-[8px] font-extrabold uppercase tracking-wide">
+                  <?php echo htmlspecialchars($userTier); ?>
+                </span>
+                <span class="text-[9px] font-semibold text-slate-500 truncate">
+                  <?php echo htmlspecialchars($displayRole); ?>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -601,7 +1004,7 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
           </div>
           <div class="min-w-0 flex-1">
             <h3 class="text-sm font-bold text-slate-800 truncate"><?php echo htmlspecialchars($fullName); ?></h3>
-            <p class="text-xs font-semibold text-c3"><?php echo htmlspecialchars($displayRole); ?></p>
+            <p class="text-xs font-semibold text-c3"><?php echo htmlspecialchars($userTier . ' — ' . $displayRole); ?></p>
             <p class="text-[10px] text-slate-500 mt-0.5">Emp ID: <span class="font-mono font-bold text-slate-700"><?php echo htmlspecialchars($employeeId ?: ('EMP-' . str_pad((string)$currentUserId, 4, '0', STR_PAD_LEFT))); ?></span></p>
           </div>
         </div>
@@ -638,9 +1041,9 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
 
           <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl">
             <span class="text-slate-500 font-semibold flex items-center gap-2">
-              <i class="fas fa-shield-check text-slate-400"></i> Security Clearance
+              <i class="fas fa-shield-check text-slate-400"></i> User Type &amp; Status
             </span>
-            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-md text-[9px] font-extrabold"><?php echo htmlspecialchars($userStatus === 'Active' ? 'Active ' . $displayRole : $userStatus); ?></span>
+            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-md text-[9px] font-extrabold"><?php echo htmlspecialchars($userStatus === 'Active' ? 'Active • ' . $userTier : $userStatus); ?></span>
           </div>
         </div>
       </div>
@@ -700,7 +1103,7 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
               ID: <?php echo htmlspecialchars($employeeId ?: ('EMP-' . $currentUserId)); ?>
             </span>
             <span class="px-2.5 py-1 bg-c3/10 text-c3 rounded-lg text-[10px] font-bold">
-              Role: <?php echo htmlspecialchars($displayRole); ?>
+              <?php echo htmlspecialchars($userTier . ': ' . $displayRole); ?>
             </span>
             <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold">
               Dept: <?php echo htmlspecialchars($department); ?>
@@ -853,6 +1256,15 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
       document.documentElement.classList.remove('dark');
     }
 
+    const quickIcon = document.getElementById('quickThemeIcon');
+    if (quickIcon) {
+      if (isDark) {
+        quickIcon.className = 'fa-solid fa-sun text-amber-400 text-base';
+      } else {
+        quickIcon.className = 'fa-solid fa-moon text-slate-500 text-base';
+      }
+    }
+
     const toggleBtn = document.getElementById('settingsDarkModeToggle');
     if (toggleBtn) {
       toggleBtn.checked = isDark;
@@ -869,6 +1281,16 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
     if (btnDark) btnDark.className = mode === 'dark' ? `p-2.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-1 font-bold text-slate-700 ${activeStyle}` : `p-2.5 rounded-xl border text-center hover:bg-slate-50 transition cursor-pointer flex flex-col items-center gap-1 font-bold text-slate-700 ${inactiveStyle}`;
     if (btnSys) btnSys.className = mode === 'system' ? `p-2.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-1 font-bold text-slate-700 ${activeStyle}` : `p-2.5 rounded-xl border text-center hover:bg-slate-50 transition cursor-pointer flex flex-col items-center gap-1 font-bold text-slate-700 ${inactiveStyle}`;
   }
+
+  function toggleQuickTheme() {
+    const isDark = document.documentElement.classList.contains('dark');
+    applyPortalTheme(isDark ? 'light' : 'dark');
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const savedTheme = localStorage.getItem('portal_theme') || 'light';
+    applyPortalTheme(savedTheme);
+  });
 
   function toggleNotificationDropdown(e) {
     if (e) e.stopPropagation();
@@ -1192,6 +1614,243 @@ $initialUnreadCount = count(array_filter($headerNotifications, fn($n) => empty($
       }
     }
   });
+
+  // ============================================================
+  // SYNCED PAGE NAVIGATION LOADER (Adaptive Timing + 0-100% Sync)
+  // ============================================================
+  (function() {
+    var progressEl    = document.getElementById('pageNavProgress');
+    var progressBarEl = document.getElementById('pageNavProgressBar');
+    var cardBarEl     = document.getElementById('pageNavCardBar');
+    var loaderEl      = document.getElementById('pageNavLoader');
+    var ringEl        = document.getElementById('pageNavRing');
+    var pctEl         = document.getElementById('pageNavPct');
+    var labelEl       = document.getElementById('pageNavLoaderLabel');
+    var stageEl       = document.getElementById('pageNavLoaderStage');
+
+    var STORAGE_PREFIX = 'civentral_nav_ms:';
+    var HANDOFF_KEY    = 'civentral_nav_pending';
+    var rafId          = null;
+    var activeStart    = 0;
+    var currentPct     = 0;
+    var isNavigating   = false;
+
+    function getEstimatedDuration(pathname) {
+      try {
+        var saved = parseFloat(localStorage.getItem(STORAGE_PREFIX + pathname));
+        if (!isNaN(saved) && saved >= 300 && saved <= 15000) return saved;
+        var globalAvg = parseFloat(localStorage.getItem(STORAGE_PREFIX + '__avg'));
+        if (!isNaN(globalAvg) && globalAvg >= 300 && globalAvg <= 15000) return globalAvg;
+      } catch (e) {}
+      return 1800;
+    }
+
+    function recordActualDuration(pathname, elapsedMs) {
+      if (elapsedMs < 150 || elapsedMs > 20000) return;
+      try {
+        var prev = parseFloat(localStorage.getItem(STORAGE_PREFIX + pathname));
+        var next = isNaN(prev) ? elapsedMs : Math.round(prev * 0.65 + elapsedMs * 0.35);
+        localStorage.setItem(STORAGE_PREFIX + pathname, String(next));
+
+        var prevAvg = parseFloat(localStorage.getItem(STORAGE_PREFIX + '__avg'));
+        var nextAvg = isNaN(prevAvg) ? elapsedMs : Math.round(prevAvg * 0.75 + elapsedMs * 0.25);
+        localStorage.setItem(STORAGE_PREFIX + '__avg', String(nextAvg));
+      } catch (e) {}
+    }
+
+    function setProgress(pct) {
+      var clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      currentPct = clamped;
+      if (ringEl) {
+        ringEl.setAttribute('value', String(clamped));
+        ringEl.setAttribute('aria-valuetext', clamped + '%');
+      }
+      if (pctEl) {
+        pctEl.textContent = clamped + '%';
+      }
+      if (progressBarEl) {
+        progressBarEl.style.width = clamped + '%';
+      }
+      if (cardBarEl) {
+        cardBarEl.style.width = clamped + '%';
+      }
+      if (stageEl) {
+        if (clamped >= 100) {
+          stageEl.textContent = 'Ready!';
+        } else if (clamped >= 75) {
+          stageEl.textContent = 'Almost ready...';
+        } else if (clamped >= 40) {
+          stageEl.textContent = 'Fetching live records...';
+        } else {
+          stageEl.textContent = 'Connecting to server...';
+        }
+      }
+    }
+
+    function showPageLoader(labelText, targetPath) {
+      if (isNavigating) return;
+      isNavigating = true;
+      activeStart = performance.now();
+      var estimatedMs = getEstimatedDuration(targetPath || window.location.pathname);
+
+      if (labelEl) {
+        labelEl.textContent = labelText || 'Loading page...';
+      }
+      if (progressEl) {
+        progressEl.classList.remove('complete');
+        progressEl.classList.add('active');
+      }
+      if (loaderEl) {
+        loaderEl.classList.add('active');
+        loaderEl.setAttribute('aria-hidden', 'false');
+      }
+
+      setProgress(8);
+
+      // Save handoff so the destination page records real load time & completes to 100%
+      try {
+        sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({
+          path: targetPath || window.location.pathname,
+          startedAt: Date.now(),
+          pct: 8
+        }));
+      } catch (e) {}
+
+      function tick() {
+        if (!isNavigating) return;
+        var elapsed = performance.now() - activeStart;
+        var ratio = elapsed / estimatedMs;
+        // Smooth asymptotic curve calibrated to real route duration, capping at 94% until new page commits
+        var nextPct = ratio <= 1
+          ? 8 + 77 * (1 - Math.pow(1 - ratio, 2.2))
+          : 85 + 9 * (1 - Math.exp(-(ratio - 1) * 0.9));
+
+        if (nextPct > currentPct) {
+          setProgress(nextPct);
+          try {
+            var raw = sessionStorage.getItem(HANDOFF_KEY);
+            if (raw) {
+              var payload = JSON.parse(raw);
+              payload.pct = Math.round(nextPct);
+              sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(payload));
+            }
+          } catch (e) {}
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function hidePageLoader() {
+      isNavigating = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (progressEl) {
+        progressEl.classList.remove('active', 'complete');
+      }
+      if (loaderEl) {
+        loaderEl.classList.remove('active');
+        loaderEl.setAttribute('aria-hidden', 'true');
+      }
+      setProgress(0);
+    }
+
+    // Complete arrival animation (handoff% -> 100% -> fade out) and record real load duration
+    function finishArrivalTransition() {
+      var raw = null;
+      try {
+        raw = sessionStorage.getItem(HANDOFF_KEY);
+        sessionStorage.removeItem(HANDOFF_KEY);
+      } catch (e) {}
+
+      if (!raw) {
+        hidePageLoader();
+        return;
+      }
+
+      try {
+        var info = JSON.parse(raw);
+        if (info && info.startedAt) {
+          var elapsed = Date.now() - info.startedAt;
+          recordActualDuration(window.location.pathname, elapsed);
+        }
+        var startPct = (info && info.pct) ? Math.max(70, Math.min(95, info.pct)) : 85;
+        if (progressEl && progressBarEl) {
+          progressBarEl.style.transition = 'none';
+          progressBarEl.style.width = startPct + '%';
+          progressEl.classList.add('active');
+          requestAnimationFrame(function() {
+            progressBarEl.style.transition = 'width 0.22s ease-out, background-color 0.2s ease';
+            progressEl.classList.add('complete');
+            progressBarEl.style.width = '100%';
+            setTimeout(function() {
+              progressEl.classList.remove('active');
+              setTimeout(function() {
+                progressEl.classList.remove('complete');
+                progressBarEl.style.width = '0%';
+              }, 260);
+            }, 260);
+          });
+        }
+      } catch (e) {
+        hidePageLoader();
+      }
+    }
+
+    window.CiventralPageLoader = { show: showPageLoader, hide: hidePageLoader, setProgress: setProgress };
+
+    document.addEventListener('click', function(e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      var link = e.target.closest('a[href]');
+      if (!link) return;
+
+      var href = (link.getAttribute('href') || '').trim();
+      if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+        return;
+      }
+      if (link.hasAttribute('download') || (link.getAttribute('target') && link.getAttribute('target') !== '_self')) {
+        return;
+      }
+      if (/export\.php|[?&](export|download)=/i.test(href)) {
+        return;
+      }
+      var destPath = window.location.pathname;
+      try {
+        var dest = new URL(link.href, window.location.origin);
+        if (dest.origin !== window.location.origin) return;
+        if (dest.pathname === window.location.pathname && dest.search === window.location.search && dest.hash) return;
+        destPath = dest.pathname;
+      } catch (err) {
+        return;
+      }
+
+      var rawText = (link.textContent || '').replace(/\s+/g, ' ').trim();
+      var label = (rawText && rawText.length <= 42) ? ('Loading ' + rawText + '...') : 'Loading page...';
+      showPageLoader(label, destPath);
+    });
+
+    window.addEventListener('beforeunload', function() {
+      showPageLoader();
+    });
+
+    window.addEventListener('pageshow', function(e) {
+      if (e.persisted) {
+        hidePageLoader();
+      }
+    });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', finishArrivalTransition);
+    } else {
+      finishArrivalTransition();
+    }
+  })();
   </script>
 
   <div id="main-content" tabindex="-1" role="main" class="flex-1 flex relative outline-none">

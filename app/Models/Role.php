@@ -27,7 +27,6 @@ class Role
             'Sanitation Director',
             'Inspector',
             'Permit Clerk',
-            'Cashier',
             'Immunization Coordinator',
             'Midwife',
             'Nutritionist',

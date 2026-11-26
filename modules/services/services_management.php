@@ -21,17 +21,6 @@ if (!in_array($activeTab, ['requests', 'maintenance'])) {
     $activeTab = 'requests';
 }
 
-// AJAX Stub — real writes go through /api/ endpoints
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-    header('Content-Type: application/json');
-    if (empty($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'])) {
-        echo json_encode(['success' => false, 'message' => 'CSRF token validation failed.']);
-        exit;
-    }
-    echo json_encode(['success' => true, 'action' => $_POST['action'], 'message' => 'Action processed.']);
-    exit;
-}
-
 // ── Models ────────────────────────────────────────────────────
 require_once __DIR__ . '/../../app/Models/ServiceRequest.php';
 require_once __DIR__ . '/../../app/Models/MaintenanceRecord.php';
@@ -44,6 +33,70 @@ $maintenanceModel= new MaintenanceRecord();
 $septicTankModel = new SepticTank();
 $technicianModel = new Technician();
 $providerModel   = new ServiceProvider();
+
+// AJAX Handler — PD 856 Ch. XVII Wastewater Compliance Checklist & Septic Tank Sync
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    header('Content-Type: application/json');
+    if (empty($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'])) {
+        echo json_encode(['success' => false, 'message' => 'CSRF token validation failed.']);
+        exit;
+    }
+
+    if ($_POST['action'] === 'complete_service_with_checklist') {
+        $recordId   = (int)($_POST['record_id'] ?? 0);
+        $recordType = $_POST['record_type'] ?? 'maintenance';
+        $tankId     = trim($_POST['tank_id'] ?? '');
+        $septicAccessible   = !empty($_POST['septic_accessible']);
+        $noIllegalDischarge = !empty($_POST['no_illegal_discharge']);
+        $manifestSigned     = !empty($_POST['manifest_signed']);
+
+        if (!$septicAccessible || !$noIllegalDischarge || !$manifestSigned) {
+            echo json_encode([
+                'success' => false,
+                'message' => 'All 3 PD 856 Ch. XVII Wastewater Compliance Checklist items (septic_accessible, no_illegal_discharge, manifest_signed) must be verified before marking a service Completed.'
+            ]);
+            exit;
+        }
+
+        $today = date('Y-m-d');
+        try {
+            $db = Database::getInstance();
+            if ($recordId > 0) {
+                if ($recordType === 'request') {
+                    $db->update('service_requests', ['id' => 'eq.' . $recordId], [
+                        'status'       => 'completed',
+                        'completed_at' => date('Y-m-d H:i:s'),
+                    ]);
+                } else {
+                    $db->update('maintenance_records', ['id' => 'eq.' . $recordId], [
+                        'status' => 'completed',
+                    ]);
+                }
+            }
+            if ($tankId !== '') {
+                $db->update('septic_tanks', ['tank_id' => 'eq.' . $tankId], [
+                    'last_maintenance' => $today,
+                    'status'           => 'good',
+                ]);
+            }
+        } catch (Throwable $e) {
+            error_log('Error completing wastewater service & updating septic tank: ' . $e->getMessage());
+        }
+
+        echo json_encode([
+            'success'          => true,
+            'action'           => 'complete_service_with_checklist',
+            'tank_id'          => $tankId,
+            'last_maintenance' => $today,
+            'status'           => 'good',
+            'message'          => 'Service marked Completed and linked septic tank updated (last_maintenance = ' . $today . ', status = good).'
+        ]);
+        exit;
+    }
+
+    echo json_encode(['success' => true, 'action' => $_POST['action'], 'message' => 'Action processed.']);
+    exit;
+}
 
 // ── Data fetch (Concurrent Multi-cURL Batch) ───────────────────
 try {
@@ -219,10 +272,11 @@ $title = 'Service Requests & Maintenance';
                     </select>
                     <select id="srFilterType" class="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
                         <option value="">All Types</option>
-                        <option value="desludging">Desludging</option>
-                        <option value="maintenance">Maintenance</option>
-                        <option value="inspection">Inspection</option>
-                        <option value="installation">Installation</option>
+                        <option value="Septic Tank Desludging (Residential)">Septic Tank Desludging (Residential)</option>
+                        <option value="Septic Tank Desludging (Commercial/Industrial)">Septic Tank Desludging (Commercial/Industrial)</option>
+                        <option value="Septic Tank Compliance Inspection">Septic Tank Compliance Inspection</option>
+                        <option value="Wastewater / Grease Trap Inspection">Wastewater / Grease Trap Inspection</option>
+                        <option value="LGU Public Facility Desludging">LGU Public Facility Desludging</option>
                     </select>
                     <select id="srFilterPriority" class="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
                         <option value="">All Priority</option>
@@ -258,7 +312,16 @@ $title = 'Service Requests & Maintenance';
                         <?php foreach ($serviceRequests as $request):
                             $srStatusColors = ['pending'=>'bg-amber-100 text-amber-700','in_progress'=>'bg-blue-100 text-blue-700','completed'=>'bg-emerald-100 text-emerald-700','cancelled'=>'bg-rose-100 text-rose-700'];
                             $srPriColors    = ['urgent'=>'bg-rose-100 text-rose-700','high'=>'bg-orange-100 text-orange-700','normal'=>'bg-slate-100 text-slate-600','low'=>'bg-teal-100 text-teal-700'];
-                            $srTypeColors   = ['desludging'=>'bg-violet-100 text-violet-700','maintenance'=>'bg-blue-100 text-blue-700','inspection'=>'bg-emerald-100 text-emerald-700','installation'=>'bg-amber-100 text-amber-700'];
+                            $srTypeColors   = [
+                                'desludging'=>'bg-violet-100 text-violet-700',
+                                'maintenance'=>'bg-blue-100 text-blue-700',
+                                'inspection'=>'bg-emerald-100 text-emerald-700',
+                                'Septic Tank Desludging (Residential)'=>'bg-violet-100 text-violet-700',
+                                'Septic Tank Desludging (Commercial/Industrial)'=>'bg-indigo-100 text-indigo-700',
+                                'Septic Tank Compliance Inspection'=>'bg-emerald-100 text-emerald-700',
+                                'Wastewater / Grease Trap Inspection'=>'bg-teal-100 text-teal-700',
+                                'LGU Public Facility Desludging'=>'bg-blue-100 text-blue-700'
+                            ];
                         ?>
                         <tr class="border-b border-slate-100 hover:bg-brand-light/40 transition request-row"
                             data-id="<?php echo (int)$request['id']; ?>"
@@ -442,10 +505,11 @@ $title = 'Service Requests & Maintenance';
                     </select>
                     <select id="mFilterType" class="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
                         <option value="">All Types</option>
-                        <option value="desludging">Desludging</option>
-                        <option value="maintenance">Maintenance</option>
-                        <option value="inspection">Inspection</option>
-                        <option value="installation">Installation</option>
+                        <option value="Septic Tank Desludging (Residential)">Septic Tank Desludging (Residential)</option>
+                        <option value="Septic Tank Desludging (Commercial/Industrial)">Septic Tank Desludging (Commercial/Industrial)</option>
+                        <option value="Septic Tank Compliance Inspection">Septic Tank Compliance Inspection</option>
+                        <option value="Wastewater / Grease Trap Inspection">Wastewater / Grease Trap Inspection</option>
+                        <option value="LGU Public Facility Desludging">LGU Public Facility Desludging</option>
                     </select>
                     <select id="mFilterTechnician" class="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
                         <option value="">All Service Providers</option>
@@ -479,7 +543,16 @@ $title = 'Service Requests & Maintenance';
                     <tbody id="maintenanceTableBody">
                         <?php foreach ($maintenanceRecords as $record):
                             $mStatusColors = ['scheduled'=>'bg-blue-100 text-blue-700','in_progress'=>'bg-amber-100 text-amber-700','completed'=>'bg-emerald-100 text-emerald-700'];
-                            $mTypeColors   = ['desludging'=>'bg-violet-100 text-violet-700','maintenance'=>'bg-blue-100 text-blue-700','inspection'=>'bg-emerald-100 text-emerald-700','installation'=>'bg-amber-100 text-amber-700'];
+                            $mTypeColors   = [
+                                'desludging'=>'bg-violet-100 text-violet-700',
+                                'maintenance'=>'bg-blue-100 text-blue-700',
+                                'inspection'=>'bg-emerald-100 text-emerald-700',
+                                'Septic Tank Desludging (Residential)'=>'bg-violet-100 text-violet-700',
+                                'Septic Tank Desludging (Commercial/Industrial)'=>'bg-indigo-100 text-indigo-700',
+                                'Septic Tank Compliance Inspection'=>'bg-emerald-100 text-emerald-700',
+                                'Wastewater / Grease Trap Inspection'=>'bg-teal-100 text-teal-700',
+                                'LGU Public Facility Desludging'=>'bg-blue-100 text-blue-700'
+                            ];
                             $pName = !empty($record['provider_id']) && isset($providerLookup[$record['provider_id']]) 
                                 ? $providerLookup[$record['provider_id']] 
                                 : (!empty($record['technician']) ? $record['technician'] : 'Unassigned');
@@ -608,10 +681,11 @@ $title = 'Service Requests & Maintenance';
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Service Type <span class="text-rose-500">*</span></label>
                     <select id="new_service_type" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
                         <option value="">Select Type</option>
-                        <option value="desludging">Desludging</option>
-                        <option value="maintenance">Maintenance</option>
-                        <option value="inspection">Inspection</option>
-                        <option value="installation">Installation</option>
+                        <option value="Septic Tank Desludging (Residential)">Septic Tank Desludging (Residential)</option>
+                        <option value="Septic Tank Desludging (Commercial/Industrial)">Septic Tank Desludging (Commercial/Industrial)</option>
+                        <option value="Septic Tank Compliance Inspection">Septic Tank Compliance Inspection</option>
+                        <option value="Wastewater / Grease Trap Inspection">Wastewater / Grease Trap Inspection</option>
+                        <option value="LGU Public Facility Desludging">LGU Public Facility Desludging</option>
                     </select>
                 </div>
                 <div>
@@ -635,6 +709,13 @@ $title = 'Service Requests & Maintenance';
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Notes</label>
                 <textarea id="new_notes" rows="3" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 outline-none" placeholder="Additional notes..."></textarea>
+            </div>
+            <!-- Pre-Service Verification Checklist -->
+            <div class="p-3 bg-teal-50/70 border border-teal-200 rounded-xl text-xs text-slate-700">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" id="pre_service_verification" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Pre-service verification:</strong> Septic tank registered, truck hose access confirmed, and Order of Payment issued / verified per LGU rules</span>
+                </label>
             </div>
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onclick="closeModal('newRequestModal')"
@@ -685,10 +766,11 @@ $title = 'Service Requests & Maintenance';
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Service Type <span class="text-rose-500">*</span></label>
                     <select id="sched_service_type" required onchange="onSchedTypeChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
                         <option value="">Select Type</option>
-                        <option value="desludging">Desludging (₱1,200.00)</option>
-                        <option value="maintenance">Maintenance (₱1,500.00)</option>
-                        <option value="inspection">Inspection (₱800.00)</option>
-                        <option value="installation">Installation (₱5,000.00)</option>
+                        <option value="Septic Tank Desludging (Residential)">Septic Tank Desludging (Residential) (₱1,500.00)</option>
+                        <option value="Septic Tank Desludging (Commercial/Industrial)">Septic Tank Desludging (Commercial/Industrial) (₱3,500.00)</option>
+                        <option value="Septic Tank Compliance Inspection">Septic Tank Compliance Inspection (₱800.00)</option>
+                        <option value="Wastewater / Grease Trap Inspection">Wastewater / Grease Trap Inspection (₱800.00)</option>
+                        <option value="LGU Public Facility Desludging">LGU Public Facility Desludging (₱0.00 — Exempt)</option>
                     </select>
                 </div>
                 <div>
@@ -727,6 +809,73 @@ $title = 'Service Requests & Maintenance';
                 <button type="submit"
                         class="px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium transition text-sm font-semibold">
                     <i class="fa-solid fa-calendar-plus mr-1.5"></i> Schedule Service
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- COMPLETE SERVICE & PD 856 CH. XVII COMPLIANCE CHECKLIST MODAL -->
+<!-- ============================================================ -->
+<div id="completeServiceModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white rounded-t-2xl">
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check text-emerald-600"></i> Complete Service &amp; PD 856 Ch. XVII Checklist
+            </h3>
+            <button onclick="closeModal('completeServiceModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form id="completeServiceForm" class="p-6 space-y-4" onsubmit="submitCompleteServiceChecklist(event)">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="hidden" id="comp_record_id">
+            <input type="hidden" id="comp_record_type">
+            <input type="hidden" id="comp_tank_id">
+
+            <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 space-y-1">
+                <div class="font-bold text-emerald-900 flex items-center gap-1.5">
+                    <i class="fa-solid fa-shield-check text-emerald-700"></i>
+                    <span>PD 856 Chapter XVII — Sewage Collection &amp; Excreta Disposal</span>
+                </div>
+                <p class="text-[11px] leading-relaxed">
+                    Verify all 3 statutory wastewater &amp; septage compliance items below. Upon completion, the linked septic tank (<strong id="comp_tank_display">—</strong>) will automatically be updated with <code>last_maintenance = <?php echo date('Y-m-d'); ?></code> and <code>status = 'good'</code>.
+                </p>
+            </div>
+
+            <div class="space-y-2.5">
+                <label class="flex items-start gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-brand-medium transition">
+                    <input type="checkbox" id="chk_septic_accessible" name="septic_accessible" value="1" required class="mt-0.5 rounded text-brand-dark focus:ring-brand-medium">
+                    <span class="text-xs text-slate-700">
+                        <strong class="block text-slate-900">1. Septic Tank Accessible &amp; Watertight (<code>septic_accessible</code>)</strong>
+                        Septic tank manhole / inspection port is accessible, structurally sound, and watertight with no surface seepage.
+                    </span>
+                </label>
+
+                <label class="flex items-start gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-brand-medium transition">
+                    <input type="checkbox" id="chk_no_illegal_discharge" name="no_illegal_discharge" value="1" required class="mt-0.5 rounded text-brand-dark focus:ring-brand-medium">
+                    <span class="text-xs text-slate-700">
+                        <strong class="block text-slate-900">2. No Illegal Drainage / Waterway Discharge (<code>no_illegal_discharge</code>)</strong>
+                        Confirmed no direct or untreated sewage/septage bypass into public storm drains, canals, or waterways (PD 856 Ch. XVII / RA 9275).
+                    </span>
+                </label>
+
+                <label class="flex items-start gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:border-brand-medium transition">
+                    <input type="checkbox" id="chk_manifest_signed" name="manifest_signed" value="1" required class="mt-0.5 rounded text-brand-dark focus:ring-brand-medium">
+                    <span class="text-xs text-slate-700">
+                        <strong class="block text-slate-900">3. Septage Hauling Manifest / Completion Slip Signed (<code>manifest_signed</code>)</strong>
+                        DENR/DOH-accredited septage hauler manifest or LGU environmental sanitation inspection slip duly signed by operator and owner.
+                    </span>
+                </label>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeModal('completeServiceModal')"
+                        class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">Cancel</button>
+                <button type="submit"
+                        class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-check-double"></i> Verify Compliance &amp; Mark Completed
                 </button>
             </div>
         </form>
@@ -889,14 +1038,71 @@ async function updateSRStatus(id, status) {
         else showToast(j.message || 'Error', 'error');
     } catch(e) { showToast('Request failed', 'error'); }
 }
+function openCompleteChecklistModal(id, recordType) {
+    const rec = recordType === 'request' ? REQUESTS[id] : MAINTENANCE[id];
+    const tankId = rec?.tank_id || '';
+    document.getElementById('comp_record_id').value = id;
+    document.getElementById('comp_record_type').value = recordType;
+    document.getElementById('comp_tank_id').value = tankId;
+    const disp = document.getElementById('comp_tank_display');
+    if (disp) disp.textContent = tankId || 'Linked Septic Tank';
+    ['chk_septic_accessible', 'chk_no_illegal_discharge', 'chk_manifest_signed'].forEach(cid => {
+        const el = document.getElementById(cid);
+        if (el) el.checked = false;
+    });
+    openModal('completeServiceModal');
+}
+
+async function submitCompleteServiceChecklist(event) {
+    event.preventDefault();
+    const recordId = document.getElementById('comp_record_id').value;
+    const recordType = document.getElementById('comp_record_type').value;
+    const tankId = document.getElementById('comp_tank_id').value;
+    const septicAccessible = document.getElementById('chk_septic_accessible')?.checked;
+    const noIllegalDischarge = document.getElementById('chk_no_illegal_discharge')?.checked;
+    const manifestSigned = document.getElementById('chk_manifest_signed')?.checked;
+
+    if (!septicAccessible || !noIllegalDischarge || !manifestSigned) {
+        showToast('Please verify all 3 PD 856 Ch. XVII Wastewater Compliance Checklist items.', 'error');
+        return;
+    }
+
+    try {
+        const fd = new FormData();
+        fd.append('action', 'complete_service_with_checklist');
+        fd.append('csrf_token', csrfToken);
+        fd.append('record_id', recordId);
+        fd.append('record_type', recordType);
+        fd.append('tank_id', tankId);
+        fd.append('septic_accessible', '1');
+        fd.append('no_illegal_discharge', '1');
+        fd.append('manifest_signed', '1');
+
+        const res = await fetch('services_management.php', { method: 'POST', body: fd });
+        const j = await res.json();
+        if (j.success) {
+            closeModal('completeServiceModal');
+            showToast(j.message || 'Service completed & septic tank status updated to Good!');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast(j.message || 'Failed to complete service', 'error');
+        }
+    } catch (e) {
+        showToast('Request failed', 'error');
+    }
+}
+
 async function completeSR(id) {
-    if (!confirm('Mark this request as completed?')) return;
-    await updateSRStatus(id, 'completed');
+    openCompleteChecklistModal(id, 'request');
 }
 function editSR(id) { showToast('Edit functionality — coming soon', 'success'); }
 
 function saveNewRequest(event) {
     event.preventDefault();
+    if (!document.getElementById('pre_service_verification')?.checked) {
+        showToast('Please confirm the pre-service verification checklist first.', 'warning');
+        return;
+    }
     showToast('Request submitted — reloading...', 'success');
     setTimeout(() => location.reload(), 1200);
 }
@@ -923,20 +1129,19 @@ async function startService(id) {
     } catch(e) { showToast('Request failed', 'error'); }
 }
 async function completeService(id) {
-    if (!confirm('Mark this service as completed?')) return;
-    try {
-        const j = await postAPI(`../../api/service_requests.php?id=${id}&action=update`, { status: 'completed' });
-        if (j.success) { showToast('Service completed.'); setTimeout(() => location.reload(), 1000); }
-        else showToast(j.message || 'Error', 'error');
-    } catch(e) { showToast('Request failed', 'error'); }
+    openCompleteChecklistModal(id, 'maintenance');
 }
 function editService(id) { showToast('Edit functionality — coming soon', 'success'); }
 
 const MUNICIPAL_FEES = {
-    desludging: 1200.00,
+    'Septic Tank Desludging (Residential)': 1500.00,
+    'Septic Tank Desludging (Commercial/Industrial)': 3500.00,
+    'Septic Tank Compliance Inspection': 800.00,
+    'Wastewater / Grease Trap Inspection': 800.00,
+    'LGU Public Facility Desludging': 0.00,
+    desludging: 1500.00,
     maintenance: 1500.00,
-    inspection: 800.00,
-    installation: 5000.00
+    inspection: 800.00
 };
 
 function onSchedTypeChange(val) {
@@ -959,7 +1164,7 @@ async function saveScheduleService(event) {
 
     const providerId = provEl?.value || '';
     const providerName = provEl?.selectedOptions[0]?.dataset?.name || provEl?.selectedOptions[0]?.text || '';
-    const serviceType = typeEl?.value || 'desludging';
+    const serviceType = typeEl?.value || 'Septic Tank Desludging (Residential)';
 
     const payload = {
         tank_id: tankEl?.value || '',

@@ -68,6 +68,16 @@ class SettingsService
         'modules.health_center.enable_prescriptions' => true,
         'modules.health_center.enable_referrals' => true,
         'modules.health_center.default_doctor' => 'Dr. Maria Reyes',
+        // Local health policies — research-based defaults (see docs/RESEARCH_BASIS_LOCAL_POLICIES.md; keep in sync with HealthPolicy::DEFAULTS)
+        'modules.health_center.nurse_midwife_services' => 'Prenatal Care,Postnatal Care,Immunization,Family Planning,Blood Pressure Monitoring,Nutrition Counseling',
+        'modules.health_center.refill_consult_validity_days' => 90,
+        'modules.health_center.refill_max_supply_days' => 30,
+        'modules.health_center.session_am_start' => '08:00',
+        'modules.health_center.session_am_end' => '12:00',
+        'modules.health_center.session_pm_start' => '13:00',
+        'modules.health_center.session_pm_end' => '17:00',
+        'modules.health_center.default_duty_days' => 'Mon,Tue,Wed,Thu,Fri',
+        'modules.health_center.slots_per_session' => 8,
 
         'modules.sanitation.enabled' => true,
         'modules.sanitation.permit_validity_days' => 365,
@@ -78,6 +88,13 @@ class SettingsService
         'modules.sanitation.enable_payment_gateway' => true,
         'modules.sanitation.allow_digital_submission' => true,
         'modules.sanitation.auto_renewal_reminder_days' => 30,
+        // Local sanitation policies — research-based defaults (see docs/RESEARCH_BASIS_LOCAL_POLICIES.md; keep in sync with HealthPolicy::DEFAULTS)
+        'modules.sanitation.require_or_before_release' => true,
+        'modules.sanitation.inspection_timing' => 'post_issuance',
+        'modules.sanitation.sanitary_order_service_hours' => 48,
+        'modules.sanitation.default_compliance_period_days' => 15,
+        'modules.sanitation.compliance_period_calendar_days' => true,
+        'modules.sanitation.max_sanitary_orders' => 2,
 
         'modules.immunization.enabled' => true,
         'modules.immunization.enable_vaccine_tracking' => true,

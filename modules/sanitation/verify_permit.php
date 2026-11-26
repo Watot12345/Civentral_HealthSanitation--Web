@@ -45,7 +45,7 @@ $found = ($permit !== null || $document !== null);
 $businessName = $permit['business_name'] ?? ($permit['applicant'] ?? ($document['applicant'] ?? 'Commercial Establishment'));
 $ownerName = $permit['owner_name'] ?? ($permit['applicant'] ?? 'Authorized Business Owner');
 $permitNumber = $permit['permit_id'] ?? ($document['file_name'] ?? ('SP-' . date('Y') . '-' . str_pad((string)($permit['id'] ?? 1), 4, '0', STR_PAD_LEFT)));
-$businessType = $permit['business_type'] ?? ($document['document_type'] ?? 'Food Establishment & Services');
+$businessType = $permit['business_type'] ?? ($document['document_type'] ?? 'Food & Water Establishment');
 $address = $permit['address'] ?? ($permit['barangay'] ?? 'City Municipality, Philippines');
 $issuedDate = !empty($permit['approved_date']) ? date('F d, Y', strtotime($permit['approved_date'])) : date('F d, Y');
 $expiryDate = !empty($permit['expiry_date']) ? date('F d, Y', strtotime($permit['expiry_date'])) : (!empty($document['expiry_date']) ? date('F d, Y', strtotime($document['expiry_date'])) : date('F d, Y', strtotime('+1 year')));

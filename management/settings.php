@@ -14,6 +14,7 @@
 require_once '../includes/header.php';
 require_once '../includes/sidebar.php';
 require_once '../app/helpers/Settings.php';
+require_once '../app/helpers/HealthPolicy.php';
 
 // Enforce RBAC Page Authorization
 requirePermission('settings.manage');
@@ -233,6 +234,21 @@ if (is_dir($backupDir)) {
 }
 $physicalBackupFormatted = Database::formatBytes($physicalBackupBytes);
 
+// LOCAL HEALTH & SANITATION POLICIES (research-based defaults — docs/RESEARCH_BASIS_LOCAL_POLICIES.md)
+$healthPolicies = [
+    'nurse_midwife_services'          => implode(', ', HealthPolicy::nurseMidwifeServices()),
+    'refill_consult_validity_days'    => HealthPolicy::refillConsultValidityDays(),
+    'refill_max_supply_days'          => HealthPolicy::refillMaxSupplyDays(),
+    'sessions'                        => HealthPolicy::sessions(),
+    'default_duty_days'               => implode(',', HealthPolicy::defaultDutyDays()),
+    'require_or_before_release'       => HealthPolicy::requireOfficialReceiptBeforeRelease(),
+    'inspection_timing'               => HealthPolicy::inspectionTiming(),
+    'sanitary_order_service_hours'    => HealthPolicy::sanitaryOrderServiceHours(),
+    'default_compliance_period_days'  => HealthPolicy::defaultCompliancePeriodDays(),
+    'compliance_period_calendar_days' => HealthPolicy::compliancePeriodIsCalendarDays(),
+    'max_sanitary_orders'             => HealthPolicy::maxSanitaryOrders(),
+];
+
 // STATISTICS
 $totalModules = count($moduleSettings);
 $enabledModules = count(array_filter($moduleSettings, function($m) { return $m['enabled']; }));
@@ -360,6 +376,9 @@ $title = 'Settings';
         </button>
         <button onclick="switchSettingTab('backup')" class="setting-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition whitespace-nowrap cursor-pointer" id="tab-backup">
             <i class="fa-solid fa-database"></i> Backup & Recovery
+        </button>
+        <button onclick="switchSettingTab('policies')" class="setting-tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition whitespace-nowrap cursor-pointer" id="tab-policies">
+            <i class="fa-solid fa-scale-balanced"></i> Health Policies
         </button>
     </div>
 
@@ -536,6 +555,142 @@ $title = 'Settings';
                             <i class="fa-solid fa-floppy-disk"></i> Save Performance Settings
                         </button>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB CONTENT: HEALTH POLICIES (research-based, editable local policies) -->
+    <?php
+        $hp = $healthPolicies;
+        $hpInput = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none';
+        $hpLabel = 'block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1';
+        $hpBasis = 'text-[11px] text-slate-400 mt-1';
+    ?>
+    <div id="policiesContent" class="setting-tab-content hidden">
+        <div class="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
+            <i class="fa-solid fa-circle-info mt-0.5"></i>
+            <span>These values are local policies normally set by the City Health Office. Defaults are research-based (national laws and DOH/CSC/ARTA issuances) and documented in <strong>docs/RESEARCH_BASIS_LOCAL_POLICIES.md</strong>. Update them once the City Health Office confirms local practice.</span>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Health Center Policies -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-brand-light/50 to-white">
+                    <h3 class="font-semibold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-hospital text-brand-medium"></i>
+                        Health Center Policies
+                    </h3>
+                </div>
+                <div class="p-4 space-y-4">
+                    <div>
+                        <label class="<?php echo $hpLabel; ?>">Services a Nurse / Midwife May Complete Without a Doctor (R3)</label>
+                        <textarea rows="2" data-setting-key="modules.health_center.nurse_midwife_services" class="<?php echo $hpInput; ?>"><?php echo htmlspecialchars($hp['nurse_midwife_services']); ?></textarea>
+                        <p class="<?php echo $hpBasis; ?>">Comma-separated. Basis: RA 7392 (Midwifery Act), RA 9173 Sec. 28 (Nursing Act), DOH AO 2012-0029 (PhilPEN). Abnormal findings are still referred to a physician.</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Refill Consult Validity (days) (R5)</label>
+                            <input type="number" min="1" max="365" data-setting-key="modules.health_center.refill_consult_validity_days" value="<?php echo (int)$hp['refill_consult_validity_days']; ?>" class="<?php echo $hpInput; ?>">
+                        </div>
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Max Supply per Refill (days) (R5)</label>
+                            <input type="number" min="1" max="180" data-setting-key="modules.health_center.refill_max_supply_days" value="<?php echo (int)$hp['refill_max_supply_days']; ?>" class="<?php echo $hpInput; ?>">
+                        </div>
+                    </div>
+                    <p class="<?php echo $hpBasis; ?> -mt-2">Basis: DOH AO 2012-0029 (PhilPEN) — stable hypertension/diabetes patients are followed up every 1–3 months; uncontrolled or newly started patients more often.</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Morning Session (R7)</label>
+                            <div class="flex items-center gap-1">
+                                <input type="time" data-setting-key="modules.health_center.session_am_start" value="<?php echo htmlspecialchars($hp['sessions']['AM']['start']); ?>" class="<?php echo $hpInput; ?>">
+                                <span class="text-slate-400 text-xs">–</span>
+                                <input type="time" data-setting-key="modules.health_center.session_am_end" value="<?php echo htmlspecialchars($hp['sessions']['AM']['end']); ?>" class="<?php echo $hpInput; ?>">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Afternoon Session (R7)</label>
+                            <div class="flex items-center gap-1">
+                                <input type="time" data-setting-key="modules.health_center.session_pm_start" value="<?php echo htmlspecialchars($hp['sessions']['PM']['start']); ?>" class="<?php echo $hpInput; ?>">
+                                <span class="text-slate-400 text-xs">–</span>
+                                <input type="time" data-setting-key="modules.health_center.session_pm_end" value="<?php echo htmlspecialchars($hp['sessions']['PM']['end']); ?>" class="<?php echo $hpInput; ?>">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Default Duty Days (R7)</label>
+                            <input type="text" data-setting-key="modules.health_center.default_duty_days" value="<?php echo htmlspecialchars($hp['default_duty_days']); ?>" class="<?php echo $hpInput; ?>" placeholder="Mon,Tue,Wed,Thu,Fri">
+                        </div>
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Slots per Session (R7)</label>
+                            <input type="number" min="1" max="200" data-setting-key="modules.health_center.slots_per_session" value="<?php echo (int)$hp['sessions']['AM']['capacity']; ?>" class="<?php echo $hpInput; ?>">
+                        </div>
+                    </div>
+                    <p class="<?php echo $hpBasis; ?> -mt-2">Basis: CSC MC No. 21 s. 1991 (8:00–12:00, 1:00–5:00, Mon–Fri). Slots = 4-hour session ÷ 30-min consultation duration. Per-doctor duty days go in <code>config/doctor_schedules.json</code>.</p>
+                </div>
+                <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                    <span class="text-xs text-slate-500 flex items-center gap-1.5"><i class="fa-solid fa-book-medical text-brand-medium"></i> Research-based defaults</span>
+                    <button type="button" onclick="saveSettings('policies')" class="px-4 py-2 bg-brand-dark hover:bg-brand-medium text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 cursor-pointer shadow-sm">
+                        <i class="fa-solid fa-floppy-disk"></i> Save Health Policies
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sanitation Permit Policies -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-blue-50/50 to-white">
+                    <h3 class="font-semibold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-check text-blue-500"></i>
+                        Sanitation Permit Policies
+                    </h3>
+                </div>
+                <div class="p-4 space-y-4">
+                    <div>
+                        <label class="flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+                            <input type="checkbox" data-setting-key="modules.sanitation.require_or_before_release" <?php echo $hp['require_or_before_release'] ? 'checked' : ''; ?> class="rounded border-slate-300 text-brand-dark focus:ring-brand-medium mt-0.5">
+                            <div>
+                                <span class="font-medium">Require Treasury Official Receipt No. Before Permit Release (R14)</span>
+                                <span class="text-[11px] text-slate-400 block">The system issues an Order of Payment only; payment is collected by the City Treasurer's Office. Basis: ARTA-DTI-DILG-DICT JMC No. 01 s. 2021 (one-time assessment and payment).</span>
+                            </div>
+                        </label>
+                    </div>
+                    <div>
+                        <label class="<?php echo $hpLabel; ?>">Sanitary Inspection Timing (R14)</label>
+                        <select data-setting-key="modules.sanitation.inspection_timing" class="<?php echo $hpInput; ?> bg-white">
+                            <option value="post_issuance" <?php echo $hp['inspection_timing'] === 'post_issuance' ? 'selected' : ''; ?>>Post-issuance inspection (JMC No. 01 s. 2021)</option>
+                            <option value="pre_issuance" <?php echo $hp['inspection_timing'] === 'pre_issuance' ? 'selected' : ''; ?>>Pre-issuance inspection (inspection must pass before release)</option>
+                        </select>
+                        <p class="<?php echo $hpBasis; ?>">JMC No. 01 s. 2021 directs that business-related inspections be conducted after permit issuance; violations found are grounds for suspension/revocation.</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Serve Report / Sanitary Order Within (hours) (R16)</label>
+                            <input type="number" min="1" max="720" data-setting-key="modules.sanitation.sanitary_order_service_hours" value="<?php echo (int)$hp['sanitary_order_service_hours']; ?>" class="<?php echo $hpInput; ?>">
+                        </div>
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Default Compliance Period (days) (R16)</label>
+                            <input type="number" min="1" max="365" data-setting-key="modules.sanitation.default_compliance_period_days" value="<?php echo (int)$hp['default_compliance_period_days']; ?>" class="<?php echo $hpInput; ?>">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="<?php echo $hpLabel; ?>">Sanitary Orders Before Revocation (R16)</label>
+                            <input type="number" min="1" max="5" data-setting-key="modules.sanitation.max_sanitary_orders" value="<?php echo (int)$hp['max_sanitary_orders']; ?>" class="<?php echo $hpInput; ?>">
+                        </div>
+                        <div class="flex items-end">
+                            <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer pb-2">
+                                <input type="checkbox" data-setting-key="modules.sanitation.compliance_period_calendar_days" <?php echo $hp['compliance_period_calendar_days'] ? 'checked' : ''; ?> class="rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                                <span class="font-medium text-xs">Count weekends &amp; holidays</span>
+                            </label>
+                        </div>
+                    </div>
+                    <p class="<?php echo $hpBasis; ?> -mt-2">Basis: PD 856 IRR, Ch. III — report served within 48 hours; a "reasonable period" to correct defects is set by the health officer (no fixed statutory number of days) and includes Saturdays, Sundays and holidays; a second Sanitary Order may be issued before revocation is recommended. The compliance period is a starting value; the inspector may change it per order.</p>
+                </div>
+                <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                    <span class="text-xs text-slate-500 flex items-center gap-1.5"><i class="fa-solid fa-book-medical text-blue-500"></i> Research-based defaults</span>
+                    <button type="button" onclick="saveSettings('policies')" class="px-4 py-2 bg-brand-dark hover:bg-brand-medium text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 cursor-pointer shadow-sm">
+                        <i class="fa-solid fa-floppy-disk"></i> Save Health Policies
+                    </button>
                 </div>
             </div>
         </div>
@@ -1094,6 +1249,8 @@ $title = 'Settings';
             selector = '[data-setting-key^="performance."]';
         } else if (scope === 'general') {
             selector = '[data-setting-key^="general."], [data-setting-key^="maintenance."]';
+        } else if (scope === 'policies') {
+            selector = '#policiesContent [data-setting-key]';
         }
 
         document.querySelectorAll(selector).forEach(elem => {
@@ -1142,6 +1299,8 @@ $title = 'Settings';
             titleElem.textContent = 'Confirm Performance Settings Update';
         } else if (scope === 'general') {
             titleElem.textContent = 'Confirm General Settings Update';
+        } else if (scope === 'policies') {
+            titleElem.textContent = 'Confirm Health Policies Update';
         } else {
             titleElem.textContent = 'Confirm All Settings Update';
         }

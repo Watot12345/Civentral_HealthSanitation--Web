@@ -83,27 +83,20 @@
                                 <option value="<?= htmlspecialchars($val) ?>"><?= htmlspecialchars($label) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-2 gap-3">
                             <label id="genFormatPdf" onclick="selectGenerateFormat('pdf')" class="gen-fmt-card flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 border-[#176B87] bg-[#176B87]/5 cursor-pointer transition-all">
                                 <div class="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center">
                                     <i class="fa-solid fa-file-pdf text-red-600"></i>
                                 </div>
-                                <span class="text-xs font-semibold text-slate-700">PDF</span>
+                                <span class="text-xs font-semibold text-slate-700">PDF Document (.pdf)</span>
                                 <input type="radio" name="genExportFormat" value="pdf" checked class="sr-only">
                             </label>
-                            <label id="genFormatExcel" onclick="selectGenerateFormat('excel')" class="gen-fmt-card flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 border-slate-200 bg-white cursor-pointer transition-all">
+                            <label id="genFormatCsv" onclick="selectGenerateFormat('csv')" class="gen-fmt-card flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 border-slate-200 bg-white cursor-pointer transition-all">
                                 <div class="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center">
-                                    <i class="fa-solid fa-file-excel text-emerald-600"></i>
+                                    <i class="fa-solid fa-file-csv text-emerald-600"></i>
                                 </div>
-                                <span class="text-xs font-semibold text-slate-700">Excel</span>
-                                <input type="radio" name="genExportFormat" value="excel" class="sr-only">
-                            </label>
-                            <label id="genFormatWord" onclick="selectGenerateFormat('word')" class="gen-fmt-card flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 border-slate-200 bg-white cursor-pointer transition-all">
-                                <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
-                                    <i class="fa-solid fa-file-word text-blue-600"></i>
-                                </div>
-                                <span class="text-xs font-semibold text-slate-700">Word</span>
-                                <input type="radio" name="genExportFormat" value="word" class="sr-only">
+                                <span class="text-xs font-semibold text-slate-700">CSV Spreadsheet (.csv)</span>
+                                <input type="radio" name="genExportFormat" value="csv" class="sr-only">
                             </label>
                         </div>
                     </div>
@@ -116,6 +109,39 @@
                                 <option value="<?= htmlspecialchars($val) ?>"><?= htmlspecialchars($label) ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+
+                    <!-- Transaction Type, District & Status Filters -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-[#176B87] uppercase tracking-wider mb-1">Transaction / Service</label>
+                            <select id="genTransactionFilter" class="w-full rounded-xl px-3 py-2 text-xs border border-[#B4D4FF]/50 outline-none focus:border-[#176B87] bg-white" onchange="refreshUI()">
+                                <option value="all">All Transactions</option>
+                                <option value="consultation">Consultations &amp; Patient Assessment</option>
+                                <option value="immunization">Vaccination &amp; Nutrition</option>
+                                <option value="surveillance">PIDSR Case Reports</option>
+                                <option value="sanitation">Sanitation Permits &amp; Inspections</option>
+                                <option value="wastewater">Wastewater &amp; Desludging</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-[#176B87] uppercase tracking-wider mb-1">Caloocan District</label>
+                            <select id="genDistrictFilter" class="w-full rounded-xl px-3 py-2 text-xs border border-[#B4D4FF]/50 outline-none focus:border-[#176B87] bg-white" onchange="refreshUI()">
+                                <option value="all">All Districts (North &amp; South)</option>
+                                <option value="District 1">District 1 (South / North)</option>
+                                <option value="District 2">District 2 (South)</option>
+                                <option value="District 3">District 3 (North)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-[#176B87] uppercase tracking-wider mb-1">Record Status</label>
+                            <select id="genStatusFilter" class="w-full rounded-xl px-3 py-2 text-xs border border-[#B4D4FF]/50 outline-none focus:border-[#176B87] bg-white" onchange="currentStatusFilter = this.value; refreshUI();">
+                                <option value="all">All Statuses</option>
+                                <option value="compliant">Compliant / Completed / Passed</option>
+                                <option value="pending">Pending / Scheduled</option>
+                                <option value="non-compliant">Non-Compliant / Failed / Urgent</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -200,8 +226,11 @@
                         <button onclick="printCustomReport()" class="h-10 px-3.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition inline-flex items-center gap-1.5" title="Print Report">
                             <i class="fa-solid fa-print text-sm"></i> <span class="hidden md:inline">Print</span>
                         </button>
+                        <button onclick="exportCSV()" class="h-10 px-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition inline-flex items-center gap-1.5" title="Export CSV">
+                            <i class="fa-solid fa-file-csv text-sm"></i> <span class="hidden md:inline">Export CSV</span>
+                        </button>
                         <button onclick="triggerSelectedDownload()" class="btn-primary h-10 px-5 rounded-xl text-white text-xs font-bold shadow-md hover:shadow-lg transition inline-flex items-center gap-2">
-                            <i class="fa-solid fa-download"></i> Continue Download
+                            <i class="fa-solid fa-download"></i> Export PDF / Selected
                         </button>
                         <button onclick="closeReportPreviewModal()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition ml-1" title="Close Preview">
                             <i class="fa-solid fa-xmark text-lg"></i>

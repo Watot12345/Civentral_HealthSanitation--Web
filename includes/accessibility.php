@@ -70,7 +70,7 @@ body.a11y-focus-enhanced textarea:focus {
    Scaling documentElement (root) reliably expands all rem-based typography
    in Tailwind CSS across tables, cards, badges, and form controls. */
 html.a11y-large-text {
-  font-size: 112.5% !important; /* 16px -> 18px! All Tailwind rem units expand! */
+  font-size: 118.75% !important; /* 17px -> 19px! All Tailwind rem units expand! */
 }
 html.a11y-large-text body {
   font-size: 1.05rem !important;

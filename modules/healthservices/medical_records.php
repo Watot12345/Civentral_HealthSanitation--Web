@@ -225,7 +225,7 @@ foreach ($rawPatients as $p) {
 
     // 4. Triages to Timeline
     foreach ($pTriages as $tr) {
-        $nurse = $employeesMap[$tr['nurse_id'] ?? 0] ?? 'Triage Nurse';
+        $nurse = $employeesMap[$tr['nurse_id'] ?? 0] ?? 'Assessment Nurse';
         $dateStr = substr($tr['created_at'] ?? '', 0, 10);
         $timeStr = substr($tr['created_at'] ?? '', 11, 5);
         $priority = ucfirst($tr['priority'] ?? 'Low');
@@ -237,9 +237,9 @@ foreach ($rawPatients as $p) {
             'type' => 'triage',
             'timestamp' => strtotime($tr['created_at'] ?? 'now') ?: time(),
             'date_display' => $dateStr . ($timeStr ? " • $timeStr" : ''),
-            'title' => "Triage Vitals Check-in ($priority Priority)",
+            'title' => "Patient Assessment Vitals ($priority Priority)",
             'badge' => 'bg-purple-100 text-purple-800 border-purple-200',
-            'badge_label' => 'Vitals & Triage',
+            'badge_label' => 'Patient Assessment',
             'icon' => 'fa-heart-pulse text-purple-600',
             'provider' => $nurse,
             'summary' => "BP: $bp | Temp: $temp | HR: $hr | Priority: $priority",
@@ -380,7 +380,7 @@ $title = 'Patient Electronic Health Record (EHR)';
                 <span class="text-xs text-slate-400">&bull; Comprehensive Medical History</span>
             </div>
             <h1 class="text-2xl font-bold text-slate-900 mt-1">Patient Electronic Health Record</h1>
-            <p class="text-xs text-slate-500">Aggregated clinical visits, triage assessments, consultations, prescriptions, referrals & follow-ups</p>
+            <p class="text-xs text-slate-500">Aggregated clinical visits, patient assessments, consultations, prescriptions, referrals & follow-ups</p>
         </div>
 
         <!-- Patient Search & Selector (Live Autocomplete Search Bar) -->
@@ -418,7 +418,7 @@ $title = 'Patient Electronic Health Record (EHR)';
     <!-- TABBED NAVIGATION HEADER -->
     <div class="flex items-center gap-2 border-b border-slate-200 overflow-x-auto pb-px mb-6 text-xs font-semibold">
         <button onclick="switchTab('timeline')" id="tab_btn_timeline" class="ehr-tab-btn px-4 py-2.5 border-b-2 border-brand-medium text-brand-medium flex items-center gap-2 transition">
-            <i class="fa-solid fa-clock-rotate-left"></i> Full Clinical Timeline
+            <i class="fa-solid fa-folder-open"></i> Medical Records
         </button>
         <button onclick="switchTab('consultations')" id="tab_btn_consultations" class="ehr-tab-btn px-4 py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition">
             <i class="fa-solid fa-stethoscope"></i> Consultations & Diagnoses
@@ -430,7 +430,7 @@ $title = 'Patient Electronic Health Record (EHR)';
             <i class="fa-solid fa-arrow-right-from-bracket"></i> Referrals
         </button>
         <button onclick="switchTab('triages')" id="tab_btn_triages" class="ehr-tab-btn px-4 py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition">
-            <i class="fa-solid fa-heart-pulse"></i> Triage & Vitals
+            <i class="fa-solid fa-heart-pulse"></i> Patient Assessment & Vitals
         </button>
         <button onclick="switchTab('appointments')" id="tab_btn_appointments" class="ehr-tab-btn px-4 py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition">
             <i class="fa-solid fa-calendar-check"></i> Appointments & Follow-ups
@@ -724,7 +724,7 @@ function renderCurrentPatient() {
             </div>
             <div class="bg-purple-50/60 p-2.5 rounded-xl border border-purple-100">
                 <span class="text-lg font-bold text-purple-700 block">${st.total_triages}</span>
-                <span class="text-[10px] font-semibold uppercase text-purple-600">Vitals & Triages</span>
+                <span class="text-[10px] font-semibold uppercase text-purple-600">Patient Assessments</span>
             </div>
             <div class="bg-indigo-50/60 p-2.5 rounded-xl border border-indigo-100">
                 <span class="text-lg font-bold text-indigo-700 block">${st.total_immunizations || 0}</span>
@@ -816,7 +816,7 @@ function renderVaccinationsView(vaccinations, container) {
                 <td class="p-3 font-mono">${v.date_administered || '—'}</td>
                 <td class="p-3 font-mono text-slate-500">${escapeHtml(v.batch_number || '—')}</td>
                 <td class="p-3 text-slate-600">${escapeHtml(v.administered_by || 'Staff')}</td>
-                <td class="p-3 text-slate-500">${escapeHtml(v.health_center || 'Central Health Center')}</td>
+                <td class="p-3 text-slate-500">${escapeHtml(v.health_center || 'Health Center')}</td>
                 <td class="p-3 font-mono text-amber-700">${v.next_due_date || 'None'}</td>
             </tr>
         `;
@@ -894,38 +894,190 @@ function renderNutritionView(nutritions, container) {
     container.innerHTML = html;
 }
 
-// 1. TIMELINE VIEW
+function formatPhVisitDate(tsSeconds, fallbackStr) {
+    if (tsSeconds && !isNaN(tsSeconds)) {
+        try {
+            return new Date(Number(tsSeconds) * 1000).toLocaleString('en-PH', {
+                timeZone: 'Asia/Manila',
+                year: 'numeric',
+                month: 'short',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        } catch (e) {}
+    }
+    return fallbackStr || '—';
+}
+
+// 1. PATIENT VISIT HISTORY VIEW (SUMMARY + TABLE)
 function renderTimelineView(timeline, container) {
+    const data = EHR_MASTER[currentPatientId] || {};
+    const latestConsult = (data.consultations && data.consultations.length > 0) ? data.consultations[0] : null;
+    const latestTriage = (data.triages && data.triages.length > 0) ? data.triages[0] : null;
+    const latestRx = (data.prescriptions && data.prescriptions.length > 0) ? data.prescriptions[0] : null;
+    const latestRef = (data.referrals && data.referrals.length > 0) ? data.referrals[0] : null;
+
+    let rxSummaryText = 'No prescriptions recorded';
+    if (latestRx) {
+        const meds = is_string(latestRx.medications) ? json_decode(latestRx.medications) : (latestRx.medications || []);
+        const medNames = Array.isArray(meds) ? meds.map(m => m.name || m.medicine || m.drug_name).filter(Boolean).join(', ') : '';
+        rxSummaryText = medNames ? `${medNames} (${(latestRx.status || 'pending').toUpperCase()})` : `Rx #${latestRx.prescription_id || latestRx.id} (${(latestRx.status || 'pending').toUpperCase()})`;
+    }
+
+    const latestVitalsText = latestTriage
+        ? `BP: ${latestTriage.blood_pressure || '—'} · Temp: ${latestTriage.temperature ? latestTriage.temperature + '°C' : '—'} · HR: ${latestTriage.heart_rate ? latestTriage.heart_rate + ' bpm' : '—'}`
+        : 'No vital signs recorded yet';
+
+    const latestDiagText = latestConsult
+        ? `${latestConsult.diagnosis || 'General Consultation'}${latestConsult.icd_code ? ' (' + latestConsult.icd_code + ')' : ''}`
+        : 'No consultation diagnosis yet';
+
+    const followUpOrRefText = (latestConsult && latestConsult.follow_up_date)
+        ? `Follow-up: ${latestConsult.follow_up_date}`
+        : (latestRef ? `Referred to: ${latestRef.to_specialist || latestRef.to_hospital || 'Facility'}` : 'None scheduled');
+
+    const summaryCardHtml = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs mb-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <h4 class="text-xs font-bold text-brand-dark uppercase tracking-wide flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-check text-brand-medium"></i> Patient Clinical Summary
+                </h4>
+                <span class="text-[11px] text-slate-400 font-medium">${timeline.length} Total Recorded Visit Entries</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                    <span class="text-[10px] font-bold uppercase text-emerald-700 block">Latest Diagnosis</span>
+                    <p class="font-bold text-slate-900 mt-1">${escapeHtml(latestDiagText)}</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">${latestConsult ? escapeHtml((latestConsult.date || '') + ' • ' + (latestConsult.doctor_name || 'Doctor')) : '—'}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-purple-50/60 border border-purple-100">
+                    <span class="text-[10px] font-bold uppercase text-purple-700 block">Latest Vital Signs</span>
+                    <p class="font-bold text-slate-900 mt-1">${escapeHtml(latestVitalsText)}</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">${latestTriage && latestTriage.created_at ? escapeHtml(latestTriage.created_at.substring(0, 10)) : '—'}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-teal-50/60 border border-teal-100">
+                    <span class="text-[10px] font-bold uppercase text-teal-700 block">Latest Medication / Rx</span>
+                    <p class="font-bold text-slate-900 mt-1 truncate" title="${escapeHtml(rxSummaryText)}">${escapeHtml(rxSummaryText)}</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">${latestRx ? escapeHtml(latestRx.date || '') : '—'}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-100">
+                    <span class="text-[10px] font-bold uppercase text-amber-700 block">Follow-up / Referral</span>
+                    <p class="font-bold text-slate-900 mt-1">${escapeHtml(followUpOrRefText)}</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">${latestRef ? escapeHtml(latestRef.urgency || 'Routine') : 'Routine Care'}</p>
+                </div>
+            </div>
+        </div>
+    `;
+
     if (timeline.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-400"><i class="fa-solid fa-clock-rotate-left text-3xl mb-2"></i><p class="text-sm font-semibold">No timeline entries recorded yet for this patient.</p></div>`;
+        container.innerHTML = summaryCardHtml + `<div class="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-400"><i class="fa-solid fa-table-list text-3xl mb-2"></i><p class="text-sm font-semibold">No visit history recorded yet for this patient.</p></div>`;
         return;
     }
 
-    let html = `<div class="relative border-l-2 border-slate-200 ml-4 space-y-6">`;
+    let rowsHtml = '';
     timeline.forEach(item => {
-        html += `
-            <div class="relative pl-6">
-                <div class="absolute -left-[17px] top-1 w-8 h-8 rounded-full bg-white border-2 border-brand-medium flex items-center justify-center text-xs shadow-xs">
-                    <i class="fa-solid ${item.icon}"></i>
-                </div>
-                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition">
-                    <div class="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-slate-100">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${item.badge}">${item.badge_label}</span>
-                            <h4 class="text-sm font-bold text-slate-800">${escapeHtml(item.title)}</h4>
-                        </div>
-                        <span class="text-xs text-slate-400 font-mono"><i class="fa-regular fa-clock mr-1"></i>${item.date_display}</span>
-                    </div>
-                    <div class="pt-2 text-xs text-slate-600 space-y-1">
-                        <p class="text-slate-500 font-medium">Attending Staff: <strong class="text-slate-800">${escapeHtml(item.provider)}</strong></p>
-                        <p class="text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100 mt-1">${escapeHtml(item.summary)}</p>
-                    </div>
-                </div>
-            </div>
+        const d = item.data || {};
+        const dateFormatted = formatPhVisitDate(item.timestamp, item.date_display);
+
+        let complaint = '—';
+        let vitals = '—';
+        let findings = '—';
+        let action = '—';
+
+        if (item.type === 'consultation') {
+            complaint = d.symptoms || d.chief_complaint || 'Consultation visit';
+            vitals = d.vital_signs || 'See Patient Assessment';
+            findings = (d.diagnosis || 'General Consultation') + (d.icd_code ? ` (ICD-10: ${d.icd_code})` : '');
+            action = d.treatment_plan || d.notes || 'Consultation completed';
+        } else if (item.type === 'triage') {
+            complaint = d.reason_for_visit || d.symptoms || d.chief_complaint || d.notes || 'Walk-in / Patient Assessment';
+            const bp = d.blood_pressure ? `BP: ${d.blood_pressure}` : '';
+            const temp = d.temperature ? `Temp: ${d.temperature}°C` : '';
+            const hr = d.heart_rate ? `HR: ${d.heart_rate} bpm` : '';
+            const wt = d.weight ? `Wt: ${d.weight}kg` : '';
+            vitals = [bp, temp, hr, wt].filter(Boolean).join(' · ') || '—';
+            findings = `Priority: ${ucfirstStr(d.priority || 'low')}`;
+            action = `Status: ${ucfirstStr(d.status || 'assessed')}`;
+        } else if (item.type === 'prescription') {
+            const meds = Array.isArray(d.meds_parsed) ? d.meds_parsed : [];
+            const medList = meds.map(m => `${m.name || m.medicine || 'Medicine'} ${m.dosage || ''}`.trim()).filter(Boolean).join(', ');
+            complaint = d.notes || 'Medication prescription';
+            findings = `Rx #${d.prescription_id || d.id || '—'}`;
+            action = medList ? `${medList} (${ucfirstStr(d.status || 'pending')})` : `Status: ${ucfirstStr(d.status || 'pending')}`;
+        } else if (item.type === 'referral') {
+            complaint = d.reason || 'Clinical referral';
+            findings = d.diagnosis || `Urgency: ${ucfirstStr(d.urgency || 'routine')}`;
+            action = `Referred to ${d.to_specialist || d.to_hospital || 'Facility'}`;
+        } else if (item.type === 'appointment') {
+            complaint = d.service_type || d.reason || 'Scheduled appointment';
+            findings = `Appt #${d.appointment_id || d.id || '—'}`;
+            action = `Status: ${ucfirstStr(d.status || 'scheduled')}`;
+        } else if (item.type === 'immunization') {
+            complaint = 'Routine Immunization';
+            findings = `${d.vaccine || 'Vaccine'} (Dose ${d.dose || 1})`;
+            action = `Batch: ${d.batch_number || '—'} · Next Due: ${d.next_due_date || 'None'}`;
+        } else if (item.type === 'nutrition') {
+            complaint = 'Nutrition & Growth Screening';
+            vitals = `Wt: ${d.weight || '—'}kg · Ht: ${d.height || '—'}cm · BMI: ${d.bmi || '—'}`;
+            findings = `Status: ${ucfirstStr(d.nutrition_status || 'Normal')} (Risk: ${ucfirstStr(d.risk_level || 'Low')})`;
+            action = d.plan_of_action || d.assessment_notes || 'Routine monitoring';
+        } else {
+            findings = item.title || '—';
+            action = item.summary || '—';
+        }
+
+        rowsHtml += `
+            <tr class="hover:bg-slate-50/80 transition align-top">
+                <td class="p-3 font-mono text-slate-700 whitespace-nowrap">${escapeHtml(dateFormatted)}</td>
+                <td class="p-3 whitespace-nowrap">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${item.badge || 'bg-slate-100 text-slate-700'}">
+                        <i class="fa-solid ${item.icon || 'fa-circle'} mr-1"></i>${escapeHtml(item.badge_label || item.type)}
+                    </span>
+                </td>
+                <td class="p-3 text-slate-700">${escapeHtml(complaint)}</td>
+                <td class="p-3 font-mono text-[11px] text-slate-600">${escapeHtml(vitals)}</td>
+                <td class="p-3 font-semibold text-slate-900">${escapeHtml(findings)}</td>
+                <td class="p-3 text-slate-700">${escapeHtml(action)}</td>
+                <td class="p-3 text-slate-600 font-medium whitespace-nowrap">${escapeHtml(item.provider || 'Health Center Staff')}</td>
+            </tr>
         `;
     });
-    html += `</div>`;
-    container.innerHTML = html;
+
+    container.innerHTML = summaryCardHtml + `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+                    <i class="fa-solid fa-folder-open text-brand-medium"></i> Medical Records (${timeline.length} Records)
+                </h4>
+                <span class="text-[11px] text-slate-400">Chronological clinical record (Asia/Manila)</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-semibold text-[10px]">
+                        <tr>
+                            <th class="p-3">Visit Date &amp; Time</th>
+                            <th class="p-3">Visit Type</th>
+                            <th class="p-3">Chief Complaint / Reason</th>
+                            <th class="p-3">Vital Signs</th>
+                            <th class="p-3">Diagnosis / Findings</th>
+                            <th class="p-3">Action / Medicine / Referral</th>
+                            <th class="p-3">Attending Staff</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        ${rowsHtml}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+function ucfirstStr(s) {
+    if (!s) return '';
+    const str = String(s);
+    return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
 // 2. CONSULTATIONS VIEW
@@ -1036,7 +1188,7 @@ function renderReferralsView(referrals, container) {
 // 5. TRIAGES VIEW
 function renderTriagesView(triages, container) {
     if (triages.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-400"><i class="fa-solid fa-heart-pulse text-3xl mb-2"></i><p class="text-sm font-semibold">No triage vital sign assessments recorded.</p></div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-400"><i class="fa-solid fa-heart-pulse text-3xl mb-2"></i><p class="text-sm font-semibold">No patient assessments recorded.</p></div>`;
         return;
     }
     let html = `<div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs"><table class="w-full text-xs"><thead class="bg-slate-50 border-b border-slate-200"><tr><th class="px-4 py-3 text-left">Date / Time</th><th class="px-4 py-3 text-left">Priority</th><th class="px-4 py-3 text-left">Blood Pressure</th><th class="px-4 py-3 text-left">Heart Rate</th><th class="px-4 py-3 text-left">Temperature</th><th class="px-4 py-3 text-left">SpO2</th><th class="px-4 py-3 text-left">Symptoms / Notes</th></tr></thead><tbody>`;

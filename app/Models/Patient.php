@@ -139,11 +139,11 @@ class Patient
         // Build employee lookup map for doctor and staff names
         $employeesMap = [];
         try {
-            $rawEmployees = $this->db->select('employees', [], ['select' => 'id,full_name,name,first_name,last_name,department,role_description']);
+            $rawEmployees = $this->db->select('employees', [], ['select' => 'id,full_name,department,role_description']);
             foreach ($rawEmployees as $e) {
-                $name = trim($e['full_name'] ?? (($e['first_name'] ?? '') . ' ' . ($e['last_name'] ?? '')));
+                $name = trim($e['full_name'] ?? '');
                 if (empty($name)) {
-                    $name = $e['name'] ?? ("Staff #{$e['id']}");
+                    $name = "Staff #{$e['id']}";
                 }
                 $displayName = (str_starts_with($name, 'Dr.') || str_starts_with($name, 'Doctor')) ? $name : ('Dr. ' . $name);
                 $employeesMap[$e['id']] = $displayName;
@@ -167,21 +167,11 @@ class Patient
             error_log("Patient::getHistory consultations error: " . $e->getMessage());
         }
 
-        // 2. Triage & Vitals (checks 'assessment' first, fallbacks to 'triage')
+        // 2. Triage & Vitals (from assessment table)
         try {
             $triages = $this->db->select('assessment', ['patient_id' => 'eq.' . $pId], ['order' => 'created_at.desc']);
-            if (empty($triages)) {
-                $fallback = $this->db->select('triage', ['patient_id' => 'eq.' . $pId], ['order' => 'created_at.desc']);
-                if (!empty($fallback)) {
-                    $triages = $fallback;
-                }
-            }
         } catch (\Throwable $e) {
-            try {
-                $triages = $this->db->select('triage', ['patient_id' => 'eq.' . $pId], ['order' => 'created_at.desc']);
-            } catch (\Throwable $e2) {
-                error_log("Patient::getHistory triage error: " . $e2->getMessage());
-            }
+            error_log("Patient::getHistory assessment error: " . $e->getMessage());
         }
 
         // 3. Prescriptions
@@ -212,9 +202,17 @@ class Patient
             error_log("Patient::getHistory legacy medical_records error: " . $e->getMessage());
         }
 
-        // 7. Immunizations
+        // 7. Immunizations (linked via child record if applicable)
         try {
-            $immunizations = $this->db->select('immunizations', ['patient_id' => 'eq.' . $pId], ['order' => 'date_administered.desc']);
+            if (!empty($patient['first_name']) && !empty($patient['last_name'])) {
+                $child = $this->db->select('children', [
+                    'first_name' => 'eq.' . $patient['first_name'],
+                    'last_name'  => 'eq.' . $patient['last_name']
+                ], ['limit' => 1]);
+                if (!empty($child[0]['id'])) {
+                    $immunizations = $this->db->select('immunizations', ['child_id' => 'eq.' . $child[0]['id']], ['order' => 'date_administered.desc']);
+                }
+            }
         } catch (\Throwable $e) {
             error_log("Patient::getHistory immunizations error: " . $e->getMessage());
         }

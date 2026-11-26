@@ -1,5 +1,6 @@
 <?php
 // config/database.php
+date_default_timezone_set('Asia/Manila');
 
 require_once __DIR__ . '/../Core/Env.php';
 require_once __DIR__ . '/../app/services/StorageService.php';
@@ -201,10 +202,11 @@ class Database
                 // Bypass cache for system and real-time operational tables where accuracy is critical
                 $skipCache = in_array($table, [
                     'audit_logs', 'system_logs', 'activity_logs', 'scheduler_logs', 'ai_analytics_logs',
+                    'backup_history', 'data_deletion_requests', 'deletion_audit_logs', 'patient_consents', 'consent_logs',
                     'user_sessions', 'triage_queue',
                     'assessment', 'consultations', 'prescriptions', 'appointments', 'medical_records',
                     'patients', 'referrals', 'children', 'growth_measurements', 'nutrition_assessments',
-                    'vaccine_inventory', 'vaccine_transactions', 'immunizations', 'immunization_records', 'immunization_assessments', 'immunization_referrals', 'surveillance_cases',
+                    'vaccine_inventory', 'vaccine_transactions', 'immunizations', 'immunization_records', 'immunization_assessments', 'immunization_referrals', 'surveillance_cases', 'surveillance_response_teams',
                     'permits', 'permit_documents', 'payments', 'inspections', 'renewals'
                 ]);
 

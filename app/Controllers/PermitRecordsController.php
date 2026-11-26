@@ -178,6 +178,35 @@ class PermitRecordsController extends BaseController
             
             $data = $this->input();
             unset($data['csrf_token']);
+
+            // Inspection Gate (Item 11 / Task 4.2): Prevent approval/release without passed inspection + paid permit fee
+            $requestedStatus = isset($data['status']) ? strtolower(trim((string)$data['status'])) : '';
+            $currentStatus = strtolower(trim((string)($permit['status'] ?? 'pending')));
+            $isTransitionToApproved = in_array($requestedStatus, ['approved', 'active'], true) && !in_array($currentStatus, ['approved', 'active'], true);
+
+            if ($isTransitionToApproved) {
+                // 1. Fee Payment Check (CTO O.R. / Order of Payment)
+                $isPaid = !empty($permit['paid']) || !empty($data['paid']);
+                if (!$isPaid) {
+                    return [
+                        'success' => false,
+                        'message' => 'Payment required: Permit fee must be paid and verified with CTO before permit can be approved or issued.',
+                        'code' => 422
+                    ];
+                }
+
+                // 2. Passed Sanitary Inspection Check
+                require_once __DIR__ . '/../Models/Inspection.php';
+                $inspectionModel = new \App\Models\Inspection();
+                if (!$inspectionModel->hasPassedInspection($id)) {
+                    return [
+                        'success' => false,
+                        'message' => 'Inspection required: Permit cannot be approved or issued without a completed, compliant sanitary inspection report filed in Inspections.',
+                        'code' => 422
+                    ];
+                }
+            }
+
             $updated = $this->permitModel->update($id, $data);
             $record = $updated[0] ?? $updated;
             

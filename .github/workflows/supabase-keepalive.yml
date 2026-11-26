@@ -1,0 +1,44 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every Monday and Thursday at 00:00 UTC (prevents 7-day free-tier pause)
+    - cron: '0 0 * * 1,4'
+  workflow_dispatch: # Allows manual trigger from the GitHub Actions tab
+
+# Least-privilege: this workflow does not need access to repository contents or tokens
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase PostgREST
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_ANON_KEY}" ]; then
+            echo "Error: SUPABASE_URL and SUPABASE_ANON_KEY secrets must be set in GitHub Repository Secrets." >&2
+            exit 1
+          fi
+
+          BASE_URL="${SUPABASE_URL%/}"
+
+          # Pass auth headers via stdin config so keys never appear in process arguments or logs
+          HTTP_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            --config - \
+            "${BASE_URL}/rest/v1/roles?select=id&limit=1" <<EOF
+          header = "apikey: ${SUPABASE_ANON_KEY}"
+          header = "Authorization: Bearer ${SUPABASE_ANON_KEY}"
+          EOF
+          )
+
+          echo "Supabase keep-alive HTTP status: ${HTTP_STATUS}"
+
+          if [ "${HTTP_STATUS}" -lt 200 ] || [ "${HTTP_STATUS}" -ge 300 ]; then
+            echo "Error: Keep-alive request failed with HTTP ${HTTP_STATUS}." >&2
+            exit 1
+          fi

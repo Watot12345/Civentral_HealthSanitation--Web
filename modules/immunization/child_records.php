@@ -18,6 +18,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../app/Models/Child.php';
 require_once __DIR__ . '/../../includes/data-mask.php';
 require_once __DIR__ . '/../../includes/toast.php';
+require_once __DIR__ . '/../../includes/partials/barangay_select.php';
 
 // Constants
 const DEFAULT_PAGE = 1;
@@ -594,16 +595,14 @@ $title = 'Immunization Records';
                             <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
                             <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
                             <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
-                            <option value="Zone 16">Zone 16 (Brgy 165 to 188)</option>
+                            <option value="Zone 16">Zone 16 (Brgy 165 to 193 / Bagong Silang 176-A to 176-F)</option>
                         </select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">Barangay <span class="text-rose-500">*</span></label>
                         <select id="edit_barangay" onchange="onBarangayChange('edit_barangay', 'edit_zone')" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-800 focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none transition">
                             <option value="">Select Barangay</option>
-                            <?php for ($b = 1; $b <= 188; $b++): ?>
-                            <option value="Barangay <?= $b ?>">Barangay <?= $b ?></option>
-                            <?php endfor; ?>
+                            <?php echo render_barangay_options(); ?>
                         </select>
                     </div>
                     <div class="sm:col-span-2">
@@ -1018,16 +1017,19 @@ $title = 'Immunization Records';
         'Zone 13': [141, 142, 143, 144, 145, 146, 147, 148, 149, 150],
         'Zone 14': [151, 152, 153, 154, 155, 156, 157, 158, 159, 160],
         'Zone 15': [161, 162, 163, 164],
-        'Zone 16': [165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188]
+        'Zone 16': [165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, '176-A', '176-B', '176-C', '176-D', '176-E', '176-F', 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193]
     };
+
+    const ALL_CALOOCAN_BRGYS = Object.values(CALOOCAN_ZONES).flat();
 
     function getZoneForBarangay(barangayName) {
         if (!barangayName) return '';
-        const match = String(barangayName).match(/\b(\d{1,3})\b/);
+        const match = String(barangayName).match(/\b(\d{1,3}(?:-[A-F])?)\b/i);
         if (!match) return '';
-        const num = parseInt(match[1], 10);
+        const rawCode = match[1].toUpperCase();
+        const codeOrNum = /^\d+$/.test(rawCode) ? parseInt(rawCode, 10) : rawCode;
         for (const [zone, brgys] of Object.entries(CALOOCAN_ZONES)) {
-            if (brgys.includes(num)) return zone;
+            if (brgys.includes(codeOrNum) || brgys.includes(rawCode)) return zone;
         }
         return '';
     }
@@ -1041,14 +1043,17 @@ $title = 'Immunization Records';
         
         const brgysToRender = (targetZone && CALOOCAN_ZONES[targetZone])
             ? CALOOCAN_ZONES[targetZone]
-            : Array.from({ length: 188 }, (_, i) => i + 1);
+            : ALL_CALOOCAN_BRGYS;
             
-        brgysToRender.forEach(num => {
-            const val = `Barangay ${num}`;
+        const seen = new Set();
+        brgysToRender.forEach(item => {
+            const val = String(item).startsWith('Barangay ') ? String(item) : `Barangay ${item}`;
+            if (seen.has(val)) return;
+            seen.add(val);
             const opt = document.createElement('option');
             opt.value = val;
             opt.textContent = val;
-            if (val === selectedValue) opt.selected = true;
+            if (val === selectedValue || String(item) === selectedValue) opt.selected = true;
             select.appendChild(opt);
         });
         

@@ -21,6 +21,7 @@ require_once __DIR__ . '/../../app/Models/Employee.php';
 require_once __DIR__ . '/../../app/Models/Appointment.php';
 require_once __DIR__ . '/../../app/Models/Consultation.php'; // ADD THIS - Include Consultation Model
 require_once __DIR__ . '/../../app/Controllers/AppointmentController.php';
+require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
 
 // Fetch Patients
 $patientModel = new Patient();
@@ -34,6 +35,7 @@ try {
 // Fetch Employees/Doctors
 $employeeModel = new Employee();
 $dbEmployees = [];
+$doctorSchedulesMap = [];
 try {
     $rawEmployees = $employeeModel->all();
     // Ensure each employee has a full_name
@@ -45,12 +47,24 @@ try {
         $e['full_name'] = $displayName;
         $e['first_name'] = $displayName;
         $e['last_name'] = '';
+        $empCode = (string)($e['employee_id'] ?? ('EMP-' . $e['id']));
+        $sched = HealthPolicy::doctorSchedule($empCode);
+        if (empty($sched['is_override'])) {
+            $altSched = HealthPolicy::doctorSchedule((string)$e['id']);
+            if (!empty($altSched['is_override'])) {
+                $sched = $altSched;
+            }
+        }
+        $doctorSchedulesMap[$e['id']] = $sched;
+        $doctorSchedulesMap[$empCode] = $sched;
         $dbEmployees[] = $e;
     }
 } catch (Throwable $e) {
     error_log('Error loading employees: ' . $e->getMessage());
     $dbEmployees = [];
 }
+$clinicSessions = HealthPolicy::sessions();
+$allowWalkIn = method_exists('HealthPolicy', 'allowWalkIn') ? HealthPolicy::allowWalkIn() : true;
 
 // Resolve logged in doctor / employee ID & Name based on role / session
 $sessionUserId = $_SESSION['user_id'] ?? null;
@@ -775,7 +789,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                             </td>
 
                             <td class="px-4 py-3">
-                                <p class="text-xs font-semibold text-slate-800"><?php echo date('M d, Y', strtotime($a['date'])); ?></p>
+                                <p class="text-xs font-semibold text-slate-800"><?php echo format_ph_datetime($a['date'], 'M d, Y'); ?></p>
                                 <p class="text-[10px] text-slate-400 font-medium"><?php echo htmlspecialchars($a['time']); ?></p>
                             </td>
 
@@ -830,7 +844,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
 
                                     <?php if ($isReassignmentPending): ?>
                                         <button disabled class="p-1.5 text-amber-500 bg-amber-50 border border-amber-200 rounded-lg cursor-not-allowed opacity-75" title="Doctor Unavailable — Consultation On Hold (Re-assign in Patient Assessment Desk)">
-                                            <i class="fa-solid fa-user-slash text-sm"></i>
+                                            <i class="fa-solid fa-clock-rotate-left text-sm"></i>
                                         </button>
                                     <?php elseif (strtolower($a['status']) === 'completed'): ?>
                                         <!-- Action button for creating/starting consultation is gone when completed -->
@@ -845,17 +859,16 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                                                 <i class="fa-solid fa-user-check text-sm"></i>
                                             </button>
                                         <?php endif; ?>
-                                        <?php if (in_array(strtolower($a['status']), ['sent_to_doctor', 'approved', 'confirmed', 'triaged'])): ?>
-                                            <button onclick="requestDoctorNotAvailable('<?php echo htmlspecialchars((string)$a['id']); ?>')"
-                                                    class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition" title="Doctor Not Available (Request Nurse Re-assignment)">
-                                                <i class="fa-solid fa-user-slash text-sm"></i>
-                                            </button>
-                                        <?php endif; ?>
-                                        <?php if ($a['status'] === 'approved' || $a['status'] === 'confirmed'): ?>
+                                        <?php if (($a['status'] === 'approved' || $a['status'] === 'confirmed') && $alreadyFromAssessment): ?>
                                             <button onclick="startConsultationFromAppointment('<?php echo htmlspecialchars((string)$a['id']); ?>')"
                                                     class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Start Consultation">
                                                 <i class="fa-solid fa-stethoscope text-sm"></i>
                                             </button>
+                                        <?php elseif (($a['status'] === 'approved' || $a['status'] === 'confirmed') && !$alreadyFromAssessment): ?>
+                                            <a href="triage.php?patient_id=<?php echo htmlspecialchars((string)$a['patient_id']); ?>&amp;appointment_id=<?php echo htmlspecialchars((string)$a['id']); ?>"
+                                               class="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition inline-flex items-center justify-center" title="Proceed to Assessment (Requires Nurse Intake First)">
+                                                <i class="fa-solid fa-clipboard-check text-sm"></i>
+                                            </a>
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 </div>
@@ -998,13 +1011,16 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Date <span class="text-rose-500">*</span></label>
-                    <input type="date" id="add_appointment_date" value="<?php echo date('Y-m-d'); ?>" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <input type="date" id="add_appointment_date" value="<?php echo date('Y-m-d'); ?>" onchange="updateDoctorScheduleAvailabilityIndicator()" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Time <span class="text-rose-500">*</span></label>
-                    <input type="time" id="add_appointment_time" value="09:00" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <input type="time" id="add_appointment_time" value="09:00" onchange="updateDoctorScheduleAvailabilityIndicator()" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                 </div>
             </div>
+
+            <!-- Doctor Schedule & Session Slot Availability Indicator -->
+            <div id="doctorScheduleAvailabilityIndicator" class="hidden rounded-xl p-3 border text-xs transition-all"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1140,53 +1156,6 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
     </div>
 </div>
 
-<!-- MARK DOCTOR NOT AVAILABLE MODAL (Practitioner / Director formal unavailability) -->
-<div id="markDoctorNotAvailableModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white rounded-t-2xl z-10">
-            <h3 class="font-bold text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-user-slash text-amber-600"></i> Mark Doctor / Director Not Available
-            </h3>
-            <button onclick="ModalSystem.close('markDoctorNotAvailableModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-        <form id="markDoctorNotAvailableForm" class="p-6 space-y-4" onsubmit="submitFormalNotAvailableRequest(event)">
-            <input type="hidden" id="not_available_appointment_id">
-            <div class="bg-amber-50 rounded-xl p-3.5 border border-amber-200 text-xs text-amber-900">
-                <p class="font-semibold text-amber-950 flex items-center gap-1.5 mb-1">
-                    <i class="fa-solid fa-shield-halved text-amber-600"></i> Formal Unavailability Notice
-                </p>
-                <p class="text-amber-800">
-                    Flagging unavailability notifies the Nurse Intake/Assessment staff to formally re-assign the patient without rejecting the appointment.
-                </p>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Formal Reason <span class="text-rose-500">*</span></label>
-                <select id="not_available_reason_select" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none">
-                    <option value="IN_EMERGENCY_CONSULT">In Emergency / Priority Consult</option>
-                    <option value="FIELD_DUTY_STATIONED">On Field / Satellite Duty</option>
-                    <option value="DAILY_CAPACITY_REACHED">Daily Patient Quota Reached</option>
-                    <option value="OFF_DUTY_LEAVE">Off-Duty / Approved Leave</option>
-                    <option value="SPECIALTY_MISMATCH">Referral Required to Specialist</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Additional Remarks (Optional)</label>
-                <textarea id="not_available_notes_input" rows="2" placeholder="Provide additional details for intake staff..." class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 outline-none"></textarea>
-            </div>
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button type="button" onclick="ModalSystem.close('markDoctorNotAvailableModal')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-xs font-semibold">
-                    Cancel
-                </button>
-                <button type="submit" class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition text-xs font-semibold flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-paper-plane"></i> Submit Formal Notice
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <!-- ============================================================ -->
 <!-- 3. JAVASCRIPT                                                -->
 <!-- ============================================================ -->
@@ -1194,6 +1163,9 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
     window.IS_STAFF_OR_NURSE = <?php echo json_encode($isStaffOrNurse); ?>;
     window.IS_DOCTOR_ONLY = <?php echo json_encode($isDoctorOnly); ?>;
     window.ASSESSED_PATIENT_IDS = <?php echo json_encode(array_values(array_unique(array_keys($assessedPatientsMap)))); ?>;
+    window.DOCTOR_SCHEDULES = <?php echo json_encode($doctorSchedulesMap); ?>;
+    window.CLINIC_SESSIONS = <?php echo json_encode($clinicSessions); ?>;
+    window.ALLOW_WALK_IN = <?php echo json_encode($allowWalkIn); ?>;
     const APPOINTMENTS_DATA = <?php echo json_encode(array_column($appointments, null, 'id'), JSON_UNESCAPED_UNICODE); ?>;
     const CONSULTATION_MAP = <?php echo json_encode($consultationMap); ?>;
     const MEDICAL_ROLES = ['Health Center Director', 'Medical Practitioner', 'Health Center Staff', 'Immunization Lead', 'Nutrition Staff', 'Doctor', 'Nurse', 'Dentist', 'midwives', 'Nutritionist', 'Immunization Coordinator', 'Lab tech'];
@@ -1205,12 +1177,20 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
             if (pIdNum > 0 && Array.isArray(window.ASSESSED_PATIENT_IDS) && !window.ASSESSED_PATIENT_IDS.includes(pIdNum)) {
                 window.ASSESSED_PATIENT_IDS.push(pIdNum);
             }
+            const csrfToken = (typeof CrudAjax !== 'undefined' && CrudAjax.getCsrfToken)
+                ? CrudAjax.getCsrfToken()
+                : ((typeof CSRF_TOKEN !== 'undefined' && CSRF_TOKEN) ? CSRF_TOKEN : '');
             await fetch('<?php echo site_url('api/triage-queue.php'); ?>', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
                 body: JSON.stringify({
                     patient_id: pIdNum,
-                    queue_number: qNum
+                    queue_number: qNum,
+                    csrf_token: csrfToken
                 })
             });
             ModalSystem.toast.success('Scheduled patient checked in for today!');
@@ -1238,12 +1218,14 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
         return in_array($primaryRole, ['Health Center Director', 'Medical Practitioner', 'Health Center Staff', 'Immunization Lead', 'Nutrition Staff'])
             || in_array($roleDesc, ['Health Center Director', 'Doctor', 'Nurse', 'Dentist', 'midwives', 'Nutritionist', 'Immunization Coordinator', 'Lab tech']);
     });
-    echo json_encode(array_values(array_map(function($e) {
+    echo json_encode(array_values(array_map(function($e) use ($doctorSchedulesMap) {
         return [
             'id' => $e['id'],
+            'employee_id' => $e['employee_id'] ?? ('EMP-' . $e['id']),
             'name' => $e['full_name'] ?? $e['name'] ?? $e['username'] ?? "Employee #{$e['id']}",
             'role' => $e['role_description'] ?: $e['role'] ?: '',
-            'department' => $e['department'] ?? ''
+            'department' => $e['department'] ?? '',
+            'schedule' => $doctorSchedulesMap[$e['id']] ?? null
         ];
     }, $medicalStaff)));
 ?>;
@@ -1314,11 +1296,71 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
     });
 
     // ============================================================
-    // DOCTOR DROPDOWN
+    // DOCTOR DROPDOWN & SCHEDULE AVAILABILITY (R7)
     // ============================================================
+    function getDayAbbrevFromDateStr(dateStr) {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-').map(Number);
+        if (parts.length !== 3) return '';
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] || '';
+    }
+
+    function updateDoctorScheduleAvailabilityIndicator() {
+        const indicator = document.getElementById('doctorScheduleAvailabilityIndicator');
+        const submitBtn = document.getElementById('submitAddBtn');
+        const empId = document.getElementById('add_employee_id')?.value || '';
+        const dateStr = document.getElementById('add_appointment_date')?.value || '';
+        const timeStr = document.getElementById('add_appointment_time')?.value || '09:00';
+        if (!indicator) return;
+
+        if (!empId) {
+            indicator.classList.add('hidden');
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
+
+        const sched = (window.DOCTOR_SCHEDULES && window.DOCTOR_SCHEDULES[empId]) || { duty_days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], services: ['general'] };
+        const dutyDays = Array.isArray(sched.duty_days) ? sched.duty_days : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+        const dayAbbrev = getDayAbbrevFromDateStr(dateStr);
+        const isOnDuty = dayAbbrev ? dutyDays.includes(dayAbbrev) : true;
+
+        const hour = parseInt((timeStr || '09:00').split(':')[0], 10);
+        const sessionKey = (!isNaN(hour) && hour >= 12) ? 'PM' : 'AM';
+        const sessions = window.CLINIC_SESSIONS || { AM: { start: '08:00', end: '12:00', capacity: 15 }, PM: { start: '13:00', end: '17:00', capacity: 15 } };
+        const sessionCfg = sessions[sessionKey] || { start: '08:00', end: '17:00', capacity: 15 };
+        const maxSlots = parseInt(sessionCfg.capacity || 15, 10);
+
+        let bookedCount = 0;
+        Object.values(APPOINTMENTS_DATA || {}).forEach(apt => {
+            if (String(apt.employee_id) === String(empId) && apt.date === dateStr && (apt.status || '').toLowerCase() !== 'cancelled') {
+                const aptTime = String(apt.time || '');
+                const isPm = aptTime.toUpperCase().includes('PM') || (parseInt(aptTime.split(':')[0], 10) >= 12 && !aptTime.toUpperCase().includes('AM'));
+                const aptSession = isPm ? 'PM' : 'AM';
+                if (aptSession === sessionKey) bookedCount++;
+            }
+        });
+
+        const remainingSlots = Math.max(0, maxSlots - bookedCount);
+        indicator.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-amber-50', 'border-amber-200', 'text-amber-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+
+        if (!isOnDuty) {
+            indicator.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+            indicator.innerHTML = `<div class="flex items-center justify-between gap-2"><span><i class="fa-solid fa-calendar-xmark mr-1.5 text-amber-600"></i><strong>Off-Duty Warning (${dayAbbrev}):</strong> Duty schedule is <strong>${dutyDays.join(', ')}</strong>.</span><span class="px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900 font-bold text-[10px]">${sessionKey} Session: ${bookedCount}/${maxSlots} booked</span></div>`;
+        } else if (remainingSlots === 0) {
+            indicator.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+            indicator.innerHTML = `<div class="flex items-center justify-between gap-2"><span><i class="fa-solid fa-circle-exclamation mr-1.5 text-rose-600"></i><strong>Session Full (${sessionKey}):</strong> ${bookedCount}/${maxSlots} slots booked on ${dateStr}.</span><span class="px-2 py-0.5 rounded-full bg-rose-200/70 text-rose-900 font-bold text-[10px]">0 Slots Left</span></div>`;
+        } else {
+            indicator.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+            indicator.innerHTML = `<div class="flex items-center justify-between gap-2"><span><i class="fa-solid fa-calendar-check mr-1.5 text-emerald-600"></i><strong>Available (${dayAbbrev} • ${sessionKey} Session ${sessionCfg.start}–${sessionCfg.end}):</strong> Duty days: ${dutyDays.join(', ')}</span><span class="px-2 py-0.5 rounded-full bg-emerald-200/70 text-emerald-900 font-bold text-[10px]">${remainingSlots}/${maxSlots} Slots Available</span></div>`;
+        }
+    }
+
     function filterDoctorList(prefix) {
         const search = document.getElementById(prefix + '_doctor_search').value.toLowerCase();
         const dropdown = document.getElementById(prefix + '_doctor_dropdown');
+        const dateStr = document.getElementById(prefix === 'add' ? 'add_appointment_date' : 'edit_appointment_date')?.value || '';
+        const dayAbbrev = getDayAbbrevFromDateStr(dateStr);
         
         const filtered = DOCTORS.filter(d => 
             d.name.toLowerCase().includes(search) || d.role.toLowerCase().includes(search)
@@ -1326,13 +1368,21 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
         
         dropdown.innerHTML = filtered.length === 0
             ? '<div class="px-3 py-2 text-xs text-slate-400">No medical staff found</div>'
-            : filtered.map(d => `
+            : filtered.map(d => {
+                const dutyDays = d.schedule?.duty_days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+                const onDuty = dayAbbrev ? dutyDays.includes(dayAbbrev) : true;
+                const badgeClass = onDuty ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200';
+                const dutyText = onDuty ? `On-Duty (${dutyDays.join('/')})` : `Off-Duty (${dutyDays.join('/')})`;
+                return `
                 <div onclick="selectDoctor('${prefix}', ${d.id}, '${d.name.replace(/'/g, "\\'")}')" 
-                     class="px-3 py-2 hover:bg-brand-light/40 cursor-pointer flex items-center justify-between">
-                    <span class="text-sm font-medium text-slate-700">${d.name}</span>
-                    <span class="text-[10px] px-2 py-0.5 bg-slate-100 rounded-full text-slate-500">${d.role}</span>
+                     class="px-3 py-2 hover:bg-brand-light/40 cursor-pointer flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-sm font-medium text-slate-700 block">${d.name}</span>
+                        <span class="text-[10px] text-slate-400">${d.role}</span>
+                    </div>
+                    <span class="text-[10px] px-2 py-0.5 border rounded-full font-semibold shrink-0 ${badgeClass}">${dutyText}</span>
                 </div>
-            `).join('');
+            `}).join('');
         
         dropdown.classList.remove('hidden');
     }
@@ -1347,6 +1397,9 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
         if (searchField) {
             searchField.style.borderColor = '';
             searchField.style.borderWidth = '';
+        }
+        if (prefix === 'add') {
+            updateDoctorScheduleAvailabilityIndicator();
         }
     }
 
@@ -1378,6 +1431,9 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
 
         const patientId = a.patient_id || 0;
         const patientIdForLink = patientId > 0 ? patientId : '';
+        const patIdInt = parseInt(patientId, 10);
+        const isAssessmentRow = (a.source === 'triage') || String(a.id || '').startsWith('TRG-') || String(a.appointment_id || '').startsWith('TRG-');
+        const alreadyFromAssessment = Boolean(a.already_assessed) || isAssessmentRow || (patIdInt > 0 && Array.isArray(window.ASSESSED_PATIENT_IDS) && window.ASSESSED_PATIENT_IDS.includes(patIdInt));
 
         // Check if consultation exists using CONSULTATION_MAP
         const consultationId = CONSULTATION_MAP && CONSULTATION_MAP[a.id] ? CONSULTATION_MAP[a.id] : null;
@@ -1415,12 +1471,19 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                             <i class="fa-solid fa-user"></i> Patient ID Missing
                         </span>
                     `}
-                    ${(a.status === 'approved' || a.status === 'confirmed') && !consultationId ? `
+                    ${(a.status === 'approved' || a.status === 'confirmed') && !consultationId ? (
+                        alreadyFromAssessment ? `
                         <button onclick="startConsultationFromAppointment(${a.id})" 
                                 class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-xs font-semibold inline-flex items-center gap-1.5">
                             <i class="fa-solid fa-stethoscope"></i> Start Consultation
                         </button>
-                    ` : ''}
+                        ` : `
+                        <a href="triage.php?patient_id=${a.patient_id}&appointment_id=${a.id}" 
+                           class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-xs font-semibold inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-clipboard-check"></i> Proceed to Assessment
+                        </a>
+                        `
+                    ) : ''}
                     ${consultationId ? `
                         <a href="consultations.php" 
                            class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-xs font-semibold inline-flex items-center gap-1.5">
@@ -1708,6 +1771,19 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
             window.location.href = 'consultations.php';
             return;
         }
+
+        const patIdInt = parseInt(a.patient_id || 0, 10);
+        const isAssessmentRow = (a.source === 'triage')
+            || String(a.id || '').startsWith('TRG-')
+            || String(a.appointment_id || '').startsWith('TRG-');
+        const alreadyFromAssessment = Boolean(a.already_assessed)
+            || isAssessmentRow
+            || (patIdInt > 0 && Array.isArray(window.ASSESSED_PATIENT_IDS) && window.ASSESSED_PATIENT_IDS.includes(patIdInt));
+
+        if (!alreadyFromAssessment) {
+            window.location.href = `triage.php?patient_id=${encodeURIComponent(a.patient_id || '')}&appointment_id=${encodeURIComponent(a.id || '')}`;
+            return;
+        }
         
         // Redirect with all parameters including doctor_name
         const params = new URLSearchParams({
@@ -1735,7 +1811,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
         const safeStatus = CrudAjax.escapeHtml((a.status || 'pending').toLowerCase());
         const rawDate = a.date || a.appointment_date || '';
         const safeTime = CrudAjax.escapeHtml(a.time || a.appointment_time || '');
-        const dateFormatted = rawDate ? new Date(rawDate).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '';
+        const dateFormatted = rawDate ? new Date(rawDate).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric', timeZone: 'Asia/Manila' }) : '';
 
         const isReassignmentPending = safeStatus === 'reassignment_pending' || (a.notes && a.notes.includes('[REASSIGNMENT_PENDING'));
         const isSentToOtherDoctor = safeStatus === 'sent_to_other_doctor' || (a.notes && a.notes.includes('[SENT_TO_OTHER_DOCTOR]'));
@@ -1753,7 +1829,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
             || (a.type || '').toLowerCase() === 'patient assessment';
 
         const patIdInt = parseInt(a.patient_id || 0);
-        const alreadyFromAssessment = isAssessmentRow || (patIdInt > 0 && Array.isArray(window.ASSESSED_PATIENT_IDS) && window.ASSESSED_PATIENT_IDS.includes(patIdInt));
+        const alreadyFromAssessment = Boolean(a.already_assessed) || isAssessmentRow || (patIdInt > 0 && Array.isArray(window.ASSESSED_PATIENT_IDS) && window.ASSESSED_PATIENT_IDS.includes(patIdInt));
 
         let statusText = safeStatus.charAt(0).toUpperCase() + safeStatus.slice(1);
         if (isReassignmentPending) {
@@ -1778,7 +1854,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
         if (isReassignmentPending) {
             actionButtonsHtml = `
                 <button disabled class="p-1.5 text-amber-500 bg-amber-50 border border-amber-200 rounded-lg cursor-not-allowed opacity-75" title="Doctor Unavailable — Consultation On Hold (Re-assign in Patient Assessment Desk)">
-                    <i class="fa-solid fa-user-slash text-sm"></i>
+                    <i class="fa-solid fa-clock-rotate-left text-sm"></i>
                 </button>`;
         } else if (safeStatus === 'completed') {
             actionButtonsHtml = '';
@@ -1791,19 +1867,22 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     <i class="fa-solid fa-user-check text-sm"></i>
                 </button>` : '';
 
-            const notAvailableBtn = ['sent_to_doctor', 'approved', 'confirmed', 'triaged'].includes(safeStatus) ? `
-                <button onclick="requestDoctorNotAvailable('${safeId}')"
-                        class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition" title="Doctor Not Available (Request Nurse Re-assignment)">
-                    <i class="fa-solid fa-user-slash text-sm"></i>
-                </button>` : '';
-
-            const consultBtn = (safeStatus === 'approved' || safeStatus === 'confirmed') ? `
+            let consultBtn = '';
+            if ((safeStatus === 'approved' || safeStatus === 'confirmed') && alreadyFromAssessment) {
+                consultBtn = `
                 <button onclick="startConsultationFromAppointment('${safeId}')"
                         class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Start Consultation">
                     <i class="fa-solid fa-user-doctor text-sm"></i>
-                </button>` : '';
+                </button>`;
+            } else if ((safeStatus === 'approved' || safeStatus === 'confirmed') && !alreadyFromAssessment) {
+                consultBtn = `
+                <a href="triage.php?patient_id=${encodeURIComponent(a.patient_id || '')}&appointment_id=${safeId}"
+                   class="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition inline-flex items-center justify-center" title="Proceed to Assessment (Requires Nurse Intake First)">
+                    <i class="fa-solid fa-clipboard-check text-sm"></i>
+                </a>`;
+            }
 
-            actionButtonsHtml = checkInBtn + notAvailableBtn + consultBtn;
+            actionButtonsHtml = checkInBtn + consultBtn;
         }
 
         const assessmentBtn = `
@@ -2312,97 +2391,6 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
 
     const LOGGED_IN_DOCTOR_ID = <?php echo json_encode($loggedInDoctorId); ?>;
     const LOGGED_IN_DOCTOR_NAME = <?php echo json_encode($loggedInDoctorName); ?>;
-
-    function requestDoctorNotAvailable(id) {
-        const idInput = document.getElementById('not_available_appointment_id');
-        const reasonSelect = document.getElementById('not_available_reason_select');
-        const notesInput = document.getElementById('not_available_notes_input');
-
-        if (idInput) idInput.value = id || '';
-        if (reasonSelect) reasonSelect.value = 'IN_EMERGENCY_CONSULT';
-        if (notesInput) notesInput.value = '';
-
-        if (typeof ModalSystem !== 'undefined') {
-            ModalSystem.open('markDoctorNotAvailableModal');
-        } else {
-            executeDoctorNotAvailableRequest(id, 'IN_EMERGENCY_CONSULT', '');
-        }
-    }
-
-    async function submitFormalNotAvailableRequest(e) {
-        if (e) e.preventDefault();
-        const id = document.getElementById('not_available_appointment_id').value;
-        const reasonSelect = document.getElementById('not_available_reason_select');
-        const notesInput = document.getElementById('not_available_notes_input');
-
-        const reason = reasonSelect ? reasonSelect.value : 'IN_EMERGENCY_CONSULT';
-        const notes = notesInput ? notesInput.value : '';
-
-        if (!id) return;
-
-        await executeDoctorNotAvailableRequest(id, reason, notes);
-        if (typeof ModalSystem !== 'undefined') {
-            ModalSystem.close('markDoctorNotAvailableModal');
-        }
-    }
-
-    async function executeDoctorNotAvailableRequest(id, reason, notes) {
-        try {
-            const csrfToken = (typeof CrudAjax !== 'undefined' && CrudAjax.getCsrfToken) 
-                ? CrudAjax.getCsrfToken() 
-                : ((typeof CSRF_TOKEN !== 'undefined' && CSRF_TOKEN) ? CSRF_TOKEN : '');
-
-            const res = await fetch(`../../api/appointments.php?id=${encodeURIComponent(id)}&action=request_reassignment`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': csrfToken,
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
-                    id: id,
-                    doctor_id: LOGGED_IN_DOCTOR_ID || '',
-                    reason: reason || 'IN_EMERGENCY_CONSULT',
-                    notes: notes || '',
-                    csrf_token: csrfToken
-                })
-            });
-
-            const result = await res.json();
-            if (result.success) {
-                const toastTitle = '✅ Transaction Applied Successfully';
-                const toastMsg = result.message || 'Doctor formally marked Not Available. Reassignment notification sent to Nurse Intake Staff.';
-                
-                if (typeof showAppToast === 'function') {
-                    showAppToast('success', toastMsg, toastTitle);
-                } else if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                    ModalSystem.toast.success(toastMsg, {
-                        title: toastTitle,
-                        duration: 5000
-                    });
-                }
-                checkPendingReassignments();
-                if (typeof loadAppointmentsData === 'function') {
-                    loadAppointmentsData();
-                } else {
-                    setTimeout(() => window.location.reload(), 800);
-                }
-            } else {
-                const errTitle = 'Transaction Failed';
-                const errMsg = result.message || 'Failed to process unavailability request.';
-                if (typeof showAppToast === 'function') {
-                    showAppToast('error', errMsg, errTitle);
-                } else if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                    ModalSystem.toast.error(errMsg, { title: errTitle });
-                }
-            }
-        } catch (err) {
-            console.error('Error requesting reassignment:', err);
-            if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                ModalSystem.toast.error('An unexpected error occurred while processing the request.', { title: 'Error' });
-            }
-        }
-    }
 
     // Centralized Workflow: Auto-open & prefill Add Appointment modal if redirected from Consultation
     document.addEventListener('DOMContentLoaded', function() {

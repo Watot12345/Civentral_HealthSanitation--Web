@@ -194,7 +194,7 @@ $title = 'Service Providers';
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
             <h2 class="text-2xl font-black text-slate-900 tracking-tight">Service Providers</h2>
-            <p class="text-sm text-slate-500 mt-0.5">Manage providers, assignments, performance & equipment</p>
+            <p class="text-sm text-slate-500 mt-0.5">LGU Sanitation Fleet & Accredited Desludging Providers (Caloocan City North & South)</p>
         </div>
         <div class="flex gap-3">
             <button onclick="exportProvidersCSV()"

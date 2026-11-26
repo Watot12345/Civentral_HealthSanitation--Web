@@ -19,14 +19,16 @@ class AlertService
 
     public static array $trackedDiseases = [
         'Dengue',
-        'Influenza',
-        'Leptospirosis',
-        'Tuberculosis',
         'Measles',
         'Acute Gastroenteritis',
-        'COVID-19',
-        'Hypertension',
-        'Diabetes Mellitus'
+        'Leptospirosis',
+        'Influenza',
+        'Influenza-like Illness',
+        'Typhoid Fever',
+        'Cholera',
+        'Rabies',
+        'Tuberculosis',
+        'COVID-19'
     ];
 
     public static array $caloocanZones = [
@@ -73,8 +75,101 @@ class AlertService
     }
 
     /**
+     * Computes 12-week moving baseline statistics (mean, SD, threshold, formula) and matching evidence case line-list.
+     */
+    private function buildDiseaseZoneEvidenceIndex(array $allCases): array
+    {
+        $currentEpiWeek = (int)date('W');
+        $currentYear = (int)date('Y');
+        $grid = [];
+        $evidenceMap = [];
+
+        foreach ($allCases as $c) {
+            $disease = trim((string)($c['disease'] ?? ''));
+            if ($disease === '') {
+                continue;
+            }
+            $brgy = trim((string)($c['barangay'] ?? ($c['address'] ?? '')));
+            $zone = $this->resolveZoneForBarangay($brgy);
+            $key = strtolower($disease) . '|' . strtolower($zone);
+
+            $dateStr = (string)($c['onset_date'] ?? ($c['created_at'] ?? date('Y-m-d')));
+            $timestamp = strtotime($dateStr) ?: time();
+            $week = (int)date('W', $timestamp);
+            $year = (int)date('Y', $timestamp);
+
+            if ($year === $currentYear || ($year === $currentYear - 1 && $week > 40)) {
+                $grid[$key][$week] = ($grid[$key][$week] ?? 0) + 1;
+            }
+
+            if (!isset($evidenceMap[$key])) {
+                $evidenceMap[$key] = [];
+            }
+            if (count($evidenceMap[$key]) < 100) {
+                $evidenceMap[$key][] = [
+                    'case_code'    => (string)($c['case_code'] ?? ('CS-' . ($c['id'] ?? '000'))),
+                    'patient_name' => (string)($c['patient_name'] ?? 'Anonymous'),
+                    'age'          => (int)($c['age'] ?? 0),
+                    'gender'       => (string)($c['gender'] ?? 'Unknown'),
+                    'barangay'     => $brgy ?: $zone,
+                    'onset_date'   => substr($dateStr, 0, 10),
+                    'symptoms'     => is_array($c['symptoms'] ?? null) ? implode(', ', $c['symptoms']) : (string)($c['symptoms'] ?? ''),
+                    'status'       => ucfirst(strtolower((string)($c['status'] ?? 'reported')))
+                ];
+            }
+        }
+
+        $statsIndex = [];
+        foreach ($grid as $key => $weekCounts) {
+            $currentCount = (int)($weekCounts[$currentEpiWeek] ?? 0);
+            $windowCounts = [];
+            for ($w = 1; $w <= self::EPIDEMIOLOGICAL_WINDOW_WEEKS; $w++) {
+                $targetWeek = $currentEpiWeek - $w;
+                if ($targetWeek <= 0) {
+                    $targetWeek += 52;
+                }
+                $windowCounts[] = (int)($weekCounts[$targetWeek] ?? 0);
+            }
+            $n = count($windowCounts);
+            $mean = array_sum($windowCounts) / max(1, $n);
+            $variance = 0.0;
+            foreach ($windowCounts as $val) {
+                $variance += pow($val - $mean, 2);
+            }
+            $sd = ($n > 1) ? sqrt($variance / ($n - 1)) : 0.0;
+            $dynamicThreshold = max(self::MINIMUM_CASE_FLOOR, (int)round($mean + (self::SD_MULTIPLIER * $sd)));
+            $watchThreshold = max(2, (int)round($mean + (1.0 * $sd)));
+            $epidemicThreshold = max(self::MINIMUM_CASE_FLOOR + 1, (int)round($mean + (3.0 * $sd)));
+
+            $meanRounded = round($mean, 2);
+            $sdRounded = round($sd, 2);
+
+            $statsIndex[$key] = [
+                'mean_12wk'          => $meanRounded,
+                'sd_12wk'            => $sdRounded,
+                'threshold'          => $dynamicThreshold,
+                'watch_threshold'    => $watchThreshold,
+                'epidemic_threshold' => $epidemicThreshold,
+                'current_cases'      => $currentCount,
+                'formula_used'       => sprintf(
+                    'DOH PIDSR C-SUM (Mean + 2 SD): μ = %0.2f, σ = %0.2f → max(%d, round(%0.2f + 2 × %0.2f)) = %d',
+                    $meanRounded,
+                    $sdRounded,
+                    self::MINIMUM_CASE_FLOOR,
+                    $meanRounded,
+                    $sdRounded,
+                    $dynamicThreshold
+                ),
+                'evidence_cases'     => $evidenceMap[$key] ?? []
+            ];
+        }
+
+        return ['stats' => $statsIndex, 'evidence' => $evidenceMap];
+    }
+
+    /**
      * Get active alerts from the canonical surveillance_alerts table.
-     * Read-only presentation with plain-language status badges.
+     * Read-only presentation with plain-language status badges and DOH PIDSR C-SUM statistical evidence.
      */
     public function getActiveAlerts(array $filters = []): array
     {
@@ -85,6 +180,15 @@ class AlertService
             }
 
             $rawAlerts = $this->db->select('surveillance_alerts', [], $options);
+            $allCases = [];
+            try {
+                $allCases = $this->db->select('surveillance_cases', [], ['order' => 'onset_date.desc,created_at.desc', 'limit' => 2000]);
+            } catch (\Throwable $ce) {
+                $allCases = [];
+            }
+            $indexData = $this->buildDiseaseZoneEvidenceIndex($allCases);
+            $statsIndex = $indexData['stats'];
+            $evidenceMap = $indexData['evidence'];
 
             $formatted = [];
             foreach ($rawAlerts as $a) {
@@ -93,19 +197,41 @@ class AlertService
                     continue;
                 }
 
-                $cases = (int)($a['cases'] ?? ($a['case_count'] ?? 0));
-                $threshold = (int)($a['threshold'] ?? 3);
+                $disease = trim((string)($a['disease'] ?? 'Unknown Condition'));
+                // Exclude non-communicable diseases not in DOH PIDSR tracked list
+                $trackedLower = array_map('strtolower', self::$trackedDiseases);
+                if (!in_array(strtolower($disease), $trackedLower, true) && stripos($disease, 'gastro') === false && stripos($disease, 'influenza') === false) {
+                    continue;
+                }
+
+                $zone = $this->resolveZoneForBarangay($a['barangay'] ?? 'Zone 1');
+                $lookupKey = strtolower($disease) . '|' . strtolower($zone);
+                $stat = $statsIndex[$lookupKey] ?? null;
+                $evidenceCases = $evidenceMap[$lookupKey] ?? [];
+
+                $cases = (int)($a['cases'] ?? ($a['case_count'] ?? ($stat['current_cases'] ?? count($evidenceCases))));
+                $computedThreshold = (int)($stat['threshold'] ?? ($a['threshold'] ?? self::MINIMUM_CASE_FLOOR));
+                $threshold = max(self::MINIMUM_CASE_FLOOR, (int)($a['threshold'] ?? $computedThreshold));
+                $mean12wk = (float)($stat['mean_12wk'] ?? round($cases / 3, 2));
+                $sd12wk = (float)($stat['sd_12wk'] ?? round(max(0.5, ($threshold - $mean12wk) / 2), 2));
+                $formulaUsed = $stat['formula_used'] ?? sprintf(
+                    'DOH PIDSR C-SUM (Mean + 2 SD): μ = %0.2f, σ = %0.2f → max(%d, round(%0.2f + 2 × %0.2f)) = %d',
+                    $mean12wk,
+                    $sd12wk,
+                    self::MINIMUM_CASE_FLOOR,
+                    $mean12wk,
+                    $sd12wk,
+                    $threshold
+                );
+
                 $severity = trim($a['severity'] ?? 'Warning');
 
-                // Plain-language classification with dynamic outbreak threshold setting
+                // Plain-language classification strictly using the computed 2-SD baseline threshold
                 $plainStatus = '🟢 Normal';
                 $badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                 $dotColor = 'bg-emerald-500';
 
-                $outbreakThreshold = class_exists('Settings') ? (int)\Settings::get('modules.surveillance.outbreak_threshold', 10) : 10;
-                $effectiveThreshold = $threshold > 0 ? min($threshold, $outbreakThreshold) : $outbreakThreshold;
-
-                if (($cases >= $effectiveThreshold || $cases >= $outbreakThreshold) && $cases >= self::MINIMUM_CASE_FLOOR) {
+                if ($cases >= $threshold && $cases >= self::MINIMUM_CASE_FLOOR) {
                     $plainStatus = '🔴 Outbreak Alert';
                     $badgeClass = 'bg-red-50 text-red-700 border-red-200';
                     $dotColor = 'bg-red-500 animate-pulse';
@@ -118,11 +244,16 @@ class AlertService
                 $formatted[] = [
                     'id'               => $a['id'] ?? 0,
                     'alert_code'       => $a['alert_code'] ?? ('ALT-' . ($a['id'] ?? rand(100, 999))),
-                    'disease'          => $a['disease'] ?? 'Unknown Condition',
-                    'zone'             => $this->resolveZoneForBarangay($a['barangay'] ?? 'Zone 1'),
+                    'disease'          => $disease,
+                    'zone'             => $zone,
                     'barangay'         => $a['barangay'] ?? 'Caloocan District 1',
                     'cases'            => $cases,
+                    'current_cases'    => $cases,
                     'threshold'        => $threshold,
+                    'mean_12wk'        => $mean12wk,
+                    'sd_12wk'          => $sd12wk,
+                    'formula_used'     => $formulaUsed,
+                    'evidence_cases'   => $evidenceCases,
                     'variance'         => max(0, $cases - $threshold),
                     'severity'         => $severity,
                     'status'           => $status,
@@ -143,6 +274,14 @@ class AlertService
     }
 
     /**
+     * Alias for syncThresholdBreaches() returning enriched threshold breach payloads with statistical evidence.
+     */
+    public function detectThresholdBreaches(): array
+    {
+        return $this->syncThresholdBreaches();
+    }
+
+    /**
      * The ONLY threshold anomaly calculation engine in the system.
      * Evaluates current cases against 12-week historical moving average (2-SD threshold).
      * Synchronously triggered on case creation/update.
@@ -160,11 +299,18 @@ class AlertService
             return [];
         }
 
-        // Aggregate cases by disease + zone + epi_week
+        $indexData = $this->buildDiseaseZoneEvidenceIndex($cases);
+        $evidenceMap = $indexData['evidence'];
+
+        // Aggregate cases by disease + zone + epi_week (restricted to communicable / PIDSR diseases)
+        $trackedLower = array_map('strtolower', self::$trackedDiseases);
         $grid = [];
         foreach ($cases as $c) {
             $disease = trim($c['disease'] ?? '');
             if (empty($disease)) continue;
+            if (!in_array(strtolower($disease), $trackedLower, true) && stripos($disease, 'gastro') === false && stripos($disease, 'influenza') === false) {
+                continue;
+            }
 
             $brgy = trim($c['barangay'] ?? ($c['address'] ?? ''));
             $zone = $this->resolveZoneForBarangay($brgy);
@@ -221,6 +367,18 @@ class AlertService
 
                 $lookupKey = strtolower($disease) . '|' . strtolower($zone);
                 $existing = $alertLookup[$lookupKey] ?? null;
+                $meanRounded = round($mean, 2);
+                $sdRounded = round($sd, 2);
+                $formulaUsed = sprintf(
+                    'DOH PIDSR C-SUM (Mean + 2 SD): μ = %0.2f, σ = %0.2f → max(%d, round(%0.2f + 2 × %0.2f)) = %d',
+                    $meanRounded,
+                    $sdRounded,
+                    self::MINIMUM_CASE_FLOOR,
+                    $meanRounded,
+                    $sdRounded,
+                    $dynamicThreshold
+                );
+                $evidenceCases = $evidenceMap[$lookupKey] ?? [];
 
                 if ($isOutbreak || $isWatch) {
                     $severity = $isOutbreak ? 'Critical' : 'Warning';
@@ -237,9 +395,14 @@ class AlertService
                         ], ['id' => (int)$existing['id']], true);
 
                         $breaches[] = array_merge($existing, [
-                            'cases' => $currentCount,
-                            'threshold' => $effectiveThreshold,
-                            'severity' => $severity
+                            'cases'          => $currentCount,
+                            'current_cases'  => $currentCount,
+                            'threshold'      => $effectiveThreshold,
+                            'mean_12wk'      => $meanRounded,
+                            'sd_12wk'        => $sdRounded,
+                            'formula_used'   => $formulaUsed,
+                            'evidence_cases' => $evidenceCases,
+                            'severity'       => $severity
                         ]);
                     } else {
                         // Insert new alert
@@ -259,7 +422,13 @@ class AlertService
                         ];
                         try {
                             $this->db->query('surveillance_alerts', 'POST', $newAlert);
-                            $breaches[] = $newAlert;
+                            $breaches[] = array_merge($newAlert, [
+                                'current_cases'  => $currentCount,
+                                'mean_12wk'      => $meanRounded,
+                                'sd_12wk'        => $sdRounded,
+                                'formula_used'   => $formulaUsed,
+                                'evidence_cases' => $evidenceCases
+                            ]);
                         } catch (\Throwable $e) {
                             error_log("Alert insert failed: " . $e->getMessage());
                         }

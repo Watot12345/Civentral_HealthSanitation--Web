@@ -189,17 +189,18 @@ let currentStatusFilter = 'all';
 let barChart, doughnutChart, lineChart;
 
 const FACILITY_TO_DEPT_MAP = {
-    'central health center': ['health center services', 'immunization & nutrition', 'health surveillance'],
-    'eastside clinic': ['health center services', 'immunization & nutrition'],
-    'west district hospital': ['health center services', 'health surveillance'],
-    'north community hub': ['health center services', 'immunization & nutrition'],
-    'south sanitation depot': ['sanitation permits', 'wastewater services']
+    'caloocan city health department': ['health center services', 'immunization & nutrition', 'health surveillance'],
+    'north caloocan health center': ['health center services', 'immunization & nutrition'],
+    'south caloocan health center': ['health center services', 'health surveillance'],
+    'caloocan city environmental sanitation division': ['sanitation permits', 'wastewater services']
 };
 
 // ─── FILTERING ENGINE ──────────────────────────────────────────
 function getFilteredData() {
     const facilitySelect = document.getElementById('facility');
     const selectedFacility = facilitySelect ? facilitySelect.value : 'all';
+    const txFilter = document.getElementById('genTransactionFilter')?.value || 'all';
+    const distFilter = document.getElementById('genDistrictFilter')?.value || 'all';
 
     return allReportRows.filter(row => {
         // 1. Status Filter
@@ -211,7 +212,7 @@ function getFilteredData() {
             } else if (filter === 'urgent') {
                 if (rowStatus !== 'urgent' && rowStatus !== 'emergency' && rowStatus !== 'high') return false;
             } else if (filter === 'compliant') {
-                if (rowStatus !== 'compliant' && rowStatus !== 'passed' && rowStatus !== 'resolved') return false;
+                if (rowStatus !== 'compliant' && rowStatus !== 'passed' && rowStatus !== 'resolved' && rowStatus !== 'completed') return false;
             } else if (filter === 'pending') {
                 if (rowStatus !== 'pending' && rowStatus !== 'in_progress' && rowStatus !== 'investigating' && rowStatus !== 'scheduled') return false;
             }
@@ -222,6 +223,24 @@ function getFilteredData() {
             const rowFac = String(row.facility || '').toLowerCase();
             const selFac = String(selectedFacility).toLowerCase();
             if (selFac !== 'all core departments' && !rowFac.includes(selFac) && !selFac.includes(rowFac)) {
+                return false;
+            }
+        }
+
+        // 3. Transaction / Service Category Filter
+        if (txFilter && txFilter !== 'all') {
+            const hay = `${row.category || ''} ${row.item || ''} ${row.details || ''}`.toLowerCase();
+            if (txFilter === 'consultation' && !/consult|triage|appointment|patient|referral|prescription/.test(hay)) return false;
+            if (txFilter === 'immunization' && !/vaccin|immuniz|nutrition|dose|growth/.test(hay)) return false;
+            if (txFilter === 'surveillance' && !/surveil|case|outbreak|dengue|measles|disease|pidsr/.test(hay)) return false;
+            if (txFilter === 'sanitation' && !/permit|sanit|inspect|business/.test(hay)) return false;
+            if (txFilter === 'wastewater' && !/wastewater|septic|desludg|siphon|billing/.test(hay)) return false;
+        }
+
+        // 4. Caloocan District Filter
+        if (distFilter && distFilter !== 'all') {
+            const hay = `${row.facility || ''} ${row.details || ''} ${row.barangay || ''}`.toLowerCase();
+            if (hay && !hay.includes(distFilter.toLowerCase()) && !hay.includes('caloocan')) {
                 return false;
             }
         }
@@ -1848,7 +1867,7 @@ function selectScheduleFormat(fmt) {
 function selectGenerateFormat(fmt) {
     const selectEl = document.getElementById('exportFormat');
     if (selectEl) selectEl.value = fmt.toLowerCase();
-    ['Pdf', 'Excel', 'Word'].forEach(f => {
+    ['Pdf', 'Csv'].forEach(f => {
         const el = document.getElementById('genFormat' + f);
         if (el) {
             if (f.toLowerCase() === fmt.toLowerCase()) {
@@ -1862,6 +1881,14 @@ function selectGenerateFormat(fmt) {
             }
         }
     });
+    const badge = document.getElementById('previewFormatBadge');
+    if (badge) {
+        if (fmt.toLowerCase() === 'csv') {
+            badge.innerHTML = '<i class="fa-solid fa-file-csv text-emerald-600"></i> CSV Mode';
+        } else {
+            badge.innerHTML = '<i class="fa-solid fa-file-pdf text-red-500"></i> PDF Mode';
+        }
+    }
 }
 
 function setScheduleDatePreset(preset) {

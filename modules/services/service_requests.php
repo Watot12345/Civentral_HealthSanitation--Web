@@ -1435,7 +1435,7 @@ $title = 'Service Requests';
                 tank_id: tankId,
                 owner_name: ownerName,
                 address: document.getElementById('req_address')?.value?.trim() || '',
-                barangay: document.getElementById('req_barangay')?.value || 'Barangay San Jose',
+                barangay: document.getElementById('req_barangay')?.value || '',
                 service_type: document.getElementById('req_type')?.value || 'desludging',
                 provider_id: provId || null,
                 assigned_to: provName || 'Unassigned',

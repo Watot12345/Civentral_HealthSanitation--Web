@@ -29,7 +29,6 @@ class Renewal
 
     private Database $db;
     private string $table = 'renewals';
-    private string $historyTable = 'renewal_history';
 
     public function __construct()
     {
@@ -221,10 +220,10 @@ class Renewal
     public function getTotalRevenue(): float
     {
         try {
-            $history = $this->db->select($this->historyTable);
+            $history = $this->db->select($this->table, ['status' => 'approved']);
             $total = 0;
             foreach ($history as $h) {
-                $total += (float)($h['fee_paid'] ?? 0);
+                $total += (float)($h['renewal_fee'] ?? $h['fee_paid'] ?? 0);
             }
             return $total;
         } catch (Throwable $e) {
@@ -234,14 +233,15 @@ class Renewal
     }
 
     // ============================================================
-    // RENEWAL HISTORY METHODS
+    // RENEWAL HISTORY METHODS (CENTRALIZED ON RENEWALS TABLE)
     // ============================================================
-    public function getHistoryByPermitId(string $permitId): array
+    public function getHistoryByPermitId(string|int $permitId): array
     {
         try {
-            return $this->db->select($this->historyTable, [
-                'permit_id' => $permitId
-            ], ['order' => 'renewal_date.desc']);
+            return $this->db->select($this->table, [
+                'permit_id' => $permitId,
+                'status' => 'approved'
+            ], ['order' => 'date_applied.desc']);
         } catch (Throwable $e) {
             error_log('Renewal Model Error (getHistoryByPermitId): ' . $e->getMessage());
             return [];
@@ -250,16 +250,16 @@ class Renewal
 
     public function addHistory(array $data): array
     {
-        return $this->db->insert($this->historyTable, $data);
+        return $this->db->insert($this->table, $data);
     }
 
     public function getAllHistory(array $options = []): array
     {
         if (empty($options['order'])) {
-            $options['order'] = 'renewal_date.desc';
+            $options['order'] = 'date_applied.desc';
         }
         try {
-            return $this->db->select($this->historyTable, [], $options);
+            return $this->db->select($this->table, ['status' => 'approved'], $options);
         } catch (Throwable $e) {
             error_log('Renewal Model Error (getAllHistory): ' . $e->getMessage());
             return [];

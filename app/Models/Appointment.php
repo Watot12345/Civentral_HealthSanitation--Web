@@ -185,6 +185,39 @@ class Appointment
         }
     }
 
+    /**
+     * Count appointments for a specific doctor and date (used for doctor session capacity enforcement).
+     */
+    public function countByDoctorAndDate(int $doctorId, string $date): int
+    {
+        try {
+            return $this->db->count($this->table, [
+                'employee_id' => 'eq.' . $doctorId,
+                'appointment_date' => 'eq.' . $date
+            ]);
+        } catch (\Throwable $e) {
+            error_log("Appointment::countByDoctorAndDate error: " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Fetch appointments for a specific doctor and date (for per-session slot counting).
+     */
+    public function getByDoctorAndDate(int $doctorId, string $date): array
+    {
+        try {
+            $rows = $this->db->select($this->table, [
+                'employee_id' => 'eq.' . $doctorId,
+                'appointment_date' => 'eq.' . $date,
+            ]);
+            return is_array($rows) ? $rows : [];
+        } catch (\Throwable $e) {
+            error_log("Appointment::getByDoctorAndDate error: " . $e->getMessage());
+            return [];
+        }
+    }
+
     public function generateAppointmentId(): string
     {
         try {

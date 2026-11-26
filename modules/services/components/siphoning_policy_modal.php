@@ -100,10 +100,10 @@ $s3 = $policy['section_3_legal_standards'];
                         </p>
                         <div class="mt-3 flex flex-wrap gap-2.5">
                             <a href="tel:1626" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-xs font-bold text-slate-800 hover:bg-amber-100 transition shadow-2xs">
-                                <i class="fa-solid fa-phone text-teal-700 text-[11px]"></i> Maynilad Hotline: <strong>1626</strong> (West Zone)
+                                <i class="fa-solid fa-building text-teal-700 text-[11px]"></i> Coordinate through the City sanitation office.
                             </a>
                             <a href="tel:1627" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-xs font-bold text-slate-800 hover:bg-amber-100 transition shadow-2xs">
-                                <i class="fa-solid fa-phone text-blue-700 text-[11px]"></i> Manila Water Hotline: <strong>1627</strong> (East Zone)
+                                <i class="fa-solid fa-building text-blue-700 text-[11px]"></i> Service coverage applies across North and South Caloocan.
                             </a>
                         </div>
                     </div>

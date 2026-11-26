@@ -33,9 +33,12 @@ requireDepartmentAccess('health center services');
 require_once __DIR__ . '/../../app/Models/Patient.php';
 require_once __DIR__ . '/../../app/Models/Child.php';
 require_once __DIR__ . '/../../app/Models/Appointment.php';
+require_once __DIR__ . '/../../app/Models/Barangay.php';
 $patientModel = new Patient();
 $childModel = new Child();
 $appointmentModel = new Appointment();
+$barangayModel = new Barangay();
+$allBarangays = method_exists($barangayModel, 'all') ? $barangayModel->all() : $barangayModel->allForSurveillance();
 
 $dbPatients = [];
 $allAppointments = [];
@@ -69,10 +72,14 @@ foreach ($dbPatients as $p) {
     
     $conditions = 'None';
     if (!empty($p['medical_history'])) {
-        $history = is_string($p['medical_history']) 
-            ? json_decode($p['medical_history'], true) 
-            : $p['medical_history'];
-        $conditions = $history['conditions'] ?? 'None';
+        if (is_string($p['medical_history'])) {
+            $decoded = json_decode($p['medical_history'], true);
+            $conditions = (is_array($decoded) && isset($decoded['conditions'])) ? $decoded['conditions'] : $p['medical_history'];
+        } elseif (is_array($p['medical_history'])) {
+            $conditions = $p['medical_history']['conditions'] ?? 'None';
+        } else {
+            $conditions = (string)$p['medical_history'];
+        }
     }
 
     $patients[] = [
@@ -245,38 +252,33 @@ $title = 'Patient Management';
     } catch (\Throwable $e) {
         error_log('Error loading children in age distribution: ' . $e->getMessage());
     }
-    $caloocanZones = [
-        'Zone 1'  => [1, 2, 3, 4],
-        'Zone 7'  => [77, 78, 79, 80, 81],
-        'Zone 8'  => [82, 83, 84, 85],
-        'Zone 12' => [132, 133, 134, 135, 136, 137, 138, 139, 140],
-        'Zone 13' => [141, 142, 143, 144, 145, 146, 147, 148, 149, 150],
-        'Zone 14' => [151, 152, 153, 154, 155, 156, 157, 158, 159, 160],
-        'Zone 15' => [161, 162, 163, 164]
-    ];
-
-    $zoneCounts = [
-        'Zone 1'  => 0,
-        'Zone 7'  => 0,
-        'Zone 8'  => 0,
-        'Zone 12' => 0,
-        'Zone 13' => 0,
-        'Zone 14' => 0,
-        'Zone 15' => 0,
-        'Other'   => 0
-    ];
+    $caloocanZones = [];
+    $zoneCounts = ['Other' => 0];
+    $barangayGrouped = [];
+    foreach ($allBarangays as $bItem) {
+        $zName = $bItem['zone'] ?? 'Zone 1';
+        $bNum = (int)($bItem['barangay_no'] ?? 0);
+        $dist = (int)($bItem['district'] ?? 1);
+        $reg = $bItem['region'] ?? ($dist === 3 ? 'North Caloocan' : 'South Caloocan');
+        $caloocanZones[$zName][] = $bNum;
+        if (!isset($zoneCounts[$zName])) {
+            $zoneCounts[$zName] = 0;
+        }
+        $groupKey = "District {$dist} — {$zName} ({$reg})";
+        $barangayGrouped[$groupKey][] = $bItem;
+    }
 
     $barangayCounts = [];
     foreach ($patients as $p) {
         $brgy = $p['barangay'] ?? '';
         $barangayCounts[$brgy] = ($barangayCounts[$brgy] ?? 0) + 1;
 
-        // Match number from Barangay string
-        preg_match('/\b(\d{1,3})\b/', $brgy, $matches);
-        $brgyNum = isset($matches[1]) ? (int)$matches[1] : null;
+        // Match number from Barangay string (handle 176-B..176-F or Barangay number)
         $assignedZone = 'Other';
-
-        if ($brgyNum !== null) {
+        if (preg_match('/176-[A-F]/i', $brgy)) {
+            $assignedZone = 'Zone 16';
+        } elseif (preg_match('/\b(\d{1,3})\b/', $brgy, $matches)) {
+            $brgyNum = (int)$matches[1];
             foreach ($caloocanZones as $zName => $zBrgys) {
                 if (in_array($brgyNum, $zBrgys, true)) {
                     $assignedZone = $zName;
@@ -343,17 +345,39 @@ $title = 'Patient Management';
             </div>
             <div class="flex gap-2 flex-wrap items-center">
                 <select id="filterZone" onchange="onFilterZoneChange()" class="px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-xs font-semibold bg-white text-slate-700">
-                    <option value="">All Zones</option>
-                    <option value="Zone 1">Zone 1 (Brgy 1–4)</option>
-                    <option value="Zone 7">Zone 7 (Brgy 77–81)</option>
-                    <option value="Zone 8">Zone 8 (Brgy 82–85)</option>
-                    <option value="Zone 12">Zone 12 (Brgy 132–140)</option>
-                    <option value="Zone 13">Zone 13 (Brgy 141–150)</option>
-                    <option value="Zone 14">Zone 14 (Brgy 151–160)</option>
-                    <option value="Zone 15">Zone 15 (Brgy 161–164)</option>
+                    <option value="">All Caloocan Zones (Districts 1–3)</option>
+                    <optgroup label="South Caloocan — District 1">
+                        <option value="Zone 1">Zone 1 (Brgy 1–4)</option>
+                        <option value="Zone 7">Zone 7 (Brgy 77–81)</option>
+                        <option value="Zone 8">Zone 8 (Brgy 82–85)</option>
+                        <option value="Zone 12">Zone 12 (Brgy 132–140)</option>
+                        <option value="Zone 13">Zone 13 (Brgy 141–150)</option>
+                        <option value="Zone 14">Zone 14 (Brgy 151–160)</option>
+                        <option value="Zone 15">Zone 15 (Brgy 161–164)</option>
+                    </optgroup>
+                    <optgroup label="South Caloocan — District 2">
+                        <option value="Zone 2">Zone 2 (Brgy 5–24)</option>
+                        <option value="Zone 3">Zone 3 (Brgy 25–35)</option>
+                        <option value="Zone 4">Zone 4 (Brgy 36–48)</option>
+                        <option value="Zone 5">Zone 5 (Brgy 49–58)</option>
+                        <option value="Zone 6">Zone 6 (Brgy 59–76)</option>
+                        <option value="Zone 9">Zone 9 (Brgy 86–98)</option>
+                        <option value="Zone 10">Zone 10 (Brgy 99–116)</option>
+                        <option value="Zone 11">Zone 11 (Brgy 117–131)</option>
+                    </optgroup>
+                    <optgroup label="North Caloocan — District 3">
+                        <option value="Zone 16">Zone 16 (Brgy 165–188, 176-A to 176-F)</option>
+                    </optgroup>
                 </select>
                 <select id="filterBarangay" onchange="filterPatients()" class="px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-xs font-semibold bg-white text-slate-700">
                     <option value="">All Barangays</option>
+                    <?php foreach ($barangayGrouped as $grpLabel => $grpItems): ?>
+                        <optgroup label="<?php echo htmlspecialchars($grpLabel); ?>">
+                            <?php foreach ($grpItems as $bOpt): ?>
+                                <option value="<?php echo htmlspecialchars($bOpt['name']); ?>"><?php echo htmlspecialchars($bOpt['name']); ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endforeach; ?>
                 </select>
                 <select id="filterStatus" onchange="filterPatients()" class="px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-xs font-semibold bg-white text-slate-700">
                     <option value="">All Status</option>
@@ -463,18 +487,17 @@ $title = 'Patient Management';
         </span>
     </td>
     
-    <td class="px-4 py-3 text-slate-500 text-xs cell-visit"><?php echo date('M d, Y', strtotime($patient['last_visit'])); ?></td>
+    <td class="px-4 py-3 text-slate-500 text-xs cell-visit"><?php echo format_ph_datetime($patient['last_visit'], 'M d, Y'); ?></td>
     
     <td class="px-4 py-3">
         <div class="flex items-center justify-center gap-1">
             <button onclick="viewPatient(<?php echo $patient['id']; ?>)" class="p-1.5 text-brand-medium hover:bg-brand-light rounded-lg transition" title="View Details"><i class="fa-solid fa-eye text-sm"></i></button>
-            <button onclick="viewPatientHistory(<?php echo $patient['id']; ?>)" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition" title="Clinical History & Timeline"><i class="fa-solid fa-clock-rotate-left text-sm"></i></button>
+            <button onclick="viewPatientHistory(<?php echo $patient['id']; ?>)" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition" title="Clinical History &amp; Timeline"><i class="fa-solid fa-clock-rotate-left text-sm"></i></button>
             <?php if ($canEditPatient): ?>
             <button onclick="editPatient(<?php echo $patient['id']; ?>)" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition" title="Edit Patient"><i class="fa-solid fa-pen-to-square text-sm"></i></button>
             <?php endif; ?>
             <button onclick="scheduleAppointment(<?php echo $patient['id']; ?>)" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Schedule Appointment"><i class="fa-solid fa-calendar-plus text-sm"></i></button>
             <button onclick="checkInPatient(<?php echo $patient['id']; ?>)" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Check-in / Queue"><i class="fa-solid fa-receipt text-sm"></i></button>
-            <button onclick="openMedicalRecord(<?php echo $patient['id']; ?>)" class="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Medical Record"><i class="fa-solid fa-folder-open text-sm"></i></button>
         </div>
     </td>
 </tr>
@@ -497,8 +520,8 @@ $title = 'Patient Management';
                     <i class="fa-solid fa-hospital-user text-lg"></i>
                 </div>
                 <div>
-                    <h3 class="font-bold text-slate-900 text-base leading-tight" id="modalPatientDisplayName">Patient Record &amp; Clinical History</h3>
-                    <p class="text-xs text-slate-400 mt-0.5" id="modalPatientSubtitle">Comprehensive demographic profile, vital signs trends &amp; clinical timeline</p>
+                    <h3 class="font-bold text-slate-900 text-base leading-tight" id="modalPatientDisplayName">Patient Profile &amp; Medical Records</h3>
+                    <p class="text-xs text-slate-400 mt-0.5" id="modalPatientSubtitle">Comprehensive demographic profile, vital signs trends &amp; medical records</p>
                 </div>
             </div>
             <button onclick="ModalSystem.close('viewPatientModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition" title="Close Modal">
@@ -512,7 +535,7 @@ $title = 'Patient Management';
                 <i class="fa-solid fa-address-card text-brand-medium"></i> Patient Profile &amp; Demographics
             </button>
             <button type="button" id="tabBtnPatientHistory" onclick="switchPatientModalTab('history')" class="px-4 py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition cursor-pointer">
-                <i class="fa-solid fa-clock-rotate-left text-amber-500"></i> Clinical History &amp; Timeline
+                <i class="fa-solid fa-folder-open text-brand-medium"></i> Medical Records
                 <span id="patientHistoryBadgeCount" class="px-2 py-0.5 rounded-full text-[10px] bg-brand-light text-brand-dark border border-brand-border font-bold">0</span>
             </button>
         </div>
@@ -545,19 +568,41 @@ $title = 'Patient Management';
         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Zone</label>
         <select id="edit_zone" onchange="onZoneChange('edit_zone', 'edit_barangay')" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
             <option value="">All Zones (Select Zone)</option>
-            <option value="Zone 1">Zone 1 (Brgy 1 to 4)</option>
-            <option value="Zone 7">Zone 7 (Brgy 77 to 81)</option>
-            <option value="Zone 8">Zone 8 (Brgy 82 to 85)</option>
-            <option value="Zone 12">Zone 12 (Brgy 132 to 140)</option>
-            <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
-            <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
-            <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
+            <optgroup label="South Caloocan (Districts 1 &amp; 2)">
+                <option value="Zone 1">Zone 1 (Brgy 1 to 4)</option>
+                <option value="Zone 2">Zone 2 (Brgy 5 to 24)</option>
+                <option value="Zone 3">Zone 3 (Brgy 25 to 35)</option>
+                <option value="Zone 4">Zone 4 (Brgy 36 to 48)</option>
+                <option value="Zone 5">Zone 5 (Brgy 49 to 58)</option>
+                <option value="Zone 6">Zone 6 (Brgy 59 to 76)</option>
+                <option value="Zone 7">Zone 7 (Brgy 77 to 81)</option>
+                <option value="Zone 8">Zone 8 (Brgy 82 to 85)</option>
+                <option value="Zone 9">Zone 9 (Brgy 86 to 98)</option>
+                <option value="Zone 10">Zone 10 (Brgy 99 to 116)</option>
+                <option value="Zone 11">Zone 11 (Brgy 117 to 131)</option>
+                <option value="Zone 12">Zone 12 (Brgy 132 to 140)</option>
+                <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
+                <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
+                <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
+            </optgroup>
+            <optgroup label="North Caloocan (District 3)">
+                <option value="Zone 16">Zone 16 (Brgy 165 to 193 / Bagong Silang 176-A to 176-F)</option>
+            </optgroup>
         </select>
     </div>
     <div>
         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Barangay <span class="text-rose-500">*</span></label>
         <select id="edit_barangay" onchange="onBarangayChange('edit_barangay', 'edit_zone')" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-            <!-- Populated dynamically in ascending order -->
+            <option value="">Select Barangay</option>
+            <?php foreach ($barangayGrouped as $grpLabel => $grpBrgys): ?>
+                <optgroup label="<?php echo htmlspecialchars($grpLabel); ?>">
+                    <?php foreach ($grpBrgys as $bItem):
+                        $optVal = preg_match('/^Barangay\s+\d+-[A-F]/i', $bItem['name'], $m) ? $m[0] : 'Barangay ' . $bItem['number'];
+                    ?>
+                        <option value="<?php echo htmlspecialchars($optVal); ?>" data-zone="<?php echo htmlspecialchars($bItem['zone']); ?>"><?php echo htmlspecialchars($bItem['name']); ?></option>
+                    <?php endforeach; ?>
+                </optgroup>
+            <?php endforeach; ?>
         </select>
     </div>
 </div>
@@ -588,19 +633,41 @@ $title = 'Patient Management';
         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Zone</label>
         <select id="add_zone" onchange="onZoneChange('add_zone', 'add_barangay')" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
             <option value="">All Zones (Select Zone)</option>
-            <option value="Zone 1">Zone 1 (Brgy 1 to 4)</option>
-            <option value="Zone 7">Zone 7 (Brgy 77 to 81)</option>
-            <option value="Zone 8">Zone 8 (Brgy 82 to 85)</option>
-            <option value="Zone 12">Zone 12 (Brgy 132 to 140)</option>
-            <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
-            <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
-            <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
+            <optgroup label="South Caloocan (Districts 1 &amp; 2)">
+                <option value="Zone 1">Zone 1 (Brgy 1 to 4)</option>
+                <option value="Zone 2">Zone 2 (Brgy 5 to 24)</option>
+                <option value="Zone 3">Zone 3 (Brgy 25 to 35)</option>
+                <option value="Zone 4">Zone 4 (Brgy 36 to 48)</option>
+                <option value="Zone 5">Zone 5 (Brgy 49 to 58)</option>
+                <option value="Zone 6">Zone 6 (Brgy 59 to 76)</option>
+                <option value="Zone 7">Zone 7 (Brgy 77 to 81)</option>
+                <option value="Zone 8">Zone 8 (Brgy 82 to 85)</option>
+                <option value="Zone 9">Zone 9 (Brgy 86 to 98)</option>
+                <option value="Zone 10">Zone 10 (Brgy 99 to 116)</option>
+                <option value="Zone 11">Zone 11 (Brgy 117 to 131)</option>
+                <option value="Zone 12">Zone 12 (Brgy 132 to 140)</option>
+                <option value="Zone 13">Zone 13 (Brgy 141 to 150)</option>
+                <option value="Zone 14">Zone 14 (Brgy 151 to 160)</option>
+                <option value="Zone 15">Zone 15 (Brgy 161 to 164)</option>
+            </optgroup>
+            <optgroup label="North Caloocan (District 3)">
+                <option value="Zone 16">Zone 16 (Brgy 165 to 193 / Bagong Silang 176-A to 176-F)</option>
+            </optgroup>
         </select>
     </div>
     <div>
         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Barangay <span class="text-rose-500">*</span></label>
         <select id="add_barangay" onchange="onBarangayChange('add_barangay', 'add_zone')" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-            <!-- Populated dynamically in ascending order -->
+            <option value="">Select Barangay</option>
+            <?php foreach ($barangayGrouped as $grpLabel => $grpBrgys): ?>
+                <optgroup label="<?php echo htmlspecialchars($grpLabel); ?>">
+                    <?php foreach ($grpBrgys as $bItem):
+                        $optVal = preg_match('/^Barangay\s+\d+-[A-F]/i', $bItem['name'], $m) ? $m[0] : 'Barangay ' . $bItem['number'];
+                    ?>
+                        <option value="<?php echo htmlspecialchars($optVal); ?>" data-zone="<?php echo htmlspecialchars($bItem['zone']); ?>"><?php echo htmlspecialchars($bItem['name']); ?></option>
+                    <?php endforeach; ?>
+                </optgroup>
+            <?php endforeach; ?>
         </select>
     </div>
 </div>
@@ -944,7 +1011,6 @@ td .text-slate-600.maskable.masked::after {
             ${editBtn}
             <button onclick="scheduleAppointment(${id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Schedule Appointment"><i class="fa-solid fa-calendar-plus text-sm"></i></button>
             <button onclick="checkInPatient(${id})" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Check-in / Queue"><i class="fa-solid fa-receipt text-sm"></i></button>
-            <button onclick="openMedicalRecord(${id})" class="p-1.5 text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Medical Record"><i class="fa-solid fa-folder-open text-sm"></i></button>
         </div>
     </td>
 </tr>`;
@@ -1119,7 +1185,17 @@ td .text-slate-600.maskable.masked::after {
     }
 
     function formatDate(dateStr) { 
-        return new Date(dateStr).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' }); 
+        return new Date(dateStr).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric', timeZone: 'Asia/Manila' }); 
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 
     // ============================================================
@@ -1229,8 +1305,8 @@ td .text-slate-600.maskable.masked::after {
                     </div>
                     
                     <!-- Quick Clinical Switch Button -->
-                    <button type="button" onclick="switchPatientModalTab('history')" class="px-4 py-2.5 bg-amber-500 text-white rounded-xl hover:bg-amber-600 transition text-xs font-semibold flex items-center gap-2 shrink-0 shadow-xs">
-                        <i class="fa-solid fa-clock-rotate-left"></i> View Clinical Timeline
+                    <button type="button" onclick="switchPatientModalTab('history')" class="px-4 py-2.5 bg-brand-dark text-white rounded-xl hover:bg-brand-medium transition text-xs font-semibold flex items-center gap-2 shrink-0 shadow-xs">
+                        <i class="fa-solid fa-folder-open"></i> View Medical Records
                     </button>
                 </div>
 
@@ -1304,8 +1380,8 @@ td .text-slate-600.maskable.masked::after {
                 <!-- Bottom Footer Controls -->
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200">
                     <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                        <button type="button" onclick="openMedicalRecord(${p.id})" class="px-3.5 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-900 transition text-xs font-semibold flex items-center gap-1.5 shadow-xs">
-                            <i class="fa-solid fa-folder-open"></i> Full EHR Medical Archive
+                        <button type="button" onclick="switchPatientModalTab('history')" class="px-3.5 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition text-xs font-semibold flex items-center gap-1.5 shadow-xs">
+                            <i class="fa-solid fa-clock-rotate-left"></i> View Full Clinical Timeline
                         </button>
                         <button type="button" onclick="checkInPatient(${p.id})" class="px-3.5 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-xs font-semibold flex items-center gap-1.5 shadow-xs">
                             <i class="fa-solid fa-receipt"></i> Check-in for Visit
@@ -1370,7 +1446,7 @@ td .text-slate-600.maskable.masked::after {
                     <div class="w-12 h-12 rounded-2xl bg-brand-light border border-brand-border flex items-center justify-center text-brand-dark mb-3">
                         <i class="fa-solid fa-spinner fa-spin text-xl"></i>
                     </div>
-                    <p class="text-sm font-bold text-slate-800">Loading Clinical History &amp; Timeline</p>
+                    <p class="text-sm font-bold text-slate-800">Loading Medical Records</p>
                     <p class="text-xs text-slate-400 mt-1">Aggregating consultations, vitals &amp; prescriptions from database...</p>
                 </div>
             `;
@@ -1398,7 +1474,7 @@ td .text-slate-600.maskable.masked::after {
             filteredItems = timeline.filter(item => (item.category === filterCategory || item.type === filterCategory));
         }
 
-        // Format timeline items HTML
+        // Format visit history table HTML (CSV / Tabular format)
         let timelineCardsHtml = '';
         if (filteredItems.length === 0) {
             timelineCardsHtml = `
@@ -1406,8 +1482,8 @@ td .text-slate-600.maskable.masked::after {
                     <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 text-lg mb-3">
                         <i class="fa-solid fa-notes-medical"></i>
                     </div>
-                    <p class="text-sm font-bold text-slate-700">No clinical entries recorded in this category</p>
-                    <p class="text-xs text-slate-400 mt-1 max-w-sm">Patient encounters, triage assessments, consultations, and prescribed medications will automatically build this chronological timeline.</p>
+                    <p class="text-sm font-bold text-slate-700">No visit history entries recorded in this category</p>
+                    <p class="text-xs text-slate-400 mt-1 max-w-sm">Patient encounters, nurse assessments, consultations, and prescribed medications will automatically appear in this visit history table.</p>
                     <div class="flex gap-2 mt-4">
                         <button type="button" onclick="checkInPatient(${id})" class="px-3.5 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700 transition">
                             <i class="fa-solid fa-receipt mr-1"></i> Check-in Patient
@@ -1420,106 +1496,67 @@ td .text-slate-600.maskable.masked::after {
             `;
         } else {
             timelineCardsHtml = `
-                <div class="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
-                    ${filteredItems.map(item => {
-                        let detailsHtml = '';
-                        const dt = item.details || {};
+                <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white shadow-xs">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-semibold text-[11px]">
+                                <th class="px-4 py-3">Date</th>
+                                <th class="px-4 py-3">Visit Type</th>
+                                <th class="px-4 py-3">Vitals / Summary</th>
+                                <th class="px-4 py-3">Diagnosis / Findings</th>
+                                <th class="px-4 py-3">Attending Staff</th>
+                                <th class="px-4 py-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            ${filteredItems.map(item => {
+                                const dt = item.details || {};
+                                let vitalsSummary = item.summary || '—';
+                                let diagnosisFindings = item.title || '—';
+                                let statusLabel = dt.status || 'Completed';
 
-                        if (item.type === 'consultation') {
-                            detailsHtml = `
-                                <div class="mt-2.5 text-xs grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50/80 p-3 rounded-lg border border-slate-100">
-                                    <div><span class="text-slate-400 uppercase text-[10px] font-bold block">Diagnosis</span><span class="font-semibold text-slate-800">${dt.diagnosis || 'General Consultation'}</span></div>
-                                    <div><span class="text-slate-400 uppercase text-[10px] font-bold block">ICD-10 Code</span><span class="font-mono font-bold text-brand-dark">${dt.icd_code || 'None'}</span></div>
-                                    ${dt.symptoms ? `<div class="sm:col-span-2"><span class="text-slate-400 uppercase text-[10px] font-bold block">Chief Complaint</span><span class="text-slate-700">${dt.symptoms}</span></div>` : ''}
-                                    ${dt.treatment ? `<div class="sm:col-span-2"><span class="text-slate-400 uppercase text-[10px] font-bold block">Treatment &amp; Plan</span><span class="text-slate-700">${dt.treatment}</span></div>` : ''}
-                                    ${dt.notes ? `<div class="sm:col-span-2"><span class="text-slate-400 uppercase text-[10px] font-bold block">Doctor Notes</span><span class="text-slate-600 italic font-mono text-[11px]">${dt.notes}</span></div>` : ''}
-                                </div>
-                            `;
-                        } else if (item.type === 'triage') {
-                            detailsHtml = `
-                                <div class="mt-2.5 space-y-2">
-                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-100 text-center"><span class="text-[10px] text-slate-400 font-bold block">BP</span><span class="font-bold text-slate-800">${dt.blood_pressure || 'N/A'}</span></div>
-                                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-100 text-center"><span class="text-[10px] text-slate-400 font-bold block">Heart Rate</span><span class="font-bold text-slate-800">${dt.heart_rate || 'N/A'}</span></div>
-                                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-100 text-center"><span class="text-[10px] text-slate-400 font-bold block">Temp</span><span class="font-bold text-slate-800">${dt.temperature || 'N/A'}</span></div>
-                                        <div class="p-2 bg-slate-50 rounded-lg border border-slate-100 text-center"><span class="text-[10px] text-slate-400 font-bold block">Oxygen Sat</span><span class="font-bold text-slate-800">${dt.spo2 || 'N/A'}</span></div>
-                                    </div>
-                                    ${dt.chief_complaint && dt.chief_complaint !== 'N/A' ? `<div class="text-xs bg-slate-50/80 p-2.5 rounded-lg border border-slate-100"><span class="text-[10px] text-slate-400 font-bold block uppercase">Symptoms / Complaint</span><span class="text-slate-700">${dt.chief_complaint}</span></div>` : ''}
-                                </div>
-                            `;
-                        } else if (item.type === 'prescription') {
-                            const meds = dt.medications || [];
-                            detailsHtml = `
-                                <div class="mt-2.5 text-xs bg-slate-50/80 p-3 rounded-lg border border-slate-100">
-                                    <div class="flex items-center justify-between mb-2">
-                                        <span class="font-bold text-slate-700">Prescribed Medications</span>
-                                        <span class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-teal-100 text-teal-800">${dt.status || 'Active'}</span>
-                                    </div>
-                                    ${Array.isArray(meds) && meds.length > 0 ? `
-                                        <div class="divide-y divide-slate-100">
-                                            ${meds.map(m => `
-                                                <div class="py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                                                    <div>
-                                                        <span class="font-semibold text-slate-900">${m.medicine || m.drug_name || m.name || 'Medication'}</span>
-                                                        <span class="text-slate-400 ml-1.5 text-[11px]">${m.dosage || ''} &bull; ${m.frequency || ''}</span>
-                                                    </div>
-                                                    <span class="text-[10px] text-slate-500 font-mono">${m.duration || ''}</span>
-                                                </div>
-                                            `).join('')}
-                                        </div>
-                                    ` : '<p class="text-xs text-slate-400 italic">No itemized medications specified</p>'}
-                                </div>
-                            `;
-                        } else if (item.type === 'appointment') {
-                            detailsHtml = `
-                                <div class="mt-2 text-xs bg-slate-50/80 p-2.5 rounded-lg border border-slate-100 flex items-center justify-between">
-                                    <div><span class="text-slate-400 text-[10px] uppercase font-bold block">Service Requested</span><span class="font-semibold text-slate-800">${dt.service_type || 'General Consultation'}</span></div>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">${dt.status || 'Scheduled'}</span>
-                                </div>
-                            `;
-                        } else if (item.type === 'referral') {
-                            detailsHtml = `
-                                <div class="mt-2.5 text-xs bg-amber-50/50 p-3 rounded-lg border border-amber-100">
-                                    <div class="flex items-center justify-between">
-                                        <span class="font-bold text-amber-900">Referral Facility: ${dt.destination || 'Specialist Hospital'}</span>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900">${dt.urgency || 'Routine'}</span>
-                                    </div>
-                                    <p class="text-slate-600 mt-1 text-xs">${dt.reason ? 'Reason: ' + dt.reason : ''}</p>
-                                </div>
-                            `;
-                        }
+                                if (item.type === 'consultation') {
+                                    vitalsSummary = dt.symptoms || item.summary || 'General Consultation';
+                                    diagnosisFindings = `${escapeHtml(dt.diagnosis || 'General Consultation')}${dt.icd_code ? ` <span class="font-mono text-[10px] text-brand-dark">(${escapeHtml(dt.icd_code)})</span>` : ''}${dt.treatment ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(dt.treatment)}</div>` : ''}`;
+                                    statusLabel = dt.status || 'Completed';
+                                } else if (item.type === 'triage') {
+                                    vitalsSummary = `BP: ${escapeHtml(dt.blood_pressure || 'N/A')} &bull; HR: ${escapeHtml(dt.heart_rate || 'N/A')} &bull; Temp: ${escapeHtml(dt.temperature || 'N/A')} &bull; SpO2: ${escapeHtml(dt.spo2 || 'N/A')}`;
+                                    diagnosisFindings = escapeHtml(dt.chief_complaint || item.summary || 'Nurse Assessment');
+                                    statusLabel = dt.status || 'Assessed';
+                                } else if (item.type === 'prescription') {
+                                    const meds = Array.isArray(dt.medications) ? dt.medications : [];
+                                    vitalsSummary = meds.length > 0 ? meds.map(m => `${escapeHtml(m.medicine || m.drug_name || m.name || 'Medication')} ${escapeHtml(m.dosage || '')}`).join(', ') : escapeHtml(item.summary || 'Prescription');
+                                    diagnosisFindings = escapeHtml(dt.diagnosis || item.title || 'Medication Order');
+                                    statusLabel = dt.status || 'Active';
+                                } else if (item.type === 'appointment') {
+                                    vitalsSummary = escapeHtml(dt.service_type || item.summary || 'Scheduled Visit');
+                                    diagnosisFindings = escapeHtml(item.title || 'Clinic Appointment');
+                                    statusLabel = dt.status || 'Scheduled';
+                                } else if (item.type === 'referral') {
+                                    vitalsSummary = `Facility: ${escapeHtml(dt.destination || 'Specialist Hospital')} (${escapeHtml(dt.urgency || 'Routine')})`;
+                                    diagnosisFindings = escapeHtml(dt.reason || item.summary || 'Facility Referral');
+                                    statusLabel = dt.status || 'Referred';
+                                }
 
-                        return `
-                            <div class="relative group">
-                                <!-- Marker Icon on the line -->
-                                <div class="absolute -left-[30px] top-1.5 w-6 h-6 rounded-full bg-white border-2 border-brand-medium flex items-center justify-center text-brand-dark text-[11px] shadow-xs">
-                                    <i class="fa-solid ${item.icon || 'fa-circle'}"></i>
-                                </div>
-
-                                <!-- Card Content -->
-                                <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs hover:border-brand-border transition">
-                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-1">
-                                        <div class="flex items-center gap-2 flex-wrap">
+                                return `
+                                    <tr class="hover:bg-slate-50/80 transition align-top">
+                                        <td class="px-4 py-3 font-mono text-slate-600 whitespace-nowrap">${escapeHtml(item.date_display || item.date || '—')}</td>
+                                        <td class="px-4 py-3 whitespace-nowrap">
                                             <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${item.badge || 'bg-slate-100 text-slate-700'}">
-                                                ${item.badge_label || item.type}
+                                                ${escapeHtml(item.badge_label || item.type)}
                                             </span>
-                                            <h5 class="text-sm font-bold text-slate-900">${item.title}</h5>
-                                        </div>
-                                        <span class="text-xs font-mono text-slate-400 shrink-0">
-                                            <i class="fa-regular fa-clock mr-1"></i>${item.date_display || item.date}
-                                        </span>
-                                    </div>
-                                    
-                                    <p class="text-xs text-slate-500 mt-1">
-                                        Attending: <span class="font-semibold text-slate-700">${item.provider || 'Health Center Staff'}</span>
-                                        ${item.summary ? ` &bull; <span class="text-slate-600">${item.summary}</span>` : ''}
-                                    </p>
-
-                                    ${detailsHtml}
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
+                                        </td>
+                                        <td class="px-4 py-3 text-slate-700">${vitalsSummary}</td>
+                                        <td class="px-4 py-3 text-slate-800 font-medium">${diagnosisFindings}</td>
+                                        <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${escapeHtml(item.provider || 'Health Center Staff')}</td>
+                                        <td class="px-4 py-3 whitespace-nowrap">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 capitalize">${escapeHtml(statusLabel)}</span>
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
                 </div>
             `;
         }
@@ -1566,6 +1603,30 @@ td .text-slate-600.maskable.masked::after {
                             <p class="text-sm font-black text-purple-900">${vitals ? vitals.blood_pressure : 'N/A'}</p>
                             <p class="text-[10px] font-bold text-purple-700 uppercase tracking-wide">Latest Vitals BP</p>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Clinical Baseline & Latest Visit Snapshot Strip (Without Allergies block) -->
+                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase text-slate-400 block flex items-center gap-1">
+                            <i class="fa-solid fa-heart-circle-check text-brand-medium"></i> Past Medical History (PMH)
+                        </span>
+                        <p class="font-bold text-slate-800 mt-1">${p.conditions || 'No known chronic conditions'}</p>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase text-emerald-700 block flex items-center gap-1">
+                            <i class="fa-solid fa-stethoscope"></i> Latest Visit Diagnosis
+                        </span>
+                        <p class="font-bold text-slate-800 mt-1">${consultations.length > 0 ? (consultations[0].diagnosis || 'General Consultation') : 'No past consultation'}</p>
+                        ${consultations.length > 0 && consultations[0].date ? `<p class="text-[10px] text-slate-400 mt-0.5">${consultations[0].date}</p>` : ''}
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase text-purple-700 block flex items-center gap-1">
+                            <i class="fa-solid fa-heart-pulse"></i> Latest Vitals Recorded
+                        </span>
+                        <p class="font-bold text-slate-800 mt-1">${vitals ? `BP: ${vitals.blood_pressure || '—'} · HR: ${vitals.heart_rate || '—'}` : 'No vitals recorded'}</p>
+                        ${vitals ? `<p class="text-[10px] text-slate-400 mt-0.5">Temp: ${vitals.temperature || '—'} · SpO2: ${vitals.spo2 || '—'}</p>` : ''}
                     </div>
                 </div>
 
@@ -2272,8 +2333,9 @@ function clearPatientSearchInput() {
 }
 
 // ============================================================
-// CALOOCAN DISTRICT 1 ZONES & BARANGAYS CONFIGURATION
+// CALOOCAN ALL DISTRICTS ZONES & BARANGAYS CONFIGURATION (193 BARANGAYS)
 // ============================================================
+const CALOOCAN_BARANGAYS = <?php echo json_encode($allBarangays); ?>;
 const CALOOCAN_ZONES = {
     'Zone 1':  [1, 2, 3, 4],
     'Zone 2':  [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
@@ -2290,14 +2352,28 @@ const CALOOCAN_ZONES = {
     'Zone 13': [141, 142, 143, 144, 145, 146, 147, 148, 149, 150],
     'Zone 14': [151, 152, 153, 154, 155, 156, 157, 158, 159, 160],
     'Zone 15': [161, 162, 163, 164],
-    'Zone 16': [165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188]
+    'Zone 16': [165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193]
 };
+
+function getBarangayCanonicalValue(item) {
+    if (!item) return '';
+    const subMatch = String(item.name || '').match(/^Barangay\s+\d+-[A-F]/i);
+    if (subMatch) return subMatch[0];
+    return `Barangay ${item.number}`;
+}
 
 function getZoneForBarangay(barangayName) {
     if (!barangayName) return '';
-    const match = String(barangayName).match(/\b(\d{1,3})\b/);
+    const str = String(barangayName).trim();
+    const matchedItem = CALOOCAN_BARANGAYS.find(b =>
+        b.name === str ||
+        getBarangayCanonicalValue(b) === str ||
+        `Barangay ${b.number}` === str
+    );
+    if (matchedItem && matchedItem.zone) return matchedItem.zone;
+    const match = str.match(/\b(\d{1,3})\b/);
     if (!match) return '';
-    const num = parseInt(match[1]);
+    const num = parseInt(match[1], 10);
     for (const [zone, brgys] of Object.entries(CALOOCAN_ZONES)) {
         if (brgys.includes(num)) return zone;
     }
@@ -2311,22 +2387,33 @@ function populateBarangayDropdown(selectId, targetZone = '', selectedValue = '')
     const defaultText = selectId.startsWith('filter') ? 'All Barangays' : 'Select Barangay';
     select.innerHTML = '<option value="">' + defaultText + '</option>';
     
-    const brgysToRender = (targetZone && CALOOCAN_ZONES[targetZone])
-        ? CALOOCAN_ZONES[targetZone]
-        : Array.from({ length: 188 }, (_, i) => i + 1);
-        
-    brgysToRender.forEach(num => {
-        const val = `Barangay ${num}`;
-        const opt = document.createElement('option');
-        opt.value = val;
-        opt.textContent = val;
-        if (val === selectedValue) opt.selected = true;
-        select.appendChild(opt);
+    const filteredList = targetZone
+        ? CALOOCAN_BARANGAYS.filter(b => b.zone === targetZone)
+        : CALOOCAN_BARANGAYS;
+
+    const groups = {};
+    filteredList.forEach(item => {
+        const grpLabel = `${item.region || 'Caloocan'} - ${item.district || ''} (${item.zone || ''})`;
+        if (!groups[grpLabel]) groups[grpLabel] = [];
+        groups[grpLabel].push(item);
     });
-    
-    if (selectedValue) {
-        select.value = selectedValue;
-    }
+
+    Object.entries(groups).forEach(([grpLabel, items]) => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = grpLabel;
+        items.forEach(item => {
+            const canonicalVal = getBarangayCanonicalValue(item);
+            const opt = document.createElement('option');
+            opt.value = (selectedValue && selectedValue === item.name) ? item.name : canonicalVal;
+            opt.textContent = item.name;
+            opt.dataset.zone = item.zone || '';
+            if (selectedValue && (selectedValue === canonicalVal || selectedValue === item.name || selectedValue === String(item.number))) {
+                opt.selected = true;
+            }
+            optgroup.appendChild(opt);
+        });
+        select.appendChild(optgroup);
+    });
 }
 
 function onZoneChange(zoneSelectId, barangaySelectId) {

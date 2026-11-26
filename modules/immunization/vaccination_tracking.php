@@ -230,27 +230,62 @@ try {
     error_log('Error fetching immunization staff: ' . $e->getMessage());
 }
 
-// Fetch Active Vaccine Inventory Batches
+// Fetch Active Vaccine Inventory Batches ($activeBatches filtered where quantity > 0 and expiry_date >= today)
+$inventoryItems = [];
 $inventoryBatches = [];
+$activeBatches = [];
+$todayYmd = date('Y-m-d');
 try {
     $dbInventory = $db->select('vaccine_inventory', [], ['order' => 'vaccine_name.asc']);
     if (!empty($dbInventory) && is_array($dbInventory)) {
-        foreach ($dbInventory as $inv) {
+        $inventoryItems = $dbInventory;
+        foreach ($inventoryItems as $inv) {
             $qty = (int)($inv['quantity'] ?? 0);
             $batch = trim($inv['batch_number'] ?? '');
+            $expDate = trim($inv['expiry_date'] ?? '');
+            $isExpired = (!empty($expDate) && $expDate < $todayYmd);
             if (!empty($batch)) {
-                $inventoryBatches[] = [
+                $batchRow = [
                     'id'           => (int)$inv['id'],
                     'vaccine_name' => $inv['vaccine_name'] ?? '',
                     'batch_number' => $batch,
                     'quantity'     => $qty,
-                    'expiry_date'  => $inv['expiry_date'] ?? ''
+                    'expiry_date'  => $expDate,
+                    'is_expired'   => $isExpired
                 ];
+                $inventoryBatches[] = $batchRow;
+                if ($qty > 0 && ($expDate === '' || $expDate >= $todayYmd)) {
+                    $activeBatches[] = $batchRow;
+                }
             }
         }
     }
 } catch (\Throwable $e) {
     error_log('Error fetching vaccine inventory batches: ' . $e->getMessage());
+}
+
+// Server-side batch expiry & stock validation if posted via save_record
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['action'] ?? '') === 'save_record')) {
+    $postedBatch = trim($_POST['batch_number'] ?? '');
+    $matchedBatch = null;
+    foreach ($inventoryBatches as $ib) {
+        if (strcasecmp($ib['batch_number'], $postedBatch) === 0) {
+            $matchedBatch = $ib;
+            break;
+        }
+    }
+    if ($matchedBatch && !empty($matchedBatch['expiry_date']) && $matchedBatch['expiry_date'] < $todayYmd) {
+        header('Content-Type: application/json');
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Cannot administer vaccine from an expired batch (' . $postedBatch . ').']);
+        exit;
+    }
+    if ($matchedBatch && (int)$matchedBatch['quantity'] <= 0) {
+        header('Content-Type: application/json');
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Selected vaccine batch (' . $postedBatch . ') has zero stock available.']);
+        exit;
+    }
 }
 
 // Base Children Data
@@ -1190,15 +1225,51 @@ $title = 'Vaccination Tracking';
                         <i class="fa-solid fa-boxes-stacked mr-1"></i><span id="batch_stock_count">0</span> doses in stock
                     </span>
                 </div>
-                <select id="vacc_batch" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                <select id="vacc_batch" name="batch_number" required onchange="const hb = document.getElementById('batch_number'); if(hb) hb.value = this.value;" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                     <option value="">-- Select Active Batch from Inventory --</option>
+                    <?php foreach ($activeBatches as $ab): ?>
+                        <option value="<?php echo htmlspecialchars($ab['batch_number']); ?>" data-qty="<?php echo (int)$ab['quantity']; ?>" data-expiry="<?php echo htmlspecialchars($ab['expiry_date']); ?>">
+                            <?php echo htmlspecialchars($ab['batch_number'] . ' [' . $ab['vaccine_name'] . '] (' . $ab['quantity'] . ' doses' . (!empty($ab['expiry_date']) ? ' • Exp: ' . $ab['expiry_date'] : '') . ')'); ?>
+                        </option>
+                    <?php endforeach; ?>
+                    <?php foreach ($inventoryBatches as $ib): ?>
+                        <?php if ($ib['is_expired'] || $ib['quantity'] <= 0): ?>
+                            <option value="<?php echo htmlspecialchars($ib['batch_number']); ?>" disabled>
+                                <?php echo htmlspecialchars($ib['batch_number'] . ' [' . $ib['vaccine_name'] . '] — ' . ($ib['is_expired'] ? 'Expired (' . $ib['expiry_date'] . ')' : 'Out of Stock')); ?>
+                            </option>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
                 </select>
+                <input type="hidden" id="batch_number" value="">
                 <div id="batch_empty_warning" class="hidden mt-1.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
                     <i class="fa-solid fa-triangle-exclamation text-rose-500 mt-0.5"></i>
                     <div>
                         <span class="font-bold">Zero stock in inventory:</span> No active batches found for this vaccine in <a href="vaccine_inventory.php" target="_blank" class="underline font-semibold hover:text-rose-900">Vaccine Inventory</a>. Please receive stock first.
                     </div>
                 </div>
+            </div>
+
+            <!-- 3-Item DOH NIP Pre-Vaccination Screening Checklist -->
+            <div class="p-3.5 bg-teal-50/70 border border-teal-200 rounded-xl space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-bold text-teal-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-clipboard-check text-teal-700"></i>
+                        DOH NIP Pre-Vaccination Screening Checklist
+                    </h4>
+                    <span class="px-2 py-0.5 bg-teal-100 text-teal-800 rounded-full text-[10px] font-bold">Required</span>
+                </div>
+                <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="screen_temp" name="screen_temp" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Pre-vaccination screening passed:</strong> Patient axillary temperature is <code>&lt; 38.0°C</code> (No acute febrile illness, weight recorded, no contraindications)</span>
+                </label>
+                <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="screen_allergy" name="screen_allergy" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Identity &amp; allergy screening verified:</strong> Identity &amp; age verified against DOH EPI schedule; screened for severe allergy / anaphylaxis to previous dose or vaccine component</span>
+                </label>
+                <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="screen_consent" name="screen_consent" required class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Informed consent obtained:</strong> Parent / Guardian / Patient informed consent obtained and schedule verified</span>
+                </label>
             </div>
 
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1523,6 +1594,8 @@ $title = 'Vaccination Tracking';
     // VACCINE INVENTORY BATCHES SYNC
     // ============================================================
     const INVENTORY_BATCHES = <?= json_encode($inventoryBatches) ?>;
+    const ACTIVE_BATCHES = <?= json_encode($activeBatches) ?>;
+    const TODAY_YMD = <?= json_encode($todayYmd) ?>;
 
     function syncInventoryBatches(selectedVaccine, preferredBatch = null) {
         const batchSelect = document.getElementById('vacc_batch');
@@ -1562,13 +1635,20 @@ $title = 'Vaccination Tracking';
             optGroup.label = `Active Inventory Batches (${selectedVaccine})`;
 
             matches.forEach(m => {
-                totalQty += (m.quantity || 0);
+                const isExpired = Boolean(m.is_expired || (m.expiry_date && m.expiry_date < TODAY_YMD));
+                if (!isExpired && m.quantity > 0) {
+                    totalQty += (m.quantity || 0);
+                }
                 const opt = document.createElement('option');
                 opt.value = m.batch_number;
                 opt.dataset.qty = m.quantity;
+                opt.dataset.expiry = m.expiry_date || '';
                 const expText = m.expiry_date ? ` • Exp: ${m.expiry_date}` : '';
                 opt.textContent = `${m.batch_number} (${m.quantity} doses available${expText})`;
-                if (m.quantity <= 0) {
+                if (isExpired) {
+                    opt.textContent += ' — Expired';
+                    opt.disabled = true;
+                } else if (m.quantity <= 0) {
                     opt.textContent += ' [Out of Stock]';
                     opt.disabled = true;
                 }
@@ -1580,30 +1660,42 @@ $title = 'Vaccination Tracking';
                 const otherGroup = document.createElement('optgroup');
                 otherGroup.label = 'Other Inventory Lots';
                 otherBatches.forEach(ob => {
+                    const isExpired = Boolean(ob.is_expired || (ob.expiry_date && ob.expiry_date < TODAY_YMD));
                     const opt = document.createElement('option');
                     opt.value = ob.batch_number;
                     opt.dataset.qty = ob.quantity;
+                    opt.dataset.expiry = ob.expiry_date || '';
                     const expText = ob.expiry_date ? ` • Exp: ${ob.expiry_date}` : '';
                     opt.textContent = `${ob.batch_number} [${ob.vaccine_name}] (${ob.quantity} doses${expText})`;
+                    if (isExpired) {
+                        opt.textContent += ' — Expired';
+                        opt.disabled = true;
+                    } else if (ob.quantity <= 0) {
+                        opt.textContent += ' [Out of Stock]';
+                        opt.disabled = true;
+                    }
                     otherGroup.appendChild(opt);
                 });
                 batchSelect.appendChild(otherGroup);
             }
 
-            // Auto-select preferred batch if specified, otherwise the first in-stock match
-            if (preferredBatch && matches.some(m => m.batch_number === preferredBatch)) {
+            // Auto-select preferred batch if valid, otherwise first active non-expired in-stock match
+            const validPreferred = preferredBatch && matches.some(m => m.batch_number === preferredBatch && m.quantity > 0 && !m.is_expired && (!m.expiry_date || m.expiry_date >= TODAY_YMD));
+            if (validPreferred) {
                 batchSelect.value = preferredBatch;
             } else {
-                const firstAvailable = matches.find(m => m.quantity > 0) || matches[0];
-                batchSelect.value = firstAvailable.batch_number;
+                const firstAvailable = matches.find(m => m.quantity > 0 && !m.is_expired && (!m.expiry_date || m.expiry_date >= TODAY_YMD));
+                batchSelect.value = firstAvailable ? firstAvailable.batch_number : '';
             }
+            const hiddenBatch = document.getElementById('batch_number');
+            if (hiddenBatch) hiddenBatch.value = batchSelect.value;
 
             if (stockIndicator && stockCount) {
                 const selectedOpt = batchSelect.options[batchSelect.selectedIndex];
                 stockCount.textContent = (selectedOpt && selectedOpt.dataset && selectedOpt.dataset.qty !== undefined) ? selectedOpt.dataset.qty : totalQty;
                 stockIndicator.classList.remove('hidden');
             }
-            if (emptyWarning) emptyWarning.classList.add('hidden');
+            if (emptyWarning) emptyWarning.classList.toggle('hidden', totalQty > 0);
         } else {
             // No direct name match in vaccine inventory
             if (stockIndicator) stockIndicator.classList.add('hidden');
@@ -1613,11 +1705,20 @@ $title = 'Vaccination Tracking';
                 const allGroup = document.createElement('optgroup');
                 allGroup.label = 'Available Batches in Inventory';
                 INVENTORY_BATCHES.forEach(b => {
+                    const isExpired = Boolean(b.is_expired || (b.expiry_date && b.expiry_date < TODAY_YMD));
                     const opt = document.createElement('option');
                     opt.value = b.batch_number;
                     opt.dataset.qty = b.quantity;
+                    opt.dataset.expiry = b.expiry_date || '';
                     const expText = b.expiry_date ? ` • Exp: ${b.expiry_date}` : '';
                     opt.textContent = `${b.batch_number} [${b.vaccine_name}] (${b.quantity} doses${expText})`;
+                    if (isExpired) {
+                        opt.textContent += ' — Expired';
+                        opt.disabled = true;
+                    } else if (b.quantity <= 0) {
+                        opt.textContent += ' [Out of Stock]';
+                        opt.disabled = true;
+                    }
                     allGroup.appendChild(opt);
                 });
                 batchSelect.appendChild(allGroup);
@@ -1743,6 +1844,19 @@ $title = 'Vaccination Tracking';
         const center = document.getElementById('vacc_center')?.value || 'Caloocan Main Health Center';
         const batch = document.getElementById('vacc_batch')?.value || '';
 
+        const screenTemp = document.getElementById('screen_temp')?.checked;
+        const screenAllergy = document.getElementById('screen_allergy')?.checked;
+        const screenConsent = document.getElementById('screen_consent')?.checked;
+        if (!screenTemp || !screenAllergy || !screenConsent) {
+            const msg = 'Please complete all 3 required DOH NIP Pre-Vaccination Screening Checklist items before recording.';
+            if (window.ModalSystem && ModalSystem.toast && typeof ModalSystem.toast.warning === 'function') {
+                ModalSystem.toast.warning(msg);
+            } else {
+                showToast(msg, 'warning');
+            }
+            return;
+        }
+
         if (patientType === 'child' && !childId) {
             showToast('Please select a child.', 'warning');
             return;
@@ -1758,6 +1872,19 @@ $title = 'Vaccination Tracking';
         if (!/^\d{1,4}$/.test(dose) || Number(dose) < 1 || Number(dose) > 9999) {
             showToast('Dose number must be between 1 and 9999.', 'warning');
             document.getElementById('vacc_dose').focus();
+            return;
+        }
+        if (!batch) {
+            showToast('Please select an active, non-expired vaccine batch.', 'warning');
+            return;
+        }
+        const matchedBatchObj = INVENTORY_BATCHES.find(b => b.batch_number === batch);
+        if (matchedBatchObj && (matchedBatchObj.is_expired || (matchedBatchObj.expiry_date && matchedBatchObj.expiry_date < TODAY_YMD))) {
+            showToast('Selected batch is expired and cannot be administered.', 'danger');
+            return;
+        }
+        if (matchedBatchObj && Number(matchedBatchObj.quantity) <= 0) {
+            showToast('Selected batch has zero remaining stock.', 'danger');
             return;
         }
 

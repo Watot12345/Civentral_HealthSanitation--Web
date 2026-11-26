@@ -81,11 +81,16 @@
     transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.45s;
 }
 
-/* Dark mode */
+/* Dark mode - Solid Matte (No Glass / No Glare) */
+html.dark .toast,
 @media (prefers-color-scheme: dark) {
     .toast {
-        background: var(--toast-bg-dark);
-        color: var(--toast-fg-dark);
+        background: #151d2a !important;
+        color: #f1f5f9 !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border: 1px solid #26354b !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.7) !important;
     }
 }
 

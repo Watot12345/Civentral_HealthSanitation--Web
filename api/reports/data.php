@@ -633,64 +633,6 @@ try {
             ];
         }
 
-        $index_cases = [];
-        try { $index_cases = $db->select('surveillance_index_cases'); } catch (Throwable $e) {}
-        foreach ($index_cases as $ic) {
-            $date = $ic['date_confirmed'] ?? ($ic['created_at'] ?? null);
-            if (!$filterDate($date)) continue;
-
-            $statusRaw = strtolower($ic['status'] ?? 'suspected');
-            if (in_array($statusRaw, ['resolved', 'closed', 'cleared'])) {
-                $statusLabel = 'Compliant';
-                $suCompliant++;
-            } elseif (in_array($statusRaw, ['investigating', 'suspected', 'active'])) {
-                $statusLabel = 'Pending';
-                $suPending++;
-            } else {
-                $statusLabel = 'Urgent';
-                $suUrgent++;
-            }
-            $suTotal++;
-
-            $reportRows[] = [
-                'category' => 'Health Surveillance',
-                'item'     => $ic['index_code'] ?? ('IDX-' . $ic['id']),
-                'details'  => 'Index Case: ' . ($ic['disease'] ?? 'Unknown'),
-                'date'     => substr($date, 0, 10),
-                'status'   => $statusLabel,
-                'metric'   => 'Index Case'
-            ];
-        }
-
-        $intel = [];
-        try { $intel = $db->select('surveillance_intel_queue'); } catch (Throwable $e) {}
-        foreach ($intel as $iq) {
-            $date = $iq['published_at'] ?? ($iq['created_at'] ?? null);
-            if (!$filterDate($date)) continue;
-
-            $statusRaw = strtolower($iq['status'] ?? 'pending');
-            if (in_array($statusRaw, ['reviewed', 'approved', 'processed'])) {
-                $statusLabel = 'Compliant';
-                $suCompliant++;
-            } elseif (in_array($statusRaw, ['pending', 'new'])) {
-                $statusLabel = 'Pending';
-                $suPending++;
-            } else {
-                $statusLabel = 'Urgent';
-                $suUrgent++;
-            }
-            $suTotal++;
-
-            $reportRows[] = [
-                'category' => 'Health Surveillance',
-                'item'     => 'INTEL-' . $iq['id'],
-                'details'  => 'Intel: ' . ($iq['title'] ?? 'Report'),
-                'date'     => substr($date, 0, 10),
-                'status'   => $statusLabel,
-                'metric'   => 'Surveillance Intel'
-            ];
-        }
-
         if ($module === 'surveillance') {
             $kpis = [
                 'total' => $suTotal,

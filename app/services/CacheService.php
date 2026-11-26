@@ -50,6 +50,40 @@ class CacheService
     }
 
     /**
+     * Retrieve cached value even if expired (for Stale-While-Revalidate).
+     * Returns ['data' => mixed, 'is_stale' => bool, 'created_at' => int] or null if missing.
+     */
+    public function getStale(string $key): ?array
+    {
+        Env::load();
+        $enabled = Env::get('ENABLE_CACHE');
+        if ($enabled === 'false' || $enabled === '0' || $enabled === false) {
+            return null;
+        }
+
+        $file = $this->getFilePath($key);
+        if (!file_exists($file)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($file);
+        if (!$raw) {
+            return null;
+        }
+
+        $payload = json_decode($raw, true);
+        if (!$payload || !isset($payload['expires_at']) || !array_key_exists('data', $payload)) {
+            return null;
+        }
+
+        return [
+            'data'       => $payload['data'],
+            'is_stale'   => time() > (int)$payload['expires_at'],
+            'created_at' => (int)($payload['created_at'] ?? 0),
+        ];
+    }
+
+    /**
      * Store item in cache with TTL in seconds (default: 300s = 5 mins)
      */
     public function set(string $key, $data, int $ttlSeconds = 300): bool

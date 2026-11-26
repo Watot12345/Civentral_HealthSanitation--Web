@@ -44,6 +44,23 @@ class DashboardService
             return $cache['data'];
         }
 
+        // Shared file-based Stale-While-Revalidate cache (survives new logins/sessions)
+        require_once __DIR__ . '/CacheService.php';
+        $fileCache = new \CacheService();
+        if (!$forceRefresh) {
+            $staleEntry = $fileCache->getStale('dash_core_metrics');
+            if ($staleEntry !== null && is_array($staleEntry['data'])) {
+                if (!empty($staleEntry['is_stale'])) {
+                    $_SESSION['capstone_dash_needs_revalidate'] = true;
+                }
+                $_SESSION['capstone_dash_cache'] = [
+                    'timestamp' => $staleEntry['created_at'] ?: $now,
+                    'data'      => $staleEntry['data'],
+                ];
+                return $staleEntry['data'];
+            }
+        }
+
         $db = null;
         try {
             $db = Database::getInstance();
@@ -199,6 +216,9 @@ class DashboardService
             'cached_at' => $now
         ];
 
+        $fileCache->set('dash_core_metrics', $data, self::CACHE_TTL_SECONDS);
+        unset($_SESSION['capstone_dash_needs_revalidate']);
+
         $_SESSION['capstone_dash_cache'] = [
             'timestamp' => $now,
             'data' => $data
@@ -283,12 +303,12 @@ class DashboardService
                         'pct' => $r['consultations']['pct'] ?? '100%'
                     ],
                     [
-                        'title' => 'Triage Visits',
+                        'title' => 'Patient Assessments',
                         'value' => number_format($c['triage'] ?? 0),
-                        'label' => 'Patients Triaged',
+                        'label' => 'Patients Assessed',
                         'badge' => $g['triage'] ?? '0.0%',
                         'badge_bg' => 'bg-amber-100 text-amber-700',
-                        'sub' => 'triaged queue',
+                        'sub' => 'assessment queue',
                         'url' => self::url('modules/healthservices/triage.php'),
                         'icon' => 'fa-heart-pulse',
                         'color' => 'amber-600',
@@ -316,7 +336,7 @@ class DashboardService
                         'label' => 'Awaiting Consultation',
                         'badge' => ($c['triage'] ?? 0) > 0 ? ($c['triage'] . ' in queue') : 'Queue clear',
                         'badge_bg' => 'bg-indigo-100 text-indigo-700',
-                        'sub' => 'clinic triage load',
+                        'sub' => 'clinic assessment load',
                         'url' => self::url('modules/healthservices/triage.php'),
                         'icon' => 'fa-hospital-user',
                         'color' => 'indigo-600',
@@ -818,9 +838,9 @@ class DashboardService
                         'border' => 'border-sky-100'
                     ],
                     [
-                        'title' => 'Triage & Vital Signs',
-                        'desc' => 'Clinical intake & priority',
-                        'stat' => number_format($c['triage'] ?? 0) . ' Triaged',
+                        'title' => 'Patient Assessment',
+                        'desc' => 'Vital signs & clinical intake',
+                        'stat' => number_format($c['triage'] ?? 0) . ' Assessed',
                         'growth' => $g['triage'] ?? '0.0%',
                         'growth_bg' => 'bg-amber-100 text-amber-700',
                         'url' => self::url('modules/healthservices/triage.php'),

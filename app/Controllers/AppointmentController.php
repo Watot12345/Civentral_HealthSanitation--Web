@@ -130,6 +130,12 @@ class AppointmentController extends BaseController
                 }
             }
 
+            // Doctor Schedule & Session Capacity Enforcement (Task 1.2(2) / CSC MC 21 s. 1991)
+            $scheduleError = $this->validateDoctorScheduleForBooking($dbData);
+            if ($scheduleError !== null) {
+                return $scheduleError;
+            }
+
             if (empty($dbData['appointment_id'])) {
                 $dbData['appointment_id'] = $this->appointmentModel->generateAppointmentId();
             }
@@ -816,6 +822,75 @@ class AppointmentController extends BaseController
             'created_at' => $a['created_at'] ?? '',
             'updated_at' => $a['updated_at'] ?? '',
             'source' => $a['source'] ?? 'patient_management'
+        ];
+    }
+
+    /**
+     * Validate doctor duty day, clinic session window, service match, and per-session slot capacity.
+     * Returns null when booking is allowed, or a 422 error payload array when rejected.
+     *
+     * @param array<string, mixed>                  $dbData
+     * @param array<string, mixed>|null             $doctorRecord         Optional preloaded employee row
+     * @param array<int, array<string, mixed>>|null $existingAppointments Optional preloaded appointments for the date
+     * @param array<string, array<string, mixed>>|null $sessions          Optional override of HealthPolicy::sessions()
+     */
+    public function validateDoctorScheduleForBooking(
+        array $dbData,
+        ?array $doctorRecord = null,
+        ?array $existingAppointments = null,
+        ?array $sessions = null
+    ): ?array {
+        $targetDoctorId = (int)($dbData['employee_id'] ?? 0);
+        if ($targetDoctorId <= 0) {
+            return null;
+        }
+
+        require_once __DIR__ . '/../services/DoctorScheduleService.php';
+
+        $targetDate = substr(trim((string)($dbData['appointment_date'] ?? date('Y-m-d'))), 0, 10);
+        $targetSessionOrTime = trim((string)($dbData['session'] ?? $dbData['appointment_time'] ?? ''));
+        $serviceType = isset($dbData['service_type']) ? trim((string)$dbData['service_type']) : null;
+
+        if ($doctorRecord === null) {
+            $doctorRecord = $this->employeeModel->find($targetDoctorId);
+        }
+
+        $employeeCode = is_array($doctorRecord) && !empty($doctorRecord['employee_id'])
+            ? trim((string)$doctorRecord['employee_id'])
+            : (string)$targetDoctorId;
+
+        if ($existingAppointments === null) {
+            $existingAppointments = $this->appointmentModel->getByDoctorAndDate($targetDoctorId, $targetDate);
+        }
+
+        $resolvedSession = \App\Services\DoctorScheduleService::resolveSession($targetSessionOrTime, $sessions);
+        $booked = $resolvedSession !== null
+            ? \App\Services\DoctorScheduleService::countBookedForSession(
+                $existingAppointments,
+                [$targetDoctorId, $employeeCode],
+                $targetDate,
+                $resolvedSession,
+                $sessions
+            )
+            : 0;
+
+        $check = \App\Services\DoctorScheduleService::checkAvailability(
+            $employeeCode,
+            $targetDate,
+            $targetSessionOrTime,
+            $serviceType,
+            $booked,
+            $sessions
+        );
+
+        if ($check['available']) {
+            return null;
+        }
+
+        return [
+            'success' => false,
+            'message' => (string)$check['reason'],
+            'code'    => 422,
         ];
     }
 }

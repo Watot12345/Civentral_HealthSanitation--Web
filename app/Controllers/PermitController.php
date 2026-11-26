@@ -664,7 +664,7 @@ class PermitController extends BaseController
         if (isset($data['business_type'])) {
             $dbData['business_type'] = trim($data['business_type']);
         } elseif (!$isUpdate) {
-            $dbData['business_type'] = 'Food Establishment';
+            $dbData['business_type'] = 'Food & Water Establishment';
         }
 
         if (isset($data['address'])) {

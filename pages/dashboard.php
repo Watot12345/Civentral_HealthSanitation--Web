@@ -31,12 +31,26 @@ $isHeadRole = str_contains($roleLower, 'director')
 // Staff members do not have an activity feed; only Heads and System Admins see it
 $canViewActivityFeed = $isSysAdmin || $isHeadRole;
 
+require_once __DIR__ . '/../app/services/CacheService.php';
+$dashCache = new CacheService();
+$dashNeedsRevalidate = false;
+
 $recentActivities = [];
 
 if ($canViewActivityFeed) {
-    $activityLogModel = new ActivityLog();
-    // Fetch recent operational logs to filter (only need top 7 after filtering)
-    $allDashboardLogs = $activityLogModel->all(['limit' => 20]);
+    $cachedLogs = $dashCache->getStale('dash_activity_logs_20');
+    if ($cachedLogs !== null && is_array($cachedLogs['data'])) {
+        $allDashboardLogs = $cachedLogs['data'];
+        if (!empty($cachedLogs['is_stale'])) {
+            $dashNeedsRevalidate = true;
+        }
+    } else {
+        $activityLogModel = new ActivityLog();
+        // Cold cache fallback: fetch once and cache for instant subsequent loads
+        $allDashboardLogs = $activityLogModel->all(['limit' => 20]);
+        $dashCache->set('dash_activity_logs_20', $allDashboardLogs, 60);
+        $dashNeedsRevalidate = true;
+    }
     
     $recentActivities = array_values(array_filter($allDashboardLogs, function($log) use ($isSysAdmin, $roleLower, $currentDept) {
         $module = strtolower($log['module'] ?? '');
@@ -162,12 +176,25 @@ $sbDbMetrics = [
     'active_tables_count' => 33,
     'latency_ms' => 45
 ];
-try {
-    $sbStorageMetrics = $dashDb->getStorageMetrics();
-} catch (\Throwable $e) {}
-try {
-    $sbDbMetrics = $dashDb->getDatabaseMetrics();
-} catch (\Throwable $e) {}
+$cachedStorage = $dashCache->getStale('dash_storage_metrics');
+if ($cachedStorage !== null && is_array($cachedStorage['data'])) {
+    $sbStorageMetrics = array_merge($sbStorageMetrics, $cachedStorage['data']);
+    if (!empty($cachedStorage['is_stale'])) {
+        $dashNeedsRevalidate = true;
+    }
+} else {
+    $dashNeedsRevalidate = true;
+}
+
+$cachedDb = $dashCache->getStale('dash_db_metrics');
+if ($cachedDb !== null && is_array($cachedDb['data'])) {
+    $sbDbMetrics = array_merge($sbDbMetrics, $cachedDb['data']);
+    if (!empty($cachedDb['is_stale'])) {
+        $dashNeedsRevalidate = true;
+    }
+} else {
+    $dashNeedsRevalidate = true;
+}
 
 include __DIR__ . '/../includes/header.php';
 include __DIR__ . '/../includes/sidebar.php'; 
@@ -460,12 +487,12 @@ if ($_isHcRole) {
             'pct' => $_hcConsultData['pct']
         ],
         [
-            'title' => 'Triage Visits',
+            'title' => 'Patient Assessments',
             'value' => number_format($_triageCountTotal),
-            'label' => 'Patients Triaged',
+            'label' => 'Patients Assessed',
             'badge' => $_calcGrowthBadge($_triageDbRecords),
             'badge_bg' => 'bg-emerald-100 text-emerald-700',
-            'sub' => 'triaged queue',
+            'sub' => 'assessment queue',
             'url' => site_url('modules/healthservices/triage.php'),
             'icon' => 'fa-heart-pulse',
             'color' => 'amber-600',
@@ -1083,23 +1110,23 @@ if ($_isHcRole) {
                         'bar' => 'bg-teal-500',
                         'badge' => $_consultationCountTotal > 0 ? 'Active Queue' : 'Empty Queue',
                         'badge_bg' => $_consultationCountTotal > 0 ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-600',
-                        'stat1' => $_triageCountTotal . ' triage queue',
+                        'stat1' => $_triageCountTotal . ' in assessment queue',
                         'stat2' => $_consultationCountTotal . ' total consults',
                         'bar_width' => ($_consultationCountTotal > 0 ? '100' : '0') . '%'
                     ],
                     [
-                        'name' => 'Triage & Screenings',
+                        'name' => 'Patient Assessment',
                         'icon' => 'fa-heart-pulse',
                         'color' => 'amber-600',
                         'bg' => 'bg-amber-50',
-                        'total' => number_format($_triageCountTotal) . ' screened',
+                        'total' => number_format($_triageCountTotal) . ' assessed',
                         'today' => count(array_filter($_triageDbRecords, fn($r) => !empty($r['created_at']) && strtotime($r['created_at']) >= strtotime('today midnight'))) . ' today',
                         'pct' => ($_triageCountTotal > 0 ? '100' : '0') . '%',
                         'bar' => 'bg-amber-500',
-                        'badge' => $_triageCountTotal > 0 ? 'Priority Active' : 'Clear Queue',
+                        'badge' => $_triageCountTotal > 0 ? 'Active Queue' : 'Clear Queue',
                         'badge_bg' => $_triageCountTotal > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600',
                         'stat1' => $_triageCountTotal . ' in queue',
-                        'stat2' => $_patientCountTotal . ' screened',
+                        'stat2' => $_patientCountTotal . ' registered',
                         'bar_width' => ($_triageCountTotal > 0 ? '100' : '0') . '%'
                     ],
                     [
@@ -1432,92 +1459,123 @@ if ($_isHcRole) {
             <!-- COLUMN 3: Role-Specific Right Panel -->
             <!-- ============================================================ -->
             <?php if ($_isHcRole): ?>
+            <?php
+                $_hcAssessToday = 0;
+                $_hcAssessPriority = 0;
+                $_hcAssessWaiting = 0;
+                $_hcAssessRoutine = 0;
+                $_hcAssessCompleted = 0;
+                $_todayStartTs = strtotime('today midnight');
+
+                foreach ($_triageDbRecords as $_rec) {
+                    $_recTs = !empty($_rec['created_at']) ? strtotime((string)$_rec['created_at']) : 0;
+                    if ($_recTs >= $_todayStartTs) {
+                        $_hcAssessToday++;
+                    }
+                    $_prio = strtolower(trim((string)($_rec['priority'] ?? 'normal')));
+                    $_stat = strtolower(trim((string)($_rec['status'] ?? 'pending')));
+
+                    if (in_array($_prio, ['critical', 'urgent', 'high', 'emergency'], true)) {
+                        $_hcAssessPriority++;
+                    } elseif (in_array($_stat, ['pending', 'waiting', 'scheduled', 'checked_in', 'in_triage'], true)) {
+                        $_hcAssessWaiting++;
+                    } else {
+                        $_hcAssessRoutine++;
+                    }
+
+                    if (in_array($_stat, ['completed', 'consulted', 'sent_to_doctor', 'approved', 'confirmed', 'triaged'], true)) {
+                        $_hcAssessCompleted++;
+                    }
+                }
+                $_hcAssessTotal = count($_triageDbRecords);
+                $_hcAssessPct = $_hcAssessTotal > 0 ? (int)round(($_hcAssessCompleted / $_hcAssessTotal) * 100) : 0;
+            ?>
             <div class="bg-white rounded-2xl p-4 border border-c1/25 shadow-sm flex flex-col h-[400px] lg:h-[420px]">
                 <div class="flex items-center justify-between mb-3 flex-shrink-0">
                     <div class="flex items-center gap-1.5 text-xs font-semibold text-c3">
-                        <i class="fas fa-heart-pulse text-rose-500" aria-hidden="true"></i> Triage Status &amp; Patient Queue
-                        <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[9px] font-bold flex items-center gap-1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse2" aria-hidden="true"></span>
-                            125 Active Today
+                        <i class="fas fa-heart-pulse text-amber-500" aria-hidden="true"></i> Patient Assessment &amp; Queue
+                        <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[9px] font-bold flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse2" aria-hidden="true"></span>
+                            <?= number_format($_hcAssessToday) ?> Today
                         </span>
                     </div>
                     <a href="<?= site_url('modules/healthservices/triage.php') ?>" class="text-[10px] text-c2 font-semibold hover:underline">
-                        View Triage <i class="fas fa-arrow-right text-[8px] ml-0.5"></i>
+                        View Assessments <i class="fas fa-arrow-right text-[8px] ml-0.5"></i>
                     </a>
                 </div>
                 <div class="flex-1 overflow-y-auto space-y-3 pr-1 custom-scroll">
 
-                    <!-- Priority 1: Emergency -->
-                    <div class="p-3 bg-rose-50 rounded-xl border border-rose-200">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center flex-shrink-0 font-black text-xs">
-                                    P1
-                                </div>
-                                <div>
-                                    <p class="text-xs font-bold text-rose-900">Emergency (Priority 1)</p>
-                                    <p class="text-[10px] text-rose-700">Resuscitation &amp; Immediate Care</p>
-                                </div>
-                            </div>
-                            <span class="px-2.5 py-1 bg-rose-600 text-white font-black text-xs rounded-lg shadow-sm">2 Queue</span>
-                        </div>
-                        <div class="mt-2 text-[9px] text-rose-800 flex items-center justify-between border-t border-rose-200/60 pt-1.5">
-                            <span><i class="fas fa-clock mr-1"></i>Avg Wait: &lt; 2 mins</span>
-                            <span class="font-bold text-rose-900">2 Patients Being Treated</span>
-                        </div>
-                    </div>
-
-                    <!-- Priority 2: Urgent -->
+                    <!-- Priority / Urgent Referral Lane -->
                     <div class="p-3 bg-amber-50 rounded-xl border border-amber-200">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2.5">
                                 <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center flex-shrink-0 font-black text-xs">
-                                    P2
+                                    <i class="fas fa-triangle-exclamation"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-bold text-amber-900">Urgent (Priority 2)</p>
-                                    <p class="text-[10px] text-amber-700">High-risk conditions &amp; severe pain</p>
+                                    <p class="text-xs font-bold text-amber-900">Priority / Referral Attention</p>
+                                    <p class="text-[10px] text-amber-700">High-risk vitals, Senior/PWD/Pregnant &amp; hospital referrals</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-amber-500 text-white font-black text-xs rounded-lg shadow-sm">5 Queue</span>
+                            <span class="px-2.5 py-1 bg-amber-500 text-white font-black text-xs rounded-lg shadow-sm"><?= number_format($_hcAssessPriority) ?> Cases</span>
                         </div>
                         <div class="mt-2 text-[9px] text-amber-800 flex items-center justify-between border-t border-amber-200/60 pt-1.5">
-                            <span><i class="fas fa-clock mr-1"></i>Avg Wait: 15 mins</span>
-                            <span class="font-bold text-amber-900">Room 3 &amp; 4 Active</span>
+                            <span><i class="fas fa-notes-medical mr-1"></i>Pre-consultation screening</span>
+                            <span class="font-bold text-amber-900">Priority Lane / Referral Desk</span>
                         </div>
                     </div>
 
-                    <!-- Priority 3: Non-Urgent -->
+                    <!-- Awaiting Vital Signs & Check-in -->
+                    <div class="p-3 bg-sky-50 rounded-xl border border-sky-200">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center flex-shrink-0 font-black text-xs">
+                                    <i class="fas fa-clipboard-check"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-sky-900">Awaiting Assessment</p>
+                                    <p class="text-[10px] text-sky-700">Check-in, vital signs intake &amp; doctor queue assignment</p>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 bg-sky-600 text-white font-black text-xs rounded-lg shadow-sm"><?= number_format($_hcAssessWaiting) ?> Queue</span>
+                        </div>
+                        <div class="mt-2 text-[9px] text-sky-800 flex items-center justify-between border-t border-sky-200/60 pt-1.5">
+                            <span><i class="fas fa-clock mr-1"></i>First-come, priority-assisted</span>
+                            <span class="font-bold text-sky-900">Nursing Intake Desk</span>
+                        </div>
+                    </div>
+
+                    <!-- Routine Primary Care -->
                     <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2.5">
                                 <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 font-black text-xs">
-                                    P3
+                                    <i class="fas fa-stethoscope"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-bold text-emerald-900">Standard / Non-Urgent</p>
-                                    <p class="text-[10px] text-emerald-700">Routine consultation &amp; vitals check</p>
+                                    <p class="text-xs font-bold text-emerald-900">Routine Primary Care</p>
+                                    <p class="text-[10px] text-emerald-700">Standard outpatient consultation &amp; vitals check</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-xs rounded-lg shadow-sm">18 Queue</span>
+                            <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-xs rounded-lg shadow-sm"><?= number_format($_hcAssessRoutine) ?> Visits</span>
                         </div>
                         <div class="mt-2 text-[9px] text-emerald-800 flex items-center justify-between border-t border-emerald-200/60 pt-1.5">
-                            <span><i class="fas fa-clock mr-1"></i>Avg Wait: 25 mins</span>
-                            <span class="font-bold text-emerald-900">5 Doctors On Duty</span>
+                            <span><i class="fas fa-user-doctor mr-1"></i><?= number_format($_consultationCountTotal) ?> consultations logged</span>
+                            <span class="font-bold text-emerald-900">Public Health Center</span>
                         </div>
                     </div>
 
-                    <!-- Vital Signs Progress -->
+                    <!-- Patient Assessment Progress -->
                     <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
                         <div class="flex items-center justify-between mb-1.5">
                             <div class="flex items-center gap-2">
                                 <i class="fas fa-notes-medical text-blue-600 text-xs"></i>
-                                <span class="text-xs font-bold text-slate-800">Vital Signs Screenings</span>
+                                <span class="text-xs font-bold text-slate-800">Vital Signs &amp; Assessment Progress</span>
                             </div>
-                            <span class="text-[10px] font-bold text-blue-600">80% Completed</span>
+                            <span class="text-[10px] font-bold text-blue-600"><?= $_hcAssessPct ?>% Assessed</span>
                         </div>
                         <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                            <div class="bg-blue-600 h-full rounded-full" style="width: 80%"></div>
+                            <div class="bg-blue-600 h-full rounded-full" style="width: <?= $_hcAssessPct ?>%"></div>
                         </div>
                     </div>
 
@@ -2352,10 +2410,9 @@ $hasAnyQuickAction = hasPermission(Permissions::PATIENTS_CREATE)
                 <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Business Category <span class="text-rose-500">*</span></label>
                     <select name="business_type" required class="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 outline-none bg-white">
-                        <option value="Food Establishment">Food Establishment</option>
-                        <option value="Service Industry">Service Industry</option>
-                        <option value="Industrial / Water">Industrial / Water</option>
-                        <option value="Commercial Facility">Commercial Facility</option>
+                        <option value="Food & Water Establishment">Food &amp; Water Establishment</option>
+                        <option value="Personal Care & Service">Personal Care &amp; Service</option>
+                        <option value="Non-Food / Public Accommodation">Non-Food / Public Accommodation</option>
                     </select>
                 </div>
             </div>
@@ -2891,6 +2948,29 @@ window.SUPABASE_CONFIG = {
 };
 </script>
 <script src="<?= site_url('assets/js/dashboard-app.js') ?>"></script>
+<script>
+// Post-load Stale-While-Revalidate: refresh dashboard cache right after page finishes loading
+window.addEventListener('load', function() {
+    var shouldRevalidate = <?= ($dashNeedsRevalidate || !empty($_SESSION['capstone_dash_needs_revalidate'])) ? 'true' : 'false' ?>;
+    if (!shouldRevalidate) return;
+    setTimeout(function() {
+        fetch(<?= json_encode(site_url('api/dashboard_revalidate.php')) ?>, {
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(res) {
+            if (res && res.success && res.any_changed) {
+                // New data detected and written to cache; refresh live dashboard widgets if handler exists
+                if (typeof window.refreshDashboardData === 'function') {
+                    window.refreshDashboardData();
+                }
+            }
+        })
+        .catch(function() {});
+    }, 150);
+});
+</script>
 </main>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

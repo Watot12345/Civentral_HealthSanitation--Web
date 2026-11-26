@@ -313,10 +313,16 @@ class PatientController extends BaseController
         }
         
         if (isset($patient['medical_history'])) {
-            $history = is_string($patient['medical_history']) 
-                ? json_decode($patient['medical_history'], true) 
-                : $patient['medical_history'];
-            $patient['conditions'] = $history['conditions'] ?? 'None';
+            if (is_string($patient['medical_history'])) {
+                $decoded = json_decode($patient['medical_history'], true);
+                $patient['conditions'] = (is_array($decoded) && isset($decoded['conditions'])) 
+                    ? $decoded['conditions'] 
+                    : $patient['medical_history'];
+            } elseif (is_array($patient['medical_history'])) {
+                $patient['conditions'] = $patient['medical_history']['conditions'] ?? 'None';
+            } else {
+                $patient['conditions'] = (string)$patient['medical_history'];
+            }
         } else {
             $patient['conditions'] = 'None';
         }

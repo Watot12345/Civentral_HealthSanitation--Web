@@ -646,7 +646,7 @@ class AiAnalyticsService
                 'series' => [
                     ['name' => 'Patient Queue', 'data' => $resPatients['forecast']],
                     ['name' => 'Consultations', 'data' => $resConsult['forecast']],
-                    ['name' => 'Appointments / Triage', 'data' => $resTriage['forecast']]
+                    ['name' => 'Appointments / Patient Assessment', 'data' => $resTriage['forecast']]
                 ],
                 'cards' => [
                     ['key' => 'patients', 'title' => 'Patient Queue', 'value' => (string)(int)round($resPatients['forecast'][1]), 'confidence' => $resPatients['confidence'] . '%', 'r_squared' => $resPatients['r_squared'], 'icon' => 'health', 'color' => 'blue', 'trend' => '6-Month Forward Projection'],
@@ -1274,12 +1274,12 @@ class AiAnalyticsService
             $series = [
                 ['name' => 'Patient Registrations', 'data' => $this->countRecordsPerBucket($snap['patients'] ?? [], 'created_at', $buckets, $rangeKey)],
                 ['name' => 'Medical Consultations', 'data' => $this->countRecordsPerBucket($snap['consultations'] ?? [], 'created_at', $buckets, $rangeKey)],
-                ['name' => 'Triage Queue Check-ins', 'data' => $this->countRecordsPerBucket($snap['appointments'] ?? [], 'created_at', $buckets, $rangeKey)]
+                ['name' => 'Patient Assessment Check-ins', 'data' => $this->countRecordsPerBucket($snap['appointments'] ?? [], 'created_at', $buckets, $rangeKey)]
             ];
             $legend = [
                 ['color' => 'bg-teal-600', 'label' => 'Patient Registrations (' . $patientsCnt . ')'],
                 ['color' => 'bg-blue-500', 'label' => 'Medical Consultations (' . $consultCnt . ')'],
-                ['color' => 'bg-emerald-500', 'label' => 'Triage Check-ins (' . $triageCnt . ')']
+                ['color' => 'bg-emerald-500', 'label' => 'Assessment Check-ins (' . $triageCnt . ')']
             ];
         } elseif ($typeKey === 'sanitation') {
             $subtitle = 'Sanitation & Permits Trend';
@@ -1388,8 +1388,8 @@ class AiAnalyticsService
 
         if ($scope === 'health_center') {
             $forecastInsight = "Expected ~{$nextVal} patient visits next month ({$trendWord}) — clinic capacity is normal and staffing is sufficient.";
-            $moduleInsight = "Doctor consultations and triage queue represent the primary service load this week.";
-            $correlationInsight = "Clinic consultations peak on Mondays and Tuesdays. Recommendation: Keep 1 extra nurse on duty during morning triage.";
+            $moduleInsight = "Doctor consultations and patient assessment intake represent the primary service load this week.";
+            $correlationInsight = "Clinic consultations peak on Mondays and Tuesdays. Recommendation: Keep 1 extra nurse on duty during morning patient assessment.";
         } elseif ($scope === 'sanitation') {
             $forecastInsight = "Sanitation permit reviews projected at ~{$nextVal} applications next month ({$trendWord}) — standard 24-hour turnaround maintained.";
             $moduleInsight = "Commercial food establishment permits represent the majority of field inspection workloads.";
@@ -1412,7 +1412,7 @@ class AiAnalyticsService
             $topShare  = $modules[0]['share'] ?? 36;
             $forecastInsight = "30-Day Outlook: {$seriesName} estimated at ~{$nextVal} next month ({$trendWord}), stabilizing around ~{$horizonVal} over 6 months.";
             $moduleInsight = "Workload distribution: {$topModule} handles highest citizen traffic ({$topShare}%). Staffing coverage is balanced.";
-            $correlationInsight = "Surveillance alerts directly forecast clinic visit surges. Recommendation: Ensure medicine stocks and triage nurses are ready whenever alerts rise.";
+            $correlationInsight = "Surveillance alerts directly forecast clinic visit surges. Recommendation: Ensure medicine stocks and patient assessment nurses are ready whenever alerts rise.";
         }
 
         return [
@@ -1456,7 +1456,7 @@ class AiAnalyticsService
 
             return [
                 ['label' => 'Doctor Consultations', 'share' => $cShare, 'projected_share' => round($cShare * 1.04, 1), 'color' => '#176b87', 'status' => 'High Load', 'delta' => '↑ 1.8pts', 'confidence' => 'normal', 'sample_size' => count($consults)],
-                ['label' => 'Triage Queue Check-ins', 'share' => $tShare, 'projected_share' => round($tShare * 0.98, 1), 'color' => '#0f4a5e', 'status' => 'Optimal', 'delta' => '↓ 0.4pts', 'confidence' => 'normal', 'sample_size' => count($triage)],
+                ['label' => 'Patient Assessment Check-ins', 'share' => $tShare, 'projected_share' => round($tShare * 0.98, 1), 'color' => '#0f4a5e', 'status' => 'Optimal', 'delta' => '↓ 0.4pts', 'confidence' => 'normal', 'sample_size' => count($triage)],
                 ['label' => 'Patient Registrations', 'share' => $pShare, 'projected_share' => round($pShare * 1.01, 1), 'color' => '#38bdf8', 'status' => 'Normal', 'delta' => '↑ 0.2pts', 'confidence' => 'normal', 'sample_size' => count($patients)],
                 ['label' => 'Pharmacy Prescriptions', 'share' => $rxShare, 'projected_share' => round($rxShare * 0.97, 1), 'color' => '#0284c7', 'status' => 'Stable', 'delta' => '↓ 0.3pts', 'confidence' => 'normal', 'sample_size' => count($rx)]
             ];
@@ -2274,7 +2274,7 @@ class AiAnalyticsService
                 'coefficient'    => $rStaffQueue,
                 'strength'       => abs($rStaffQueue) >= 0.7 ? 'Strong Inverse Correlation' : 'Moderate Correlation',
                 'color'          => 'purple',
-                'interpretation' => "Adequate healthcare triage staffing correlates with reduced clinic queue times (r = {$rStaffQueue})."
+                'interpretation' => "Adequate patient assessment staffing correlates with reduced clinic queue times (r = {$rStaffQueue})."
             ]
         ];
     }

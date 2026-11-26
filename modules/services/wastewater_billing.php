@@ -27,14 +27,15 @@ $canManageFees = $isAdminRole || $isHeadRole || (function_exists('hasPermission'
 // Fee Structure Config File
 $feeConfigFile = __DIR__ . '/../../config/fee_structure.json';
 $defaultFees = [
-    ['category' => 'Desludging (Residential)', 'base_fee' => 1200.00, 'per_unit' => null, 'description' => 'Standard residential desludging service'],
-    ['category' => 'Desludging (Commercial)', 'base_fee' => 2000.00, 'per_unit' => null, 'description' => 'Commercial establishment desludging'],
-    ['category' => 'Septic Tank Inspection', 'base_fee' => 800.00, 'per_unit' => null, 'description' => 'Complete septic tank inspection'],
-    ['category' => 'Septic Tank Maintenance', 'base_fee' => 1500.00, 'per_unit' => null, 'description' => 'Regular maintenance service'],
-    ['category' => 'Installation (New Tank)', 'base_fee' => 5000.00, 'per_unit' => null, 'description' => 'New septic tank installation'],
-    ['category' => 'Emergency Service', 'base_fee' => 2500.00, 'per_unit' => null, 'description' => 'Emergency call-out service'],
-    ['category' => 'Pipe Inspection', 'base_fee' => 600.00, 'per_unit' => null, 'description' => 'CCTV pipe inspection'],
-    ['category' => 'Wastewater Treatment', 'base_fee' => 3000.00, 'per_unit' => null, 'description' => 'Wastewater treatment service'],
+    ['category' => 'Residential', 'base_fee' => 1500.00, 'per_unit' => null, 'description' => 'Residential septic tank desludging & environmental sanitation fee (Caloocan City Revenue Code)'],
+    ['category' => 'Commercial', 'base_fee' => 3500.00, 'per_unit' => null, 'description' => 'Commercial establishment septic tank desludging & wastewater compliance fee'],
+    ['category' => 'Industrial', 'base_fee' => 6000.00, 'per_unit' => null, 'description' => 'Industrial facility high-capacity desludging & wastewater regulatory fee'],
+    ['category' => 'Institutional (Public/LGU)', 'base_fee' => 0.00, 'per_unit' => null, 'description' => 'Public schools, barangay halls, health centers & LGU facilities (Exempt per Local Revenue Code)'],
+    ['category' => 'Septic Tank Desludging (Residential)', 'base_fee' => 1500.00, 'per_unit' => null, 'description' => 'Standard LGU residential septic tank desludging service'],
+    ['category' => 'Septic Tank Desludging (Commercial/Industrial)', 'base_fee' => 3500.00, 'per_unit' => null, 'description' => 'Commercial/industrial establishment septic tank desludging'],
+    ['category' => 'Septic Tank Compliance Inspection', 'base_fee' => 800.00, 'per_unit' => null, 'description' => 'PD 856 Ch. XVII septic tank sanitary compliance inspection'],
+    ['category' => 'Wastewater / Grease Trap Inspection', 'base_fee' => 800.00, 'per_unit' => null, 'description' => 'Commercial wastewater & grease trap regulatory inspection'],
+    ['category' => 'LGU Public Facility Desludging', 'base_fee' => 0.00, 'per_unit' => null, 'description' => 'Exempt LGU public facility desludging service'],
 ];
 
 $feeStructure = $defaultFees;
@@ -400,7 +401,7 @@ $title = 'Wastewater Billing';
         <div id="feeStructureBody" class="hidden p-4 border-t border-slate-200 bg-white">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-500 font-medium">Standard Rates (Tax: 6% calculated at quotation)</span>
+                    <span class="text-xs text-slate-500 font-medium">Standard Municipal Rates (Caloocan City Revenue Code — Exempt from VAT / Percentage Tax)</span>
                 </div>
                 <?php if ($canManageFees): ?>
                 <div class="flex items-center gap-2">
@@ -469,14 +470,6 @@ $title = 'Wastewater Billing';
                     <option value="overdue">Overdue</option>
                 </select>
 
-                <!-- Method Filter -->
-                <select id="filterMethod" class="px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white text-slate-700">
-                    <option value="">All Methods</option>
-                    <option value="Over-the-Counter">Over-the-Counter</option>
-                    <option value="GCash">GCash</option>
-                    <option value="Maya">Maya</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                </select>
 
                 <!-- Date Range Filter Modal Trigger (Replaces raw mm/dd/yyyy text inputs) -->
                 <button type="button" onclick="openModal('dateFilterModal')" id="dateFilterBtn" class="px-3 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-semibold flex items-center gap-2 transition whitespace-nowrap" title="Filter by date range">
@@ -494,7 +487,7 @@ $title = 'Wastewater Billing';
                 <!-- Generate Quotation Fitted in Toolbar -->
                 <button onclick="openModal('quotationModal')"
                         class="px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium transition-colors text-sm font-semibold flex items-center gap-2 shadow-sm whitespace-nowrap">
-                    <i class="fa-solid fa-file-invoice text-xs"></i> Generate Quotation
+                    <i class="fa-solid fa-file-invoice text-xs"></i> Issue Order of Payment
                 </button>
 
                 <!-- Export Fitted in Toolbar -->
@@ -580,11 +573,16 @@ $title = 'Wastewater Billing';
                                         class="p-1.5 text-brand-medium hover:bg-brand-light rounded-lg transition" title="View">
                                     <i class="fa-solid fa-eye text-sm"></i>
                                 </button>
-                                <?php if ($invoice['status'] === 'pending' || $invoice['status'] === 'overdue'): ?>
-                                    <button onclick="processPayment(<?php echo $invoice['id']; ?>)"
-                                            class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Pay">
-                                        <i class="fa-solid fa-credit-card text-sm"></i>
-                                    </button>
+                                <?php if ($invoice['status'] !== 'paid'): ?>
+                                <button onclick="openTreasuryOrModal(<?php echo $invoice['id']; ?>)"
+                                        class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Order of Payment / Record Treasury OR">
+                                    <i class="fa-solid fa-receipt text-sm"></i>
+                                </button>
+                                <?php else: ?>
+                                <button onclick="printOrderOfPayment(<?php echo $invoice['id']; ?>)"
+                                        class="p-1.5 text-brand-dark hover:bg-brand-light rounded-lg transition" title="Print Order of Payment / OR Slip">
+                                    <i class="fa-solid fa-print text-sm"></i>
+                                </button>
                                 <?php endif; ?>
                                 <button onclick="editInvoice(<?php echo $invoice['id']; ?>)"
                                         class="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition" title="Edit">
@@ -744,12 +742,11 @@ $title = 'Wastewater Billing';
             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row justify-between sm:items-center gap-2 text-xs">
                 <div>
                     <span class="text-slate-500">Base Fee:</span>
-                    <strong id="quote_fee_display" class="text-slate-800 ml-1">₱1,200.00</strong>
-                    <span class="text-slate-400 ml-2">(+ 6% Tax: <span id="quote_tax_display">₱72.00</span>)</span>
+                    <strong id="quote_fee_display" class="text-slate-800 ml-1">₱1,500.00</strong>
                 </div>
                 <div class="sm:text-right">
-                    <span class="text-slate-500">Estimated Total:</span>
-                    <strong id="quote_total_display" class="text-brand-dark font-bold text-sm ml-1">₱1,272.00</strong>
+                    <span class="text-slate-500">Total Amount Due:</span>
+                    <strong id="quote_total_display" class="text-brand-dark font-bold text-sm ml-1">₱1,500.00</strong>
                 </div>
             </div>
 
@@ -763,10 +760,7 @@ $title = 'Wastewater Billing';
             </div>
 
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                <label class="flex items-center gap-2 text-xs text-slate-700 font-semibold cursor-pointer">
-                    <input type="checkbox" id="quote_auto_pay" checked class="rounded text-brand-dark focus:ring-brand-medium">
-                    <span>Proceed directly to <strong>Process Payment</strong> after generation</span>
-                </label>
+                <span class="text-xs text-slate-500">Present the Order of Payment to the City Treasurer's Office — Authorized Collecting Officer.</span>
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="closeModal('quotationModal')"
                             class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">
@@ -774,7 +768,7 @@ $title = 'Wastewater Billing';
                     </button>
                     <button type="submit" id="generate_quote_submit_btn"
                             class="px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium transition text-sm font-semibold flex items-center gap-1.5 shadow-xs">
-                        <i class="fa-solid fa-file-invoice-dollar text-xs"></i> Generate Quotation
+                        <i class="fa-solid fa-file-invoice-dollar text-xs"></i> Issue Order of Payment
                     </button>
                 </div>
             </div>
@@ -788,7 +782,7 @@ $title = 'Wastewater Billing';
 <div id="viewInvoiceModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white rounded-t-2xl">
-            <h3 class="font-bold text-slate-900">Invoice Details</h3>
+            <h3 class="font-bold text-slate-900">Order of Payment</h3>
             <button onclick="closeModal('viewInvoiceModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
@@ -802,7 +796,7 @@ $title = 'Wastewater Billing';
 </div>
 
 <!-- ============================================================ -->
-<!-- PAYMENT PROCESSING MODAL                                     -->
+<!-- EDIT INVOICE MODAL                                           -->
 <!-- ============================================================ -->
 <div id="editInvoiceModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
@@ -816,9 +810,8 @@ $title = 'Wastewater Billing';
             <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Client Name</label><input type="text" id="edit_invoice_client" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
             <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Tank ID</label><input type="text" id="edit_invoice_tank" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
             <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Service Type</label><input type="text" id="edit_invoice_service" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Fee Amount</label><input type="number" id="edit_invoice_amount" min="0" max="99999999999" step="0.01" inputmode="decimal" oninput="limitFeeInput(this)" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
-                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Tax</label><input type="number" id="edit_invoice_tax" min="0" max="99999999999" step="0.01" inputmode="decimal" oninput="limitFeeInput(this)" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
                 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Due Date</label><input type="date" id="edit_invoice_due_date" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
                 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Status</label><select id="edit_invoice_status" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"><option value="paid">Paid</option><option value="pending">Pending</option><option value="overdue">Overdue</option></select></div>
             </div>
@@ -828,98 +821,77 @@ $title = 'Wastewater Billing';
     </div>
 </div>
 
-<div id="paymentModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
+<!-- ============================================================ -->
+<!-- ORDER OF PAYMENT & TREASURY OR RECORDING MODAL               -->
+<!-- ============================================================ -->
+<div id="treasuryOrModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white rounded-t-2xl">
             <h3 class="font-bold text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-credit-card text-brand-medium"></i>
-                Process Payment
+                <i class="fa-solid fa-landmark text-brand-medium"></i>
+                Order of Payment & Treasury OR
             </h3>
-            <button onclick="closeModal('paymentModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition">
+            <button onclick="closeModal('treasuryOrModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
-        <form id="paymentForm" class="p-6 space-y-4" onsubmit="savePayment(event)">
+        <form id="treasuryOrForm" class="p-6 space-y-4" onsubmit="saveTreasuryOrRecord(event)">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-            <input type="hidden" id="pay_invoice_id">
-            
+            <input type="hidden" id="or_invoice_id">
+            <input type="hidden" id="or_amount">
+
+            <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 space-y-1">
+                <div class="font-bold text-amber-900 flex items-center gap-1.5">
+                    <i class="fa-solid fa-building-columns text-amber-700"></i>
+                    <span>City Treasurer's Office — Authorized Collecting Officer</span>
+                </div>
+                <p class="text-[11px] leading-relaxed">
+                    Per Local Government Code (RA 7160 Sec. 170) &amp; COA Government Accounting Manual, health center staff do not collect cash or e-wallet payments directly. Print the Order of Payment for the client to pay at the City Treasurer's Office, then encode the Official Receipt (OR) number below.
+                </p>
+            </div>
+
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Invoice ID</label>
-                    <input type="text" id="pay_invoice_display" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-semibold outline-none cursor-not-allowed">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Order of Payment #</label>
+                    <input type="text" id="or_invoice_display" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-semibold outline-none cursor-not-allowed">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Amount Due</label>
-                    <input type="text" id="pay_amount_display" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-brand-dark font-black outline-none cursor-not-allowed">
-                    <input type="hidden" id="pay_amount">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Assessed Fee</label>
+                    <input type="text" id="or_amount_display" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-brand-dark font-black outline-none cursor-not-allowed">
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Payment Method</label>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5" id="wastewaterPaymentMethods">
-                    <!-- Municipal Hall Over-the-Counter (Default for face-to-face cash) -->
-                    <label class="flex items-center justify-center gap-1.5 p-2 h-12 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 has-[:checked]:border-brand-dark has-[:checked]:ring-2 has-[:checked]:ring-brand-dark/20 transition">
-                        <input type="radio" name="ww_pay_method_radio" value="Over-the-Counter" class="sr-only" checked onchange="onPaymentMethodChange(this.value)">
-                        <i class="fa-solid fa-landmark text-slate-700 text-sm"></i>
-                        <span class="text-xs font-semibold text-slate-800">Over-the-Counter</span>
-                    </label>
-
-                    <!-- GCash -->
-                    <label class="flex items-center justify-center p-2 h-12 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 has-[:checked]:border-brand-dark has-[:checked]:ring-2 has-[:checked]:ring-brand-dark/20 transition">
-                        <input type="radio" name="ww_pay_method_radio" value="GCash" class="sr-only" onchange="onPaymentMethodChange(this.value)">
-                        <img src="<?php echo site_url('assets/images/payments/gcash.png'); ?>" alt="GCash" class="h-6 w-auto object-contain">
-                    </label>
-
-                    <!-- Maya -->
-                    <label class="flex items-center justify-center p-2 h-12 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 has-[:checked]:border-brand-dark has-[:checked]:ring-2 has-[:checked]:ring-brand-dark/20 transition">
-                        <input type="radio" name="ww_pay_method_radio" value="Maya" class="sr-only" onchange="onPaymentMethodChange(this.value)">
-                        <img src="<?php echo site_url('assets/images/payments/maya.png'); ?>" alt="Maya" class="h-6 w-auto object-contain">
-                    </label>
-
-                    <!-- Bank Transfer -->
-                    <label class="flex items-center justify-center p-2 h-12 bg-white border border-slate-200 rounded-lg cursor-pointer hover:border-slate-400 has-[:checked]:border-brand-dark has-[:checked]:ring-2 has-[:checked]:ring-brand-dark/20 transition">
-                        <input type="radio" name="ww_pay_method_radio" value="Bank Transfer" class="sr-only" onchange="onPaymentMethodChange(this.value)">
-                        <img src="<?php echo site_url('assets/images/payments/landbank.png'); ?>" alt="Landbank" class="h-7 w-auto object-contain">
-                    </label>
+            <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                <div>
+                    <p class="text-xs font-bold text-slate-800">Step 1: Print Order of Payment</p>
+                    <p class="text-[11px] text-slate-500">Issue assessment slip for the City Treasurer's Office</p>
                 </div>
-                <input type="hidden" id="pay_method" value="Over-the-Counter" required>
+                <button type="button" onclick="printOrderOfPayment(document.getElementById('or_invoice_id').value)"
+                        class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs transition">
+                    <i class="fa-solid fa-print text-brand-medium"></i> Print Slip
+                </button>
             </div>
 
-            <!-- Over-The-Counter Face-to-Face Cash Verification & Change Calculator -->
-            <div id="otc_cash_box" class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2.5">
-                <div class="flex items-center gap-2 text-xs font-bold text-emerald-800">
-                    <i class="fa-solid fa-hand-holding-dollar text-emerald-600 text-sm"></i>
-                    <span>Face-to-Face Cash Verification</span>
+            <div class="pt-1 border-t border-slate-100 space-y-3">
+                <p class="text-xs font-bold text-slate-800">Step 2: Record City Treasurer's Official Receipt (OR)</p>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Treasury Official Receipt (OR) No. <span class="text-rose-500">*</span></label>
+                    <input type="text" id="or_reference_number" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none font-mono font-semibold text-slate-800" placeholder="e.g., OR-2026-0048192">
                 </div>
-                <p class="text-[11px] text-emerald-700 leading-relaxed">
-                    Physical cash collected face-to-face. Official Receipt (OR) reference code is assigned for official record keeping.
-                </p>
-                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-200/60">
-                    <div>
-                        <label class="block text-[10px] font-semibold text-emerald-800 uppercase mb-0.5">Cash Tendered (₱)</label>
-                        <input type="number" id="pay_cash_tendered" step="0.01" oninput="calculateOtcChange()" placeholder="0.00" class="w-full px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-400">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-semibold text-emerald-800 uppercase mb-0.5">Change Due</label>
-                        <div id="pay_cash_change" class="px-2.5 py-1.5 bg-emerald-100/80 border border-emerald-300 rounded-lg text-xs font-black text-emerald-900 flex items-center h-[34px]">₱0.00</div>
-                    </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Collecting Office</label>
+                    <input type="text" id="or_collecting_office" readonly value="City Treasurer's Office — Authorized Collecting Officer" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 font-medium outline-none">
                 </div>
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Official Receipt / Reference Number</label>
-                <input type="text" id="pay_reference" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none font-mono font-semibold text-slate-800" placeholder="Official Receipt No.">
             </div>
 
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <button type="button" onclick="closeModal('paymentModal')"
+                <button type="button" onclick="closeModal('treasuryOrModal')"
                         class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">
                     Cancel
                 </button>
-                <button type="submit" id="pay_submit_btn"
+                <button type="submit" id="or_submit_btn"
                         class="px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium transition text-sm font-semibold flex items-center gap-1.5">
-                    <i class="fa-solid fa-check mr-1"></i> Confirm Cash Received & Mark Paid
+                    <i class="fa-solid fa-check mr-1"></i> Record Treasury OR &amp; Mark Paid
                 </button>
             </div>
         </form>
@@ -1197,7 +1169,7 @@ $title = 'Wastewater Billing';
                                 </div>
                                 <div>
                                     <span class="text-slate-500 font-medium block">Date & Time Paid:</span>
-                                    <strong class="text-slate-800">${i.paid_at ? new Date(i.paid_at).toLocaleString() : 'Recorded'}</strong>
+                                    <strong class="text-slate-800">${i.paid_at ? new Date(i.paid_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : 'Recorded'}</strong>
                                 </div>
                                 <div>
                                     <span class="text-slate-500 font-medium block">Amount Paid:</span>
@@ -1209,14 +1181,14 @@ $title = 'Wastewater Billing';
 
                     <div class="grid grid-cols-2 gap-4">
                         <div><p class="text-xs text-slate-400 font-semibold">Service Type</p><p class="text-sm text-slate-800">${iService}</p></div>
-                        <div><p class="text-xs text-slate-400 font-semibold">Invoice Date</p><p class="text-sm text-slate-800">${i.invoice_date ? new Date(i.invoice_date).toLocaleDateString() : '—'}</p></div>
-                        <div><p class="text-xs text-slate-400 font-semibold">Due Date</p><p class="text-sm text-slate-800">${i.due_date ? new Date(i.due_date).toLocaleDateString() : '—'}</p></div>
+                        <div><p class="text-xs text-slate-400 font-semibold">Invoice Date</p><p class="text-sm text-slate-800">${i.invoice_date ? new Date(i.invoice_date).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}</p></div>
+                        <div><p class="text-xs text-slate-400 font-semibold">Due Date</p><p class="text-sm text-slate-800">${i.due_date ? new Date(i.due_date).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}</p></div>
                         <div><p class="text-xs text-slate-400 font-semibold">Status</p><p class="text-sm font-semibold capitalize ${isPaid ? 'text-emerald-700' : 'text-amber-700'}">${iStatus}</p></div>
                     </div>
 
                     <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
                         <h5 class="text-sm font-bold text-slate-700 mb-2">Service Breakdown</h5>
-                        <div class="space-y-2">${itemsHtml || `<div class="flex justify-between text-sm text-slate-700"><span>${iService}</span><span>₱${Number(i.amount || (i.total_amount / 1.06)).toFixed(2)}</span></div><div class="flex justify-between text-xs text-slate-400"><span>Government Tax (6%)</span><span>₱${Number(i.tax || (i.total_amount - (i.total_amount / 1.06))).toFixed(2)}</span></div>`}</div>
+                        <div class="space-y-2">${itemsHtml || `<div class="flex justify-between text-sm text-slate-700"><span>${iService}</span><span>₱${Number(i.amount || i.total_amount || 0).toFixed(2)}</span></div>`}</div>
                         <div class="mt-2 pt-2 border-t border-slate-200 flex justify-between">
                             <span class="font-semibold text-slate-700">Total Amount</span>
                             <span class="font-bold text-brand-dark">₱${Number(i.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
@@ -1227,22 +1199,17 @@ $title = 'Wastewater Billing';
 
                     <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200">
                         <button onclick="closeModal('viewInvoiceModal')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">Close</button>
-                        ${isPaid ? `
-                            <button onclick="printOfficialReceipt(${i.id})" class="px-4 py-2 bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 transition text-sm font-semibold flex items-center gap-1.5 shadow-sm">
-                                <i class="fa-solid fa-receipt mr-1"></i> Print Official Receipt
-                            </button>
-                        ` : `
-                            <button onclick="closeModal('viewInvoiceModal'); processPayment(${i.id})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-semibold flex items-center gap-1.5">
-                                <i class="fa-solid fa-credit-card mr-1"></i> Pay Now
-                            </button>
-                        `}
+                        ${!isPaid ? `<button onclick="closeModal('viewInvoiceModal'); openTreasuryOrModal(${i.id});" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-semibold flex items-center gap-1.5"><i class="fa-solid fa-receipt mr-1"></i> Record Treasury OR</button>` : ''}
+                        <button onclick="printOrderOfPayment(${i.id})" class="px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium transition text-sm font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-print mr-1"></i> Print Order of Payment
+                        </button>
                     </div>
                 </div>
             `;
         }, 300);
     }
 
-    function printOfficialReceipt(id) {
+    function printOrderOfPayment(id) {
         const i = INVOICES[id];
         if (!i) return;
 
@@ -1250,16 +1217,15 @@ $title = 'Wastewater Billing';
         const invId = i.invoice_id || '';
         const tankId = i.tank_id || '';
         const service = i.service_type || 'Wastewater Service';
-        const total = Number(i.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const fee = Number(i.amount || (i.total_amount / 1.06)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const tax = Number(i.tax || (i.total_amount - (i.total_amount / 1.06))).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const method = i.payment_method || 'Over-the-Counter';
-        const ref = i.payment_reference || ('OTC-' + invId);
-        const datePaid = i.paid_at ? new Date(i.paid_at).toLocaleString() : new Date().toLocaleString();
+        const total = Number(i.total_amount || i.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fee = Number(i.amount || i.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const isPaid = i.status === 'paid';
+        const ref = i.payment_reference || 'Pending Treasury OR';
+        const dateIssued = i.paid_at ? new Date(i.paid_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' });
 
         const printWindow = window.open('', '_blank', 'width=650,height=750');
         if (!printWindow) {
-            showToast('Popup blocked. Please allow popups to print receipt.', 'warning');
+            showToast('Popup blocked. Please allow popups to print Order of Payment.', 'warning');
             return;
         }
 
@@ -1267,14 +1233,14 @@ $title = 'Wastewater Billing';
             <!DOCTYPE html>
             <html>
             <head>
-                <title>Official Receipt - ${invId}</title>
+                <title>Order of Payment - ${invId}</title>
                 <style>
                     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 28px; color: #1e293b; line-height: 1.5; font-size: 13px; }
                     .header { text-align: center; border-bottom: 2px solid #0B4F4A; padding-bottom: 12px; margin-bottom: 18px; }
                     .header h2 { margin: 0 0 2px 0; color: #0B4F4A; font-size: 18px; text-transform: uppercase; letter-spacing: 0.5px; }
                     .header p { margin: 0; color: #64748b; font-size: 11px; }
                     .receipt-badge { text-align: center; margin-bottom: 16px; }
-                    .receipt-badge span { background: #d1fae5; color: #065f46; padding: 4px 12px; border-radius: 9999px; font-weight: 700; font-size: 12px; display: inline-block; }
+                    .receipt-badge span { background: ${isPaid ? '#d1fae5' : '#fef3c7'}; color: ${isPaid ? '#065f46' : '#92400e'}; padding: 4px 12px; border-radius: 9999px; font-weight: 700; font-size: 12px; display: inline-block; }
                     .grid { display: flex; justify-content: space-between; margin-bottom: 14px; }
                     .col { flex: 1; }
                     .col p { margin: 3px 0; }
@@ -1287,36 +1253,36 @@ $title = 'Wastewater Billing';
                     .total-box .grand-total { font-size: 16px; font-weight: 800; color: #0B4F4A; }
                     .footer { margin-top: 36px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 11px; color: #64748b; text-align: center; }
                     .signature-box { margin-top: 32px; display: flex; justify-content: space-between; }
-                    .sig-line { width: 180px; border-top: 1px solid #94a3b8; text-align: center; padding-top: 4px; font-size: 10px; color: #64748b; }
+                    .sig-line { width: 200px; border-top: 1px solid #94a3b8; text-align: center; padding-top: 4px; font-size: 10px; color: #64748b; }
                     @media print { body { padding: 15px; } }
                 </style>
             </head>
             <body>
                 <div class="header">
-                    <h2>City Health & Sanitation Office</h2>
-                    <p>Wastewater Management & Environmental Services Division</p>
-                    <p>Official Payment Receipt</p>
+                    <h2>City Health &amp; Sanitation Office — Caloocan City</h2>
+                    <p>Wastewater Management &amp; Environmental Sanitation Division</p>
+                    <p>Order of Payment (Payable at the City Treasurer's Office)</p>
                 </div>
                 <div class="receipt-badge">
-                    <span>OFFICIAL RECEIPT — PAID</span>
+                    <span>${isPaid ? 'TREASURY OFFICIAL RECEIPT RECORDED — PAID' : 'ORDER OF PAYMENT — PRESENT TO CITY TREASURER\'S OFFICE'}</span>
                 </div>
                 <div class="grid">
                     <div class="col">
-                        <p><strong>Client Name:</strong> ${client}</p>
+                        <p><strong>Client / Payor Name:</strong> ${client}</p>
                         <p><strong>Septic Tank ID:</strong> ${tankId}</p>
-                        <p><strong>Payment Method:</strong> ${method}</p>
+                        <p><strong>Collecting Office:</strong> City Treasurer's Office — Authorized Collecting Officer</p>
                     </div>
                     <div class="col text-right">
-                        <p><strong>Receipt / OR #:</strong> <span style="font-family:monospace; color:#0B4F4A; font-weight:bold;">${ref}</span></p>
-                        <p><strong>Invoice #:</strong> ${invId}</p>
-                        <p><strong>Date & Time Paid:</strong> ${datePaid}</p>
+                        <p><strong>Treasury OR #:</strong> <span style="font-family:monospace; color:#0B4F4A; font-weight:bold;">${ref}</span></p>
+                        <p><strong>Order of Payment #:</strong> ${invId}</p>
+                        <p><strong>Date:</strong> ${dateIssued}</p>
                     </div>
                 </div>
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Description</th>
-                            <th class="text-right">Amount</th>
+                            <th>Assessment Description (Caloocan City Revenue Code)</th>
+                            <th class="text-right">Assessed Amount</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1324,22 +1290,18 @@ $title = 'Wastewater Billing';
                             <td>${service}</td>
                             <td class="text-right">₱${fee}</td>
                         </tr>
-                        <tr>
-                            <td>Government Service Tax (6%)</td>
-                            <td class="text-right">₱${tax}</td>
-                        </tr>
                     </tbody>
                 </table>
                 <div class="total-box">
-                    <p class="grand-total">Total Paid: ₱${total}</p>
+                    <p class="grand-total">Total Assessed Fee: ₱${total}</p>
                 </div>
                 <div class="signature-box">
-                    <div class="sig-line">Collecting Staff Signature</div>
-                    <div class="sig-line">Payor / Client Signature</div>
+                    <div class="sig-line">Assessed By (Environmental Sanitation Officer)</div>
+                    <div class="sig-line">City Treasurer's Office — Authorized Collecting Officer</div>
                 </div>
                 <div class="footer">
-                    <p>This serves as an Official Receipt for wastewater treatment, desludging, and maintenance services.</p>
-                    <p>Generated on ${new Date().toLocaleString()}</p>
+                    <p>Present this Order of Payment to the City Treasurer's Office — Authorized Collecting Officer for Official Receipt (OR) issuance.</p>
+                    <p>Generated on ${new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</p>
                 </div>
                 <script>
                     window.onload = function() {
@@ -1353,104 +1315,34 @@ $title = 'Wastewater Billing';
     }
 
     // ============================================================
-    // PROCESS PAYMENT & OVER-THE-COUNTER CASH VERIFICATION
+    // ORDER OF PAYMENT & TREASURY OR RECORDING
     // ============================================================
-    function generateOtcReceiptCode() {
-        const d = new Date();
-        const ymd = String(d.getFullYear()).slice(-2) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-        const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `OTC-${ymd}-${rand}`;
-    }
-
-    function calculateOtcChange() {
-        const amountDue = parseFloat(document.getElementById('pay_amount')?.value || 0);
-        const tendered = parseFloat(document.getElementById('pay_cash_tendered')?.value || 0);
-        const changeEl = document.getElementById('pay_cash_change');
-        if (!changeEl) return;
-
-        if (isNaN(tendered) || tendered <= 0) {
-            changeEl.textContent = '₱0.00';
-            changeEl.className = 'px-2.5 py-1.5 bg-emerald-100/80 border border-emerald-300 rounded-lg text-xs font-black text-emerald-900 flex items-center h-[34px]';
-            return;
-        }
-
-        const change = tendered - amountDue;
-        if (change >= 0) {
-            changeEl.textContent = '₱' + change.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            changeEl.className = 'px-2.5 py-1.5 bg-emerald-100/80 border border-emerald-300 rounded-lg text-xs font-black text-emerald-900 flex items-center h-[34px]';
-        } else {
-            changeEl.textContent = '- ₱' + Math.abs(change).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' (Short)';
-            changeEl.className = 'px-2.5 py-1.5 bg-rose-100 border border-rose-300 rounded-lg text-xs font-black text-rose-700 flex items-center h-[34px]';
-        }
-    }
-
-    function onPaymentMethodChange(method) {
-        document.getElementById('pay_method').value = method;
-        const refInput = document.getElementById('pay_reference');
-        const otcBox = document.getElementById('otc_cash_box');
-        const submitBtn = document.getElementById('pay_submit_btn');
-        const amountDue = parseFloat(document.getElementById('pay_amount')?.value || 0);
-
-        if (method === 'Over-the-Counter') {
-            if (otcBox) otcBox.classList.remove('hidden');
-            if (refInput) {
-                refInput.value = generateOtcReceiptCode();
-                refInput.placeholder = 'Official Receipt No.';
-            }
-            const tenderInput = document.getElementById('pay_cash_tendered');
-            if (tenderInput) {
-                tenderInput.value = amountDue > 0 ? amountDue.toFixed(2) : '';
-                calculateOtcChange();
-            }
-            if (submitBtn) {
-                submitBtn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Confirm Cash Received & Mark Paid';
-            }
-        } else {
-            if (otcBox) otcBox.classList.add('hidden');
-            if (refInput) {
-                refInput.value = '';
-                if (method === 'GCash') {
-                    refInput.placeholder = 'Enter GCash 13-digit Reference No.';
-                } else if (method === 'Maya') {
-                    refInput.placeholder = 'Enter Maya Reference ID';
-                } else if (method === 'Bank Transfer') {
-                    refInput.placeholder = 'Enter Bank / InstaPay Transaction No.';
-                }
-            }
-            if (submitBtn) {
-                submitBtn.innerHTML = '<i class="fa-solid fa-check mr-1"></i> Verify & Process Payment';
-            }
-        }
-    }
-
-    function processPayment(id) {
+    function openTreasuryOrModal(id) {
         const i = INVOICES[id];
         if (!i) return;
-        
-        document.getElementById('pay_invoice_id').value = id;
-        document.getElementById('pay_invoice_display').value = i.invoice_id;
-        document.getElementById('pay_amount').value = i.total_amount;
-        document.getElementById('pay_amount_display').value = '₱' + Number(i.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        
-        // Reset method radio to Over-the-Counter by default
-        const otcRadio = document.querySelector('input[name="ww_pay_method_radio"][value="Over-the-Counter"]');
-        if (otcRadio) otcRadio.checked = true;
-        
-        onPaymentMethodChange('Over-the-Counter');
-        openModal('paymentModal');
+
+        document.getElementById('or_invoice_id').value = id;
+        document.getElementById('or_invoice_display').value = i.invoice_id;
+        document.getElementById('or_amount').value = i.total_amount;
+        document.getElementById('or_amount_display').value = '₱' + Number(i.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const refInput = document.getElementById('or_reference_number');
+        if (refInput) {
+            refInput.value = i.payment_reference || '';
+        }
+        openModal('treasuryOrModal');
     }
 
-    async function savePayment(event) {
+    async function saveTreasuryOrRecord(event) {
         event.preventDefault();
         try {
-            const id = document.getElementById('pay_invoice_id').value;
-            const method = document.getElementById('pay_method').value;
-            let ref = document.getElementById('pay_reference').value.trim();
-
-            if (!ref && method === 'Over-the-Counter') {
-                ref = generateOtcReceiptCode();
+            const id = document.getElementById('or_invoice_id').value;
+            const ref = document.getElementById('or_reference_number').value.trim();
+            if (!ref) {
+                showToast('Please enter the City Treasurer\'s Official Receipt (OR) number.', 'warning');
+                return;
             }
 
+            const method = "City Treasurer's Office (OR)";
             const payload = {
                 payment_method: method,
                 payment_reference: ref
@@ -1459,7 +1351,7 @@ $title = 'Wastewater Billing';
             const csrfToken = window.CrudAjax ? window.CrudAjax.getCsrfToken() : '<?php echo csrf_token(); ?>';
             const res = await fetch(`../../api/wastewater_billing.php?id=${id}&action=mark_paid`, {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-Token': csrfToken,
                     'X-Requested-With': 'XMLHttpRequest'
@@ -1468,19 +1360,19 @@ $title = 'Wastewater Billing';
             });
             const json = await res.json();
             if (json.success) {
-                closeModal('paymentModal');
+                closeModal('treasuryOrModal');
                 const i = INVOICES[id] || {};
                 i.status = 'paid';
                 i.payment_method = method;
                 i.payment_reference = ref;
                 INVOICES[id] = i;
                 updateInvoiceRow(i);
-                showToast('Payment confirmed & invoice marked as Paid!', 'success');
+                showToast('City Treasurer Official Receipt (OR) recorded & statement marked Paid!', 'success');
             } else {
-                showToast(json.message || 'Failed to process payment', 'danger');
+                showToast(json.message || 'Failed to record Treasury OR', 'danger');
             }
         } catch (err) {
-            console.error('savePayment error:', err);
+            console.error('saveTreasuryOrRecord error:', err);
             showToast('An error occurred: ' + err.message, 'danger');
         }
     }
@@ -1494,7 +1386,7 @@ $title = 'Wastewater Billing';
         const status = inv.status || 'pending';
         const badgeClass = statusColors[status] || statusColors.pending;
         const totalFormatted = (Number(inv.total_amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const dueDate = inv.due_date ? new Date(inv.due_date).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : '—';
+        const dueDate = inv.due_date ? new Date(inv.due_date).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric', timeZone: 'Asia/Manila' }) : '—';
         const isPaid = status === 'paid';
         const isOverdue = status === 'overdue';
 
@@ -1528,19 +1420,10 @@ $title = 'Wastewater Billing';
                             class="p-1.5 text-brand-medium hover:bg-brand-light rounded-lg transition" title="View">
                         <i class="fa-solid fa-eye text-sm"></i>
                     </button>
-                    ${!isPaid ? `
-                        <button onclick="processPayment(${inv.id})"
-                                class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Pay">
-                            <i class="fa-solid fa-credit-card text-sm"></i>
-                        </button>
-                    ` : ''}
+                    ${!isPaid ? `<button onclick="openTreasuryOrModal(${inv.id})" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Order of Payment / Record Treasury OR"><i class="fa-solid fa-receipt text-sm"></i></button>` : `<button onclick="printOrderOfPayment(${inv.id})" class="p-1.5 text-brand-dark hover:bg-brand-light rounded-lg transition" title="Print Order of Payment"><i class="fa-solid fa-print text-sm"></i></button>`}
                     <button onclick="editInvoice(${inv.id})"
                             class="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition" title="Edit">
                         <i class="fa-solid fa-pen text-sm"></i>
-                    </button>
-                    <button onclick="printInvoice(${inv.id})"
-                            class="p-1.5 text-brand-dark hover:bg-brand-light rounded-lg transition" title="Print Receipt">
-                        <i class="fa-solid fa-print text-sm"></i>
                     </button>
                 </div>
             </td>
@@ -1714,7 +1597,7 @@ $title = 'Wastewater Billing';
             );
 
             if (paidInv && paidBox && paidMsg) {
-                const paidDate = paidInv.paid_at ? new Date(paidInv.paid_at).toLocaleDateString() : '';
+                const paidDate = paidInv.paid_at ? new Date(paidInv.paid_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' }) : '';
                 paidMsg.innerHTML = `Tank <strong>${paidInv.tank_id}</strong> completed and cleared previous invoice (<strong>${paidInv.invoice_id}</strong>${paidDate ? ' on ' + paidDate : ''}). This quotation will start a <strong>NEW service cycle</strong>.`;
                 paidBox.classList.remove('hidden');
             } else if (paidBox) {
@@ -1787,7 +1670,7 @@ $title = 'Wastewater Billing';
         const serviceSelect = document.getElementById('quote_service');
         const selectedOption = serviceSelect ? serviceSelect.options[serviceSelect.selectedIndex] : null;
         const autoFee = selectedOption ? parseFloat(selectedOption.dataset.fee || 0) : 1200;
-        const tax = autoFee * 0.06;
+        const tax = 0;
         const total = autoFee + tax;
 
         const feeEl = document.getElementById('quote_fee_display');
@@ -1819,11 +1702,10 @@ $title = 'Wastewater Billing';
                     tank_id: tank,
                     service_type: serviceSelect ? serviceSelect.value : 'Desludging (Residential)',
                     amount: autoFee,
-                    tax: autoFee * 0.06,
+                    tax: 0,
                     notes: document.getElementById('quote_notes').value.trim(),
                     allow_duplicate: allowDuplicate
                 };
-                const autoPay = document.getElementById('quote_auto_pay')?.checked;
                 const csrfToken = window.CrudAjax ? window.CrudAjax.getCsrfToken() : '<?php echo csrf_token(); ?>';
                 const res = await fetch('../../api/wastewater_billing.php', {
                     method: 'POST',
@@ -1839,13 +1721,7 @@ $title = 'Wastewater Billing';
                     const newInv = json.record || json.data || payload;
                     closeModal('quotationModal');
                     insertNewInvoiceRow(newInv);
-                    showToast('Quotation invoice generated successfully!', 'success');
-                    
-                    if (autoPay && newInv && newInv.id) {
-                        setTimeout(() => {
-                            processPayment(newInv.id);
-                        }, 350);
-                    }
+                    showToast('Order of Payment issued successfully.', 'success');
                 } else {
                     showToast(json.message || 'Failed to create invoice', 'danger');
                 }
@@ -2066,8 +1942,7 @@ $title = 'Wastewater Billing';
         document.getElementById('edit_invoice_client').value = invoice.client_name;
         document.getElementById('edit_invoice_tank').value = invoice.tank_id;
         document.getElementById('edit_invoice_service').value = invoice.service_type;
-        document.getElementById('edit_invoice_amount').value = invoice.amount;
-        document.getElementById('edit_invoice_tax').value = invoice.tax;
+        document.getElementById('edit_invoice_amount').value = invoice.amount || invoice.total_amount;
         document.getElementById('edit_invoice_due_date').value = invoice.due_date;
         document.getElementById('edit_invoice_status').value = invoice.status;
         document.getElementById('edit_invoice_notes').value = invoice.notes || '';
@@ -2078,9 +1953,8 @@ $title = 'Wastewater Billing';
         event.preventDefault();
         try {
             const amount = document.getElementById('edit_invoice_amount').value;
-            const tax = document.getElementById('edit_invoice_tax').value;
-            if (!isValidFee(amount) || !isValidFee(tax)) {
-                showToast('Fee and tax must contain no more than 11 whole-number digits.', 'warning');
+            if (!isValidFee(amount)) {
+                showToast('Fee amount must contain no more than 11 whole-number digits.', 'warning');
                 return;
             }
             const id = document.getElementById('edit_invoice_id').value;
@@ -2089,7 +1963,7 @@ $title = 'Wastewater Billing';
                 tank_id: document.getElementById('edit_invoice_tank').value.trim(),
                 service_type: document.getElementById('edit_invoice_service').value.trim(),
                 amount: Number(amount),
-                tax: Number(tax),
+                tax: 0,
                 due_date: document.getElementById('edit_invoice_due_date').value,
                 status: document.getElementById('edit_invoice_status').value,
                 notes: document.getElementById('edit_invoice_notes').value.trim()
@@ -2245,13 +2119,11 @@ $title = 'Wastewater Billing';
     // ============================================================
     document.getElementById('searchInvoice').addEventListener('input', filterInvoices);
     document.getElementById('filterStatus').addEventListener('change', filterInvoices);
-    document.getElementById('filterMethod').addEventListener('change', filterInvoices);
 
     function filterInvoices() {
         const searchInput = document.getElementById('searchInvoice');
         const search = searchInput ? searchInput.value.trim().toLowerCase() : '';
         const status = document.getElementById('filterStatus')?.value || '';
-        const method = (document.getElementById('filterMethod')?.value || '').toLowerCase();
         const dateFrom = document.getElementById('filterDateFrom')?.value || '';
         const dateTo = document.getElementById('filterDateTo')?.value || '';
         let visibleCount = 0;
@@ -2262,7 +2134,6 @@ $title = 'Wastewater Billing';
             const service = (row.dataset.service || '').toLowerCase();
             const id = (row.dataset.id || '').toLowerCase();
             const rowStatus = row.dataset.status || '';
-            const rowMethod = (row.dataset.method || '').toLowerCase();
             const invoiceDate = row.dataset.invoiceDate || '';
             const rowText = (row.textContent || row.innerText || '').toLowerCase();
 
@@ -2273,10 +2144,9 @@ $title = 'Wastewater Billing';
                                   id.includes(search) || 
                                   rowText.includes(search);
             const matchesStatus = !status || rowStatus === status;
-            const matchesMethod = !method || rowMethod === method;
             const matchesDateFrom = !dateFrom || (invoiceDate && invoiceDate >= dateFrom);
             const matchesDateTo = !dateTo || (invoiceDate && invoiceDate <= dateTo);
-            const isVisible = matchesSearch && matchesStatus && matchesMethod && matchesDateFrom && matchesDateTo;
+            const isVisible = matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo;
 
             row.style.display = isVisible ? '' : 'none';
             if (isVisible) visibleCount++;
@@ -2291,7 +2161,6 @@ $title = 'Wastewater Billing';
     function resetFilters() {
         document.getElementById('searchInvoice').value = '';
         document.getElementById('filterStatus').value = '';
-        document.getElementById('filterMethod').value = '';
         document.getElementById('filterDateFrom').value = '';
         document.getElementById('filterDateTo').value = '';
         const modalFrom = document.getElementById('modalDateFrom');
@@ -2335,7 +2204,7 @@ $title = 'Wastewater Billing';
                         }
                     }
                 }
-                const tax = Math.round(autoFee * 0.06 * 100) / 100;
+                const tax = 0;
 
                 const csrfToken = window.CrudAjax ? window.CrudAjax.getCsrfToken() : '<?php echo csrf_token(); ?>';
                 fetch('../../api/wastewater_billing.php', {

@@ -15,16 +15,18 @@ require_once '../../includes/header.php';
 require_once '../../includes/sidebar.php';
 requireDepartmentAccess('health center services');
 
-// Role check — nurses can only do assessments, NOT create consultations
-$_sessionRole = strtolower(trim($_SESSION['role_description'] ?? $_SESSION['role'] ?? ''));
-$isNurse = str_contains($_sessionRole, 'nurse') || str_contains($_sessionRole, 'midwife');
-$canCreateConsultation = !$isNurse;
-
 require_once __DIR__ . '/../../app/Models/Patient.php';
 require_once __DIR__ . '/../../app/Models/Employee.php';
 require_once __DIR__ . '/../../app/Models/Consultation.php';
 require_once __DIR__ . '/../../app/Models/Triage.php';
 require_once __DIR__ . '/../../app/Controllers/ConsultationController.php';
+require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
+
+// Role check — nurses/midwives can record R3 independent services, doctors record full consultations
+$_sessionRole = strtolower(trim($_SESSION['role_description'] ?? $_SESSION['role'] ?? ''));
+$isNurse = str_contains($_sessionRole, 'nurse') || str_contains($_sessionRole, 'midwife');
+$nurseMidwifeServices = HealthPolicy::nurseMidwifeServices();
+$canCreateConsultation = !$isNurse || !empty($nurseMidwifeServices);
 
 $patientModel = new Patient();
 $dbPatients = [];
@@ -351,6 +353,25 @@ try {
     error_log("Error building pending assessments: " . $e->getMessage());
 }
 
+$mapKeyedByPatientId = [];
+$assessedPatientIds = [];
+try {
+    $allTriageList = $triageModel->all();
+    foreach ($allTriageList as $tr) {
+        $trPid = (int)($tr['patient_id'] ?? 0);
+        if ($trPid > 0) {
+            $assessedPatientIds[$trPid] = true;
+        }
+    }
+} catch (Throwable $e) {}
+foreach ($pendingAssessments as $pa) {
+    if (!empty($pa['patient_id'])) {
+        $pIdInt = (int)$pa['patient_id'];
+        $mapKeyedByPatientId[$pIdInt] = $pa;
+        $assessedPatientIds[$pIdInt] = true;
+    }
+}
+
 // Pagination
 $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $limit = 9;
@@ -489,6 +510,76 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
 
 
 
+    <!-- Assessed Patients Waiting for Doctor Queue -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <h3 class="font-bold text-slate-800 text-sm">Patients Ready for Consultation (Assessed by Nurse)</h3>
+                <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold"><?php echo count($pendingAssessments); ?> waiting</span>
+            </div>
+            <p class="text-xs text-slate-400">Nurse Intake &amp; Assessment Complete</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-100 uppercase tracking-wider text-[11px]">
+                    <tr>
+                        <th class="px-4 py-3">Triage ID</th>
+                        <th class="px-4 py-3">Patient</th>
+                        <th class="px-4 py-3">Age / Sex</th>
+                        <th class="px-4 py-3">Vitals (BP, Temp, HR, Wt/Ht)</th>
+                        <th class="px-4 py-3">Chief Complaint</th>
+                        <th class="px-4 py-3">Priority</th>
+                        <th class="px-4 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <?php if (empty($pendingAssessments)): ?>
+                        <tr>
+                            <td colspan="7" class="px-4 py-6 text-center text-slate-400">
+                                <i class="fa-solid fa-clipboard-check text-slate-300 text-lg mb-1 block"></i>
+                                No assessed patients waiting.
+                            </td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($pendingAssessments as $pa): 
+                            $paJson = htmlspecialchars(json_encode($pa), ENT_QUOTES, 'UTF-8');
+                            $vitalsStr = ($pa['vitals']['bp'] ?: '—') . ' mmHg | ' . ($pa['vitals']['temp'] ? $pa['vitals']['temp'] . '°C' : '—') . ' | ' . ($pa['vitals']['hr'] ? $pa['vitals']['hr'] . ' bpm' : '—') . ' | ' . ($pa['vitals']['weight'] ? $pa['vitals']['weight'] . 'kg' : '—') . '/' . ($pa['vitals']['height'] ? $pa['vitals']['height'] . 'cm' : '—');
+                            $priorityClass = match(strtolower($pa['priority'] ?? '')) {
+                                'urgent', 'high', 'emergency' => 'bg-rose-100 text-rose-800',
+                                'priority' => 'bg-amber-100 text-amber-800',
+                                default => 'bg-emerald-100 text-emerald-800'
+                            };
+                        ?>
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="px-4 py-3 font-mono font-semibold text-slate-700"><?php echo htmlspecialchars($pa['triage_id'] ?? '—'); ?></td>
+                            <td class="px-4 py-3">
+                                <p class="font-bold text-slate-800"><?php echo htmlspecialchars($pa['patient_name'] ?? '—'); ?></p>
+                                <p class="text-[10px] text-slate-400 font-mono"><?php echo htmlspecialchars($pa['patient_code'] ?? '—'); ?></p>
+                            </td>
+                            <td class="px-4 py-3 text-slate-600"><?php echo htmlspecialchars((string)($pa['age'] ?? '—')); ?> / <?php echo htmlspecialchars(ucfirst((string)($pa['gender'] ?? '—'))); ?></td>
+                            <td class="px-4 py-3 text-slate-600 font-mono text-[11px]"><?php echo htmlspecialchars($vitalsStr); ?></td>
+                            <td class="px-4 py-3 text-slate-700 max-w-xs truncate" title="<?php echo htmlspecialchars($pa['chief_complaint'] ?? ''); ?>"><?php echo htmlspecialchars($pa['chief_complaint'] ?? '—'); ?></td>
+                            <td class="px-4 py-3">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase <?php echo $priorityClass; ?>"><?php echo htmlspecialchars($pa['priority'] ?? 'Standard'); ?></span>
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                <?php if ($canCreateConsultation): ?>
+                                <button type="button" onclick='startConsultationFromTriage(<?php echo $paJson; ?>)' class="px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-semibold text-xs inline-flex items-center gap-1.5 shadow-xs">
+                                    <i class="fa-solid fa-stethoscope text-[11px]"></i> Start Consultation
+                                </button>
+                                <?php else: ?>
+                                <span class="text-slate-400 italic text-xs">Awaiting Doctor</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- Search & Filters -->
     <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 mb-6">
         <div class="flex flex-col gap-3">
@@ -532,7 +623,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                 <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Click "New Consultation" above to create your first patient consultation record.</p>
                 <button onclick="ModalSystem.open('addConsultationModal')" class="mt-4 px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium text-sm font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-plus text-xs"></i> New Consultation</button>
                 <?php else: ?>
-                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Consultations are recorded by doctors. Your role allows you to perform <strong>patient assessments (triage)</strong> only.</p>
+                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Consultations are recorded by doctors. Your role allows you to perform <strong>patient assessments</strong> only.</p>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -563,7 +654,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                             <span class="text-slate-500">Doctor / Staff</span>
                             <span class="text-slate-800 font-medium"><?php echo htmlspecialchars($c['doctor_name']); ?></span>
                         </div>
-                        <div class="flex justify-between"><span class="text-slate-500">Date & Time</span><span class="text-slate-800"><?php echo date('M d, Y', strtotime($c['date'])) . ' ' . date('h:i A', strtotime($c['time'])); ?></span></div>
+                        <div class="flex justify-between"><span class="text-slate-500">Date & Time</span><span class="text-slate-800"><?php echo format_ph_datetime($c['date'], 'M d, Y') . ' ' . format_ph_datetime($c['time'], 'h:i A'); ?></span></div>
                         <div class="flex justify-between"><span class="text-slate-500">ICD-10 Code</span><span class="text-slate-800 font-mono font-bold"><?php echo htmlspecialchars($c['icd_code']); ?></span></div>
                     </div>
                     <div class="mt-3 pt-2.5 border-t border-slate-100"><p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Diagnosis</p><p class="text-xs text-slate-800 font-semibold line-clamp-1 mt-0.5"><?php echo htmlspecialchars($c['diagnosis']); ?></p></div>
@@ -659,7 +750,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
 </div>
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-<div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Patient <span class="text-rose-500">*</span></label><select id="add_patient_id" onchange="checkPatientSurveillanceSignals(this.value); checkDuplicateConsultation(this.value);" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none"><option value="">Select Patient</option><?php foreach ($dbPatients as $p): $pId = (int)$p['id']; $isCompletedToday = !empty($completedTodayPatientIds[$pId]); ?><option value="<?php echo $p['id']; ?>" <?php echo $isCompletedToday ? 'disabled class="bg-slate-100 text-slate-400 font-semibold"' : ''; ?>><?php echo htmlspecialchars($p['first_name'] . ' ' . $p['last_name']); ?> (<?php echo htmlspecialchars($p['patient_id'] ?? "P-{$p['id']}"); ?>)<?php if ($isCompletedToday): ?> — [CONSULTATION COMPLETED TODAY]<?php endif; ?></option><?php endforeach; ?></select></div>
+<div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Patient <span class="text-rose-500">*</span></label><select id="add_patient_id" onchange="checkPatientSurveillanceSignals(this.value); checkDuplicateConsultation(this.value);" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none"><option value="">Select Patient</option><?php foreach ($dbPatients as $p): $pId = (int)$p['id']; $isCompletedToday = !empty($completedTodayPatientIds[$pId]); $hasAssessment = !empty($assessedPatientIds[$pId]); $isDisabled = $isCompletedToday || !$hasAssessment; $suffix = $isCompletedToday ? ' — [CONSULTATION COMPLETED TODAY]' : (!$hasAssessment ? ' — [Requires Nurse Assessment First]' : ''); ?><option value="<?php echo $p['id']; ?>" <?php echo $isDisabled ? 'disabled class="bg-slate-100 text-slate-400 font-semibold"' : ''; ?>><?php echo htmlspecialchars($p['first_name'] . ' ' . $p['last_name']); ?> (<?php echo htmlspecialchars($p['patient_id'] ?? "P-{$p['id']}"); ?>)<?php echo $suffix; ?></option><?php endforeach; ?></select></div>
 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Attending Doctor / Staff <span class="text-rose-500">*</span></label><select id="add_employee_id" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none"><option value="">Select Doctor / Staff</option><?php foreach ($medicalStaff as $e): $displayName = $e['full_name'] ?? $e['name'] ?? "Employee #{$e['id']}"; $isSelected = ($loggedInDoctorId && (int)$e['id'] === (int)$loggedInDoctorId); ?><option value="<?php echo $e['id']; ?>" <?php echo $isSelected ? 'selected' : ''; ?>><?php echo htmlspecialchars($displayName); ?> (<?php echo htmlspecialchars($e['role_description'] ?? 'Doctor'); ?>)</option><?php endforeach; ?></select></div>
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4"><div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Date <span class="text-rose-500">*</span></label><input type="date" id="add_date" value="<?php echo date('Y-m-d'); ?>" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none"></div><div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Time <span class="text-rose-500">*</span></label><input type="time" id="add_time" value="<?php echo date('H:i'); ?>" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none"></div></div>
@@ -780,6 +871,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
 <script>
     const CONSULTATIONS_DATA = <?php echo json_encode((object)array_column($consultations, null, 'id'), JSON_UNESCAPED_UNICODE); ?>;
     const PATIENTS_MAP = <?php echo json_encode((object)$patientsJsMap, JSON_UNESCAPED_UNICODE); ?>;
+    window.PENDING_ASSESSMENTS_MAP = <?php echo json_encode($mapKeyedByPatientId, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP); ?>;
     let activeDateFilter = 'all';
    
     // ============================================================
@@ -1912,7 +2004,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                 const _safeOpen = ModalSystem.open.bind(ModalSystem);
                 ModalSystem.open = function(id) {
                     if (id === 'addConsultationModal') {
-                        ModalSystem.toast.warning('Nurses can only perform patient assessments (triage). Consultations are for doctors only.', {title: '⚕️ Access Restricted', duration: 4000});
+                        ModalSystem.toast.warning('Nurses can only perform patient assessments. Consultations are for doctors only.', {title: '⚕️ Access Restricted', duration: 4000});
                         return;
                     }
                     _safeOpen(id);

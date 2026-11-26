@@ -177,7 +177,7 @@ foreach ($clusters as $c) {
         }
     }
 
-    // Never render a ghost cluster with 0 cases inside District 1
+    // Never render a ghost cluster with 0 cases
     if (empty($matchedPoints)) {
         continue;
     }
@@ -264,7 +264,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
             <div class="flex items-center gap-3 mb-1">
                 <h2 class="text-2xl font-black text-slate-900 tracking-tight">Geospatial Disease Surveillance</h2>
                 <span class="px-3 py-1 bg-brand-light text-brand-dark rounded-full text-xs font-bold flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-location-dot"></i> Caloocan City
+                    <i class="fa-solid fa-location-dot"></i> Local Health Jurisdiction
                 </span>
             </div>
             <p class="text-sm text-slate-500">Real-time epidemiological point density, multi-source ingestion & 14-day rolling outbreak clustering</p>
@@ -368,9 +368,9 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
         <div class="flex items-center justify-between cursor-pointer" onclick="document.getElementById('unmappedList').classList.toggle('hidden')">
             <div class="flex items-center gap-2 font-bold">
                 <i class="fa-solid fa-circle-info text-amber-600"></i>
-                <span><?= count($unmapped); ?> Out-of-District / Unmapped Record(s) Triaged</span>
+                <span><?= count($unmapped); ?> Unmapped Location Record(s)</span>
             </div>
-            <button type="button" class="text-amber-700 hover:underline font-bold text-[11px]">View Triaged Cases <i class="fa-solid fa-chevron-down text-[10px] ml-1"></i></button>
+            <button type="button" class="text-amber-700 hover:underline font-bold text-[11px]">View Unmapped Cases <i class="fa-solid fa-chevron-down text-[10px] ml-1"></i></button>
         </div>
         <div id="unmappedList" class="hidden mt-3 pt-3 border-t border-amber-200 max-h-40 overflow-y-auto space-y-1">
             <?php foreach ($unmapped as $um): ?>
@@ -391,71 +391,68 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
             <div>
                 <div class="flex items-center gap-2">
                     <i class="fa-solid fa-map text-brand-medium"></i>
-                    <h3 class="font-bold text-slate-800 text-sm">Caloocan Spatial Epidemiology GIS</h3>
-                    <span class="text-xs text-brand-dark font-bold bg-brand-light/70 px-2 py-0.5 rounded-full border border-brand-medium/20">193 Barangays &bull; 16 Zones</span>
+                    <h3 class="font-bold text-slate-800 text-sm">Spatial Epidemiology GIS</h3>
+                    <span id="gisLocationBadge" class="text-xs text-brand-dark font-bold bg-brand-light/70 px-2 py-0.5 rounded-full border border-brand-medium/20">Location-Based Coverage</span>
                 </div>
-                <p class="text-[11px] text-slate-500 mt-0.5">Dual Enclaves: South (13.63 km² | 7×6 km) &bull; North (39.71 km² | 10×8 km) &bull; Total Area: 53.33 km²</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Dynamic disease surveillance map centered on active cases and staff location</p>
             </div>
 
-            <!-- Region & Territory Switcher -->
-            <div class="flex items-center gap-1.5 bg-slate-200/60 p-1 rounded-xl border border-slate-200">
-                <button type="button" id="btnRegion_whole" onclick="switchCaloocanRegion('whole')" class="px-2.5 py-1 font-semibold rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 transition text-[11px]">
-                    <i class="fa-solid fa-earth-asia text-[10px] mr-1"></i> Whole City
-                </button>
-                <button type="button" id="btnRegion_south" onclick="switchCaloocanRegion('south')" class="px-2.5 py-1 font-bold rounded-lg bg-brand-dark text-white shadow-2xs transition text-[11px]">
-                    <i class="fa-solid fa-city text-[10px] mr-1"></i> South (13.63 km²)
-                </button>
-                <button type="button" id="btnRegion_north" onclick="switchCaloocanRegion('north')" class="px-2.5 py-1 font-semibold rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 transition text-[11px]">
-                    <i class="fa-solid fa-mountain-sun text-[10px] mr-1"></i> North (39.71 km²)
-                </button>
-            </div>
-
-            <!-- Layer & Timeline Controls -->
-            <div class="flex items-center gap-3 flex-wrap text-xs">
-                <!-- Street / Satellite Switch -->
+            <!-- Streamlined Map Controls (4 Clear Groups) -->
+            <div class="flex items-center gap-2.5 flex-wrap text-xs">
+                <!-- 1. Base Map Style -->
                 <div class="flex items-center bg-slate-200/70 p-0.5 rounded-lg border border-slate-200">
                     <button type="button" id="btnStreet" onclick="switchBaseLayer('street')" class="px-2.5 py-1 font-bold rounded-md bg-white text-brand-dark shadow-2xs transition text-[11px]">
-                        <i class="fa-solid fa-map"></i> Street
+                        <i class="fa-solid fa-map mr-1"></i>Street
                     </button>
                     <button type="button" id="btnSatellite" onclick="switchBaseLayer('satellite')" class="px-2.5 py-1 font-bold rounded-md text-slate-500 hover:text-slate-800 transition text-[11px]">
-                        <i class="fa-solid fa-satellite"></i> Satellite
+                        <i class="fa-solid fa-satellite mr-1"></i>Satellite
                     </button>
                 </div>
 
-                <label class="flex items-center gap-1.5 text-slate-600 font-semibold cursor-pointer select-none">
-                    <input type="checkbox" id="togglePoints" checked onchange="toggleLayer('points')" class="rounded text-brand-dark focus:ring-brand-medium">
-                    Case Points
-                </label>
+                <!-- 2. Consolidated Map Layers Dropdown -->
+                <div class="relative" id="layersDropdownWrap">
+                    <button type="button" id="layersMenuBtn" onclick="toggleLayersMenu(event)" class="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-lg transition text-[11px] flex items-center gap-1.5 shadow-2xs">
+                        <i class="fa-solid fa-layer-group text-brand-medium"></i>
+                        <span>Layers</span>
+                        <span id="activeLayersCount" class="px-1.5 py-0.2 bg-brand-light text-brand-dark rounded-full text-[10px] font-black">3</span>
+                        <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+                    </button>
+                    <div id="layersMenuPanel" class="hidden absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-lg p-2.5 space-y-2 z-30">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1 pb-1 border-b border-slate-100">Map Overlays</div>
+                        <label class="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer select-none">
+                            <input type="checkbox" id="togglePoints" checked onchange="toggleLayer('points')" class="rounded text-brand-dark focus:ring-brand-medium">
+                            <span>Case Points</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 text-red-600 font-bold cursor-pointer select-none">
+                            <input type="checkbox" id="toggleClusters" checked onchange="toggleLayer('clusters')" class="rounded text-brand-dark focus:ring-brand-medium">
+                            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>Outbreak Clusters</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer select-none">
+                            <input type="checkbox" id="toggleBuffers" checked onchange="toggleLayer('buffers')" class="rounded text-brand-dark focus:ring-brand-medium">
+                            <span>Attack Rate</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer select-none">
+                            <input type="checkbox" id="toggleHeatmap" onchange="toggleLayer('heatmap')" class="rounded text-brand-dark focus:ring-brand-medium">
+                            <span>Heatmap</span>
+                        </label>
+                    </div>
+                </div>
 
-                <label class="flex items-center gap-1.5 text-slate-600 font-semibold cursor-pointer select-none">
-                    <input type="checkbox" id="toggleClusters" checked onchange="toggleLayer('clusters')" class="rounded text-brand-dark focus:ring-brand-medium">
-                    <span class="flex items-center gap-1 text-red-600 font-bold">
-                        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-                        Outbreak Clusters
-                    </span>
-                </label>
-
-                <label class="flex items-center gap-1.5 text-slate-600 font-semibold cursor-pointer select-none">
-                    <input type="checkbox" id="toggleBuffers" checked onchange="toggleLayer('buffers')" class="rounded text-brand-dark focus:ring-brand-medium">
-                    Attack Rate
-                </label>
-
-                <label class="flex items-center gap-1.5 text-slate-600 font-semibold cursor-pointer select-none">
-                    <input type="checkbox" id="toggleHeatmap" onchange="toggleLayer('heatmap')" class="rounded text-brand-dark focus:ring-brand-medium">
-                    Heatmap
-                </label>
-
-                <!-- Interactive Time Slider & Animated Playback -->
+                <!-- 3. Month Timeline Filter (0..5 = 6 Months, 6 = All Months) -->
                 <div class="flex items-center gap-2 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200">
                     <i class="fa-regular fa-clock text-slate-400"></i>
-                    <input type="range" id="timeSlider" min="0" max="5" value="5" step="1" oninput="handleTimeSlider(this.value)" class="w-20 h-1.5 bg-slate-300 rounded-lg appearance-none cursor-pointer">
-                    <span id="timeLabel" class="font-bold text-brand-dark text-[11px] min-w-[55px]">All Months</span>
-                    <button type="button" id="btnPlayTimeline" onclick="toggleTimelineAnimation()" class="px-2 py-0.5 bg-brand-dark text-white rounded text-[10px] hover:bg-brand-medium transition">
+                    <input type="range" id="timeSlider" min="0" max="6" value="6" step="1" oninput="handleTimeSlider(this.value)" class="w-20 h-1.5 bg-slate-300 rounded-lg appearance-none cursor-pointer">
+                    <span id="timeLabel" class="font-bold text-brand-dark text-[11px] min-w-[58px]">All Months</span>
+                    <button type="button" id="btnPlayTimeline" onclick="toggleTimelineAnimation()" title="Play 6-month spread" class="px-2 py-0.5 bg-brand-dark text-white rounded text-[10px] hover:bg-brand-medium transition">
                         <i class="fa-solid fa-play"></i>
                     </button>
                 </div>
 
-                <button onclick="resetMapView()" class="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-lg transition text-[11px] flex items-center gap-1.5 shadow-2xs">
+                <!-- 4. Location Actions -->
+                <button type="button" id="btnLocateUser" onclick="locateUser(true)" class="px-2.5 py-1.5 font-bold rounded-lg bg-brand-dark text-white shadow-2xs hover:bg-brand-medium transition text-[11px] flex items-center gap-1">
+                    <i class="fa-solid fa-location-crosshairs text-[10px]"></i> My Location
+                </button>
+                <button type="button" onclick="resetMapView()" class="px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-lg transition text-[11px] flex items-center gap-1 shadow-2xs">
                     <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Reset
                 </button>
             </div>
@@ -468,7 +465,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
             <div class="absolute bottom-7 left-7 bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-slate-200/90 shadow-lg text-[11px] z-10 pointer-events-auto">
                 <div class="font-black text-slate-800 text-[10px] uppercase tracking-wider border-b border-slate-100 pb-1 mb-2 flex items-center justify-between gap-4">
                     <span>GIS Map Legend</span>
-                    <span class="text-[9px] text-slate-400 font-normal">District 1</span>
+                    <span class="text-[9px] text-slate-400 font-normal">Local Scope</span>
                 </div>
                 <div class="space-y-1.5 text-slate-600">
                     <div class="flex items-center gap-2">
@@ -544,7 +541,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
                     <i class="fa-solid fa-list-check text-brand-medium"></i>
                     Unified Primary Surveillance Feed
                 </h3>
-                <p class="text-xs text-slate-400 mt-0.5">Aggregated cases from Epidemiological Reports, Consultations & Immunizations across Caloocan City</p>
+                <p class="text-xs text-slate-400 mt-0.5">Aggregated cases from Epidemiological Reports, Consultations & Immunizations across monitored local zones</p>
             </div>
             
             <!-- Quick Filters & Search Bar -->
@@ -744,102 +741,41 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
         ]
     };
 
-    // Caloocan City Geographical Bounds (Encompassing Both Non-Contiguous South & North Enclaves)
-    const CALOOCAN_WHOLE_BOUNDS = [
-        [120.9400, 14.6250], // Southwest Coordinates (Maypajo / Kaunlaran Waterfront edge)
-        [121.1150, 14.8100]  // Northeast Coordinates (Tala North / Pangarap edge)
-    ];
+    // Dynamic default center based on active surveillance cases (falls back to regional default)
+    let userLocationCoords = null;
+    let userLocationMarker = null;
 
-    // South Caloocan (Urban Center - 13.63 km² - 7km E-W × 6km N-S)
-    const SOUTH_CALOOCAN_POLYGON = {
-        type: 'Feature',
-        geometry: {
-            type: 'Polygon',
-            coordinates: [[
-                [120.9620, 14.6380], // Maypajo West
-                [120.9670, 14.6540], // Dagat-Dagatan / Zone 1
-                [120.9710, 14.6610],
-                [120.9740, 14.6655], // Zone 8 North
-                [120.9850, 14.6670], // EDSA
-                [120.9920, 14.6710], // Zone 14 Baesa
-                [120.9960, 14.6775], // Zone 15 Santa Quiteria
-                [121.0040, 14.6740], // East edge
-                [121.0005, 14.6670],
-                [120.9960, 14.6620], // Bagong Barrio East
-                [120.9890, 14.6500], // Grace Park East
-                [120.9820, 14.6360], // Manila border (R. Papa / 2nd Ave)
-                [120.9700, 14.6380], // Maypajo South
-                [120.9620, 14.6380]  // Loop
-            ]]
-        },
-        properties: { name: 'South Caloocan (Urban Center - 13.63 km²)' }
-    };
-
-    // North Caloocan (Residential Subdivisions & Rolling Hills - 39.71 km² - 10km E-W × 8km N-S)
-    const NORTH_CALOOCAN_POLYGON = {
-        type: 'Feature',
-        geometry: {
-            type: 'Polygon',
-            coordinates: [[
-                [121.0050, 14.7180], // Bagbaguin West
-                [121.0180, 14.7300], // Kaybiga
-                [121.0220, 14.7450], // Llano
-                [121.0260, 14.7580], // Bagumbong North
-                [121.0380, 14.7750], // Bagong Silang West
-                [121.0500, 14.7880], // Bagong Silang North (San Jose Del Monte border)
-                [121.0700, 14.7850], // Santo Niño North
-                [121.0880, 14.7780], // Pangarap Village North
-                [121.0850, 14.7550], // Quirino Highway / Amparo
-                [121.0650, 14.7450], // Bankers Village
-                [121.0480, 14.7380], // Urduja / Zabarte
-                [121.0250, 14.7250], // Deparo South
-                [121.0050, 14.7180]  // Loop
-            ]]
-        },
-        properties: { name: 'North Caloocan (Subdivisions - 39.71 km²)' }
-    };
-
-    const REGION_PRESETS = {
-        whole: {
-            center: [121.0150, 14.7100],
-            zoom: 11.4,
-            pitch: 20,
-            bearing: 0,
-            label: 'Whole Caloocan (193 Barangays)'
-        },
-        south: {
-            center: [120.9845, 14.6560],
-            zoom: 13.5,
-            pitch: 28,
-            bearing: -6,
-            label: 'South Caloocan (Zones 1–15 | 13.63 km²)'
-        },
-        north: {
-            center: [121.0450, 14.7580],
-            zoom: 12.8,
-            pitch: 24,
-            bearing: -4,
-            label: 'North Caloocan (Zone 16 | 39.71 km²)'
+    function getDefaultMapCenter() {
+        const valid = (MAP_POINTS || []).filter(p => Number.isFinite(Number(p.lng)) && Number.isFinite(Number(p.lat)));
+        if (valid.length > 0) {
+            const avgLng = valid.reduce((sum, p) => sum + Number(p.lng), 0) / valid.length;
+            const avgLat = valid.reduce((sum, p) => sum + Number(p.lat), 0) / valid.length;
+            return [avgLng, avgLat];
         }
-    };
+        return [120.9842, 14.5995];
+    }
 
     function initMap() {
-        const centerCoords = [120.9845, 14.6560]; // South Caloocan default centroid
+        const centerCoords = getDefaultMapCenter();
 
         map = new maplibregl.Map({
             container: 'surveillance-map',
             style: COMBINED_STYLE,
             center: centerCoords,
-            zoom: 13.5,
-            minZoom: 10.5, // Allows zooming out to view both non-contiguous areas
+            zoom: 12.5,
+            minZoom: 4,
             maxZoom: 18.5,
-            maxBounds: CALOOCAN_WHOLE_BOUNDS, // Restricts camera strictly to Caloocan City borders
-            pitch: 28,
-            bearing: -6,
+            pitch: 20,
+            bearing: 0,
             antialias: true
         });
 
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+        map.addControl(new maplibregl.GeolocateControl({
+            positionOptions: { enableHighAccuracy: true },
+            trackUserLocation: false,
+            showUserHeading: true
+        }), 'top-right');
         map.addControl(new maplibregl.FullscreenControl(), 'top-right');
 
         // Accessibility 7.8: Screen Reader ARIA-Live Map Announcer
@@ -858,85 +794,70 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
 
         map.on('load', () => {
             setupMapSourcesAndLayers();
-            announceGisMapState('GIS Surveillance Map loaded with Caloocan South and North boundaries, barangays, and disease clusters.');
+            announceGisMapState('GIS Surveillance Map loaded with active disease cases and clusters.');
+            // Attempt passive geolocation to center on staff/user location if permitted
+            locateUser(false);
         });
     }
 
-    function switchCaloocanRegion(reg) {
-        if (!map || !REGION_PRESETS[reg]) return;
-        const p = REGION_PRESETS[reg];
-        map.flyTo({ center: p.center, zoom: p.zoom, pitch: p.pitch, bearing: p.bearing, speed: 1.2 });
-
-        ['whole', 'south', 'north'].forEach(k => {
-            const btn = document.getElementById('btnRegion_' + k);
-            if (btn) {
-                if (k === reg) {
-                    btn.className = 'px-2.5 py-1 font-bold rounded-lg bg-brand-dark text-white shadow-2xs transition text-[11px]';
-                } else {
-                    btn.className = 'px-2.5 py-1 font-semibold rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 transition text-[11px]';
-                }
+    function locateUser(showFeedback = true) {
+        if (!navigator.geolocation) {
+            if (showFeedback && typeof showAppToast === 'function') {
+                showAppToast('warning', 'Geolocation is not supported by your browser.', 'Location Unavailable');
             }
-        });
-        announceGisMapState('Camera transitioned to ' + p.label);
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const lng = pos.coords.longitude;
+                const lat = pos.coords.latitude;
+                userLocationCoords = [lng, lat];
+
+                if (map) {
+                    if (!userLocationMarker) {
+                        const el = document.createElement('div');
+                        el.className = 'w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-md ring-4 ring-blue-500/25';
+                        userLocationMarker = new maplibregl.Marker({ element: el })
+                            .setLngLat(userLocationCoords)
+                            .setPopup(new maplibregl.Popup({ offset: 14 }).setHTML('<div class="p-2 text-xs font-bold text-slate-800">Your Current Location</div>'))
+                            .addTo(map);
+                    } else {
+                        userLocationMarker.setLngLat(userLocationCoords);
+                    }
+
+                    map.flyTo({ center: userLocationCoords, zoom: 13.5, pitch: 20, bearing: 0, speed: 1.2 });
+                }
+
+                const badge = document.getElementById('gisLocationBadge');
+                if (badge) {
+                    badge.textContent = 'Centered on Your Location';
+                }
+                announceGisMapState('Map centered on your current location.');
+            },
+            () => {
+                if (showFeedback && typeof showAppToast === 'function') {
+                    showAppToast('info', 'Location permission was declined. Showing active surveillance cases instead.', 'Using Case Extent');
+                }
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
+        );
+    }
+
+    function fitAllCases() {
+        if (!map) return;
+        const valid = (MAP_POINTS || []).filter(p => Number.isFinite(Number(p.lng)) && Number.isFinite(Number(p.lat)));
+        if (valid.length === 0) {
+            map.flyTo({ center: getDefaultMapCenter(), zoom: 12.5, pitch: 20, bearing: 0, speed: 1.2 });
+            return;
+        }
+        const bounds = new maplibregl.LngLatBounds();
+        valid.forEach(p => bounds.extend([Number(p.lng), Number(p.lat)]));
+        map.fitBounds(bounds, { padding: 60, maxZoom: 14.5, duration: 900 });
+        announceGisMapState('Map fitted to all active surveillance cases.');
     }
 
     function setupMapSourcesAndLayers() {
-        // South Caloocan Boundary Source & Enclosure
-        map.addSource('caloocan-south-src', {
-            type: 'geojson',
-            data: SOUTH_CALOOCAN_POLYGON
-        });
-
-        map.addLayer({
-            id: 'caloocan-south-fill',
-            type: 'fill',
-            source: 'caloocan-south-src',
-            paint: {
-                'fill-color': '#0B4F4A',
-                'fill-opacity': 0.04
-            }
-        });
-
-        map.addLayer({
-            id: 'caloocan-south-line',
-            type: 'line',
-            source: 'caloocan-south-src',
-            paint: {
-                'line-color': '#0B4F4A',
-                'line-width': 2.5,
-                'line-dasharray': [3, 2],
-                'line-opacity': 0.8
-            }
-        });
-
-        // North Caloocan Boundary Source & Enclosure
-        map.addSource('caloocan-north-src', {
-            type: 'geojson',
-            data: NORTH_CALOOCAN_POLYGON
-        });
-
-        map.addLayer({
-            id: 'caloocan-north-fill',
-            type: 'fill',
-            source: 'caloocan-north-src',
-            paint: {
-                'fill-color': '#0B4F4A',
-                'fill-opacity': 0.04
-            }
-        });
-
-        map.addLayer({
-            id: 'caloocan-north-line',
-            type: 'line',
-            source: 'caloocan-north-src',
-            paint: {
-                'line-color': '#0B4F4A',
-                'line-width': 2.5,
-                'line-dasharray': [3, 2],
-                'line-opacity': 0.8
-            }
-        });
-
         // 1. Case Points GeoJSON
         const caseFeatures = MAP_POINTS.map(p => ({
             type: 'Feature',
@@ -1113,7 +1034,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
                         <span class="text-[10px] px-1.5 py-0.5 rounded font-bold" style="background-color: ${b.color}20; color: ${b.color};">${escapeHtml(b.risk)}</span>
                     </div>
                     <div class="text-[11px] text-slate-600 font-medium">
-                        ${b.landmark ? escapeHtml(b.landmark) : 'District 1 Monitored Area'}
+                        ${b.landmark ? escapeHtml(b.landmark) : 'Monitored Area'}
                     </div>
                     <div class="border-t border-slate-100 pt-1 text-[10px] space-y-0.5 text-slate-500">
                         <div><strong>Active Cases:</strong> <span class="font-bold text-slate-800">${b.total}</span></div>
@@ -1159,6 +1080,27 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
         });
     }
 
+    function toggleLayersMenu(e) {
+        if (e) e.stopPropagation();
+        const panel = document.getElementById('layersMenuPanel');
+        if (panel) panel.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('layersDropdownWrap');
+        const panel = document.getElementById('layersMenuPanel');
+        if (wrap && panel && !wrap.contains(e.target)) {
+            panel.classList.add('hidden');
+        }
+    });
+
+    function updateActiveLayersBadge() {
+        const ids = ['togglePoints', 'toggleClusters', 'toggleBuffers', 'toggleHeatmap'];
+        const count = ids.reduce((acc, id) => acc + (document.getElementById(id)?.checked ? 1 : 0), 0);
+        const badge = document.getElementById('activeLayersCount');
+        if (badge) badge.textContent = String(count);
+    }
+
     function switchBaseLayer(type) {
         currentBaseStyle = type;
         if (!map || !map.isStyleLoaded()) return;
@@ -1177,6 +1119,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
     }
 
     function toggleLayer(layerName) {
+        updateActiveLayersBadge();
         if (!map || !map.isStyleLoaded()) return;
 
         if (layerName === 'points') {
@@ -1200,18 +1143,25 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
     }
 
     function handleTimeSlider(val) {
-        val = parseInt(val);
+        val = parseInt(val, 10);
         const label = document.getElementById('timeLabel');
-        if (val === 5) {
+        if (val === 6) {
             label.textContent = 'All Months';
             if (map && map.getLayer('layer-points')) {
                 map.setFilter('layer-points', null);
             }
+            if (map && map.getLayer('layer-heatmap')) {
+                map.setFilter('layer-heatmap', null);
+            }
         } else {
             const m = TIMELINE_MONTHS[val] || 'Current';
             label.textContent = m;
+            const filterExpr = ['==', ['get', 'month'], m];
             if (map && map.getLayer('layer-points')) {
-                map.setFilter('layer-points', ['==', ['get', 'month'], m]);
+                map.setFilter('layer-points', filterExpr);
+            }
+            if (map && map.getLayer('layer-heatmap')) {
+                map.setFilter('layer-heatmap', filterExpr);
             }
         }
     }
@@ -1236,8 +1186,8 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
                 clearInterval(animationInterval);
                 animationInterval = null;
                 btn.innerHTML = '<i class="fa-solid fa-play"></i>';
-                document.getElementById('timeSlider').value = 5;
-                handleTimeSlider(5);
+                document.getElementById('timeSlider').value = 6;
+                handleTimeSlider(6);
                 return;
             }
             document.getElementById('timeSlider').value = idx;
@@ -1279,8 +1229,11 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
     }
 
     function resetMapView() {
-        if (map) {
-            map.flyTo({ center: [120.9850, 14.6610], zoom: 13.6, pitch: 28, bearing: -6, speed: 1.2 });
+        if (!map) return;
+        if (userLocationCoords) {
+            map.flyTo({ center: userLocationCoords, zoom: 13.5, pitch: 20, bearing: 0, speed: 1.2 });
+        } else {
+            fitAllCases();
         }
     }
 

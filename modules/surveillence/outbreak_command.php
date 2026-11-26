@@ -57,7 +57,7 @@ $trendsJson = json_encode($trendData);
             <div class="flex items-center gap-3 mb-1">
                 <h2 class="text-2xl font-black text-slate-900 tracking-tight">Outbreak Surveillance & Early Warning</h2>
                 <span class="px-3 py-1 bg-brand-light text-brand-dark rounded-full text-xs font-bold flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-shield-virus"></i> Caloocan City
+                    <i class="fa-solid fa-shield-virus"></i> Local Surveillance Jurisdiction
                 </span>
             </div>
             <p class="text-sm text-slate-500">Epidemiological anomaly engine and 2-SD moving baseline surveillance monitoring</p>
@@ -128,7 +128,7 @@ $trendsJson = json_encode($trendData);
             </div>
             <div class="mt-3 flex items-center gap-2">
                 <span class="px-2 py-0.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full text-[10px] font-bold">
-                    South & North Caloocan Registry
+                    Active Surveillance Registry
                 </span>
             </div>
         </div>
@@ -198,7 +198,7 @@ $trendsJson = json_encode($trendData);
                             <tr>
                                 <td colspan="7" class="px-4 py-12 text-center text-slate-400">
                                     <i class="fa-solid fa-shield-halved text-3xl mb-2 opacity-30 text-emerald-500 block"></i>
-                                    <span>All District 1 zones are within normal baseline thresholds (0 Active Outbreak Spikes).</span>
+                                    <span>All monitored zones are within normal baseline thresholds (0 Active Outbreak Spikes).</span>
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -222,15 +222,18 @@ $trendsJson = json_encode($trendData);
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <div class="flex items-center gap-2">
-                                            <span class="font-black text-slate-900 text-sm"><?= $alert['cases'] ?></span>
-                                            <span class="text-slate-400">/ <?= $alert['threshold'] ?> threshold</span>
+                                            <span class="font-black text-slate-900 text-sm"><?= (int)$alert['cases'] ?></span>
+                                            <span class="text-slate-400">/ <?= (int)$alert['threshold'] ?> threshold</span>
                                             <?php if ($alert['variance'] > 0): ?>
-                                                <span class="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">+<?= $alert['variance'] ?> spike</span>
+                                                <span class="text-[10px] font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded">+<?= (int)$alert['variance'] ?> spike</span>
                                             <?php endif; ?>
                                         </div>
+                                        <p class="text-[10px] font-mono text-slate-400 mt-0.5">
+                                            12-wk baseline: μ = <?= number_format((float)($alert['mean_12wk'] ?? 0), 2) ?>, σ = <?= number_format((float)($alert['sd_12wk'] ?? 0), 2) ?> · Formula: μ + 2σ
+                                        </p>
                                     </td>
                                     <td class="px-4 py-3.5 text-slate-500 text-[11px]">
-                                        <?= date('M d, Y h:i A', strtotime($alert['created_at'])) ?>
+                                        <?= function_exists('format_ph_datetime') ? format_ph_datetime($alert['created_at']) : date('M d, Y h:i A', strtotime($alert['created_at'])) ?>
                                     </td>
                                     <td class="px-4 py-3.5 text-right">
                                         <button onclick="viewAlertDetails(<?= htmlspecialchars(json_encode($alert), ENT_QUOTES) ?>)" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5">
@@ -250,7 +253,7 @@ $trendsJson = json_encode($trendData);
             <div class="flex items-center justify-between">
                 <div>
                     <h3 class="text-sm font-bold text-slate-800">Longitudinal Disease Trends (12-Week Moving Window)</h3>
-                    <p class="text-xs text-slate-400">Weekly incident patterns for reportable conditions across Caloocan District 1 Zones.</p>
+                    <p class="text-xs text-slate-400">Weekly incident patterns for reportable conditions across all monitored zones.</p>
                 </div>
             </div>
             <div class="w-full h-[420px] p-4 bg-slate-50/50 rounded-xl border border-slate-200">
@@ -260,10 +263,10 @@ $trendsJson = json_encode($trendData);
     </div>
 </div>
 
-<!-- ALERT DETAILS MODAL (READ-ONLY) -->
+<!-- ALERT DETAILS MODAL (READ-ONLY WITH STATISTICAL EVIDENCE & CASE LINE-LIST) -->
 <div id="alertDetailsModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/50">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50/50 shrink-0">
             <div class="flex items-center gap-2">
                 <div class="w-8 h-8 rounded-lg bg-brand-light text-brand-dark flex items-center justify-center font-bold">
                     <i class="fa-solid fa-circle-info"></i>
@@ -274,10 +277,10 @@ $trendsJson = json_encode($trendData);
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
-        <div class="p-6 space-y-4 text-xs" id="detailModalContent">
+        <div class="p-6 space-y-4 text-xs overflow-y-auto flex-1" id="detailModalContent">
             <!-- Dynamic content populated by JS -->
         </div>
-        <div class="flex justify-end px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+        <div class="flex justify-end px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
             <button type="button" onclick="ModalSystem.close('alertDetailsModal')" class="px-4 py-2 bg-brand-dark text-white rounded-lg hover:bg-brand-medium transition text-xs font-semibold">
                 Close
             </button>
@@ -372,15 +375,66 @@ $trendsJson = json_encode($trendData);
         
         const isOutbreak = alert.plain_status.includes('Outbreak') || alert.severity === 'Critical';
         const protocolText = isOutbreak 
-            ? '🚨 <strong>Outbreak Escalation Protocol</strong>: Case volume has crossed the +2 Standard Deviation upper epidemic threshold. Recommended action: Active field contact investigation, water/vector sampling in ' + alert.zone + ', and heightened syndromic monitoring.'
-            : '🟡 <strong>Active Surveillance Watch Protocol</strong>: Early cluster signal (+1 Standard Deviation above baseline). Recommended action: Intensify sentinel surveillance, verify triage entries, and monitor for additional cases in ' + alert.zone + '.';
+            ? '🚨 <strong>Outbreak Escalation Protocol</strong>: Case volume has crossed the +2 Standard Deviation upper epidemic threshold. Recommended action: Active field contact investigation, water/vector sampling in ' + escapeHtml(alert.zone) + ', and heightened syndromic monitoring.'
+            : '🟡 <strong>Active Surveillance Watch Protocol</strong>: Early cluster signal (+1 Standard Deviation above baseline). Recommended action: Intensify sentinel surveillance, verify triage entries, and monitor for additional cases in ' + escapeHtml(alert.zone) + '.';
+
+        const mean12 = Number(alert.mean_12wk ?? 0).toFixed(2);
+        const sd12 = Number(alert.sd_12wk ?? 0).toFixed(2);
+        const currentCases = Number(alert.current_cases ?? alert.cases ?? 0);
+        const thresholdVal = Number(alert.threshold ?? 3);
+        const formulaStr = alert.formula_used || `DOH PIDSR C-SUM (Mean + 2 SD): μ = ${mean12}, σ = ${sd12} → max(3, round(${mean12} + 2 × ${sd12})) = ${thresholdVal}`;
+        const evidenceList = Array.isArray(alert.evidence_cases) ? alert.evidence_cases : [];
+
+        const evidenceRowsHtml = evidenceList.length > 0
+            ? evidenceList.map(ev => `
+                <tr class="border-b border-slate-100 hover:bg-slate-50/80">
+                    <td class="px-3 py-2 font-mono font-bold text-[11px] text-brand-dark">${escapeHtml(ev.case_code || '—')}</td>
+                    <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(ev.patient_name || 'Anonymous')}</td>
+                    <td class="px-3 py-2 text-slate-600">${Number(ev.age || 0)}y / ${escapeHtml(ev.gender || '—')}</td>
+                    <td class="px-3 py-2 text-slate-600">${escapeHtml(ev.barangay || alert.zone)}</td>
+                    <td class="px-3 py-2 font-mono text-[11px] text-slate-500">${escapeHtml(ev.onset_date || '—')}</td>
+                    <td class="px-3 py-2">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(ev.status || 'Reported')}</span>
+                    </td>
+                </tr>
+            `).join('')
+            : `<tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">No matching case reports found in registry for ${escapeHtml(alert.disease)} in ${escapeHtml(alert.zone)}.</td></tr>`;
 
         const content = `
-            <div class="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                 <div><span class="text-slate-400 font-bold uppercase text-[10px]">Tracked Disease</span><p class="font-black text-slate-900 text-sm mt-0.5">${escapeHtml(alert.disease)}</p></div>
                 <div><span class="text-slate-400 font-bold uppercase text-[10px]">Surveillance Zone</span><p class="font-black text-slate-900 text-sm mt-0.5">${escapeHtml(alert.zone)}</p></div>
-                <div><span class="text-slate-400 font-bold uppercase text-[10px]">Active Cases</span><p class="font-black text-slate-900 text-sm mt-0.5">${alert.cases} Recorded</p></div>
-                <div><span class="text-slate-400 font-bold uppercase text-[10px]">Calculated Baseline Threshold</span><p class="font-black text-slate-900 text-sm mt-0.5">${alert.threshold} Threshold</p></div>
+                <div><span class="text-slate-400 font-bold uppercase text-[10px]">Active Cases</span><p class="font-black text-slate-900 text-sm mt-0.5">${currentCases} Recorded</p></div>
+                <div><span class="text-slate-400 font-bold uppercase text-[10px]">Computed Threshold</span><p class="font-black text-slate-900 text-sm mt-0.5">${thresholdVal} Cases</p></div>
+            </div>
+
+            <!-- Statistical Calculation Breakdown -->
+            <div class="p-3.5 bg-brand-light/40 border border-brand-border rounded-xl space-y-2">
+                <p class="text-[11px] font-bold text-brand-dark uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-square-root-variable"></i>
+                    DOH PIDSR C-SUM Statistical Calculation Breakdown
+                </p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase block">12-Week Mean (μ)</span>
+                        <span class="font-mono font-black text-slate-800 text-sm">${mean12}</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase block">12-Week SD (σ)</span>
+                        <span class="font-mono font-black text-slate-800 text-sm">${sd12}</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase block">Computed Threshold</span>
+                        <span class="font-mono font-black text-brand-dark text-sm">${thresholdVal}</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-lg border border-slate-200">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase block">Current 7-Day Count</span>
+                        <span class="font-mono font-black text-red-600 text-sm">${currentCases}</span>
+                    </div>
+                </div>
+                <p class="text-[11px] font-mono text-slate-600 bg-white px-2.5 py-1.5 rounded border border-slate-200">
+                    <strong>Formula Used:</strong> ${escapeHtml(formulaStr)}
+                </p>
             </div>
             
             <div class="space-y-1.5">
@@ -393,6 +447,33 @@ $trendsJson = json_encode($trendData);
 
             <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 leading-relaxed">
                 ${protocolText}
+            </div>
+
+            <!-- Evidence Case Reports Line-List -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-700 font-bold uppercase text-[11px] flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check text-brand-medium"></i>
+                        Evidence Case Reports Line-List (${evidenceList.length} matching records)
+                    </span>
+                </div>
+                <div class="border border-slate-200 rounded-xl max-h-48 overflow-y-auto bg-white">
+                    <table class="w-full text-left text-[11px]">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold sticky top-0">
+                            <tr>
+                                <th class="px-3 py-2">Case Code</th>
+                                <th class="px-3 py-2">Patient Name</th>
+                                <th class="px-3 py-2">Age / Sex</th>
+                                <th class="px-3 py-2">Barangay</th>
+                                <th class="px-3 py-2">Onset Date</th>
+                                <th class="px-3 py-2">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${evidenceRowsHtml}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">

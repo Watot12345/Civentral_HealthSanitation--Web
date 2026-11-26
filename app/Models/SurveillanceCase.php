@@ -99,12 +99,9 @@ class SurveillanceCase
     public function getIndexCases(): array
     {
         try {
-            return $this->db->select('surveillance_index_cases', [], ['order' => 'id.desc']);
+            return $this->db->select($this->table, ['status' => 'Confirmed'], ['order' => 'id.desc']);
         } catch (Throwable $e) {
-            return [
-                ['id' => 1, 'index_code' => 'IDX-2026-001', 'name' => 'Juan Dela Cruz', 'age' => 34, 'gender' => 'Male', 'barangay' => 'San Jose', 'disease' => 'Dengue Fever', 'date_confirmed' => '2026-07-20', 'status' => 'Isolated', 'risk_level' => 'High'],
-                ['id' => 2, 'index_code' => 'IDX-2026-002', 'name' => 'Maria Santos', 'age' => 28, 'gender' => 'Female', 'barangay' => 'San Jose', 'disease' => 'Dengue Fever', 'date_confirmed' => '2026-07-21', 'status' => 'Hospitalized', 'risk_level' => 'Critical']
-            ];
+            return [];
         }
     }
 }

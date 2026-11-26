@@ -235,7 +235,54 @@ require_once '../../includes/sidebar.php';
 requireDepartmentAccess('health surveillance');
 
 require_once __DIR__ . '/../../app/Models/SurveillanceCase.php';
+require_once __DIR__ . '/../../app/Models/Patient.php';
 require_once __DIR__ . '/../../app/services/ClinicalSurveillanceService.php';
+
+$registeredPatients = [];
+try {
+    $patientModel = new Patient();
+    $rawPatients = $patientModel->all(['order' => 'first_name.asc', 'limit' => 500]);
+    foreach ($rawPatients as $rp) {
+        $fullName = trim(($rp['first_name'] ?? '') . ' ' . ($rp['middle_name'] ?? '') . ' ' . ($rp['last_name'] ?? ''));
+        $fullName = preg_replace('/\s+/', ' ', $fullName ?: ($rp['full_name'] ?? $rp['name'] ?? ''));
+        if ($fullName === '') {
+            continue;
+        }
+        $pAge = isset($rp['age']) && is_numeric($rp['age']) ? (int)$rp['age'] : 0;
+        if ($pAge <= 0 && !empty($rp['date_of_birth'])) {
+            $dobTs = strtotime((string)$rp['date_of_birth']);
+            if ($dobTs) {
+                $pAge = max(0, (int)floor((time() - $dobTs) / (365.25 * 86400)));
+            }
+        }
+        $pGender = trim((string)($rp['gender'] ?? $rp['sex'] ?? ''));
+        if (stripos($pGender, 'f') === 0) {
+            $pGender = 'Female';
+        } elseif (stripos($pGender, 'm') === 0) {
+            $pGender = 'Male';
+        }
+        $rawBrgy = trim((string)($rp['barangay'] ?? ''));
+        if ($rawBrgy !== '' && stripos($rawBrgy, 'Barangay') === false && preg_match('/^\d+$/', $rawBrgy)) {
+            $rawBrgy = 'Barangay ' . $rawBrgy;
+        }
+        $rawContact = preg_replace('/\D/', '', (string)($rp['contact_number'] ?? $rp['phone'] ?? ''));
+        if (strlen($rawContact) > 11) {
+            $rawContact = substr($rawContact, -11);
+        }
+        $registeredPatients[] = [
+            'id' => (string)($rp['id'] ?? ''),
+            'patient_code' => (string)($rp['patient_id'] ?? $rp['patient_code'] ?? ('PT-' . ($rp['id'] ?? ''))),
+            'full_name' => $fullName,
+            'age' => $pAge,
+            'gender' => $pGender,
+            'barangay' => $rawBrgy,
+            'address' => trim((string)($rp['address'] ?? ($rawBrgy ? "{$rawBrgy}, Caloocan City" : ''))),
+            'contact' => $rawContact,
+        ];
+    }
+} catch (Throwable $e) {
+    error_log("Case reports patient lookup load error: " . $e->getMessage());
+}
 
 try {
     // Fast query: only full-scan if explicitly requested via ?sync=1
@@ -290,12 +337,21 @@ $resolvedCount = count(array_filter($cases, fn($c) => $c['status'] === 'resolved
 $criticalCount = count(array_filter($cases, fn($c) => $c['severity'] === 'critical'));
 $highCount = count(array_filter($cases, fn($c) => $c['severity'] === 'high'));
 
-// District 1 South Caloocan barangays (Brgy 1-4, 77-85, 132-164)
-$d1Numbers = array_merge(range(1, 4), range(77, 85), range(132, 164));
-$d1BarangayOptions = [];
-foreach ($d1Numbers as $num) {
-    $d1BarangayOptions[] = "Barangay {$num}";
+require_once __DIR__ . '/../../includes/partials/barangay_select.php';
+
+if (!function_exists('get_barangay_district')) {
+    function get_barangay_district(string $bName): int {
+        if (preg_match('/176-[A-F]/i', $bName)) return 3;
+        if (preg_match('/\b(\d{1,3})\b/', $bName, $m)) {
+            $n = (int)$m[1];
+            if ($n >= 165) return 3;
+            if (($n >= 1 && $n <= 4) || ($n >= 77 && $n <= 85) || ($n >= 132 && $n <= 164)) return 1;
+            return 2;
+        }
+        return 1;
+    }
 }
+
 
 $title = 'Case Reports';
 ?>
@@ -431,42 +487,57 @@ $title = 'Case Reports';
 
     <!-- Search & Filter -->
     <div class="bg-white rounded-xl shadow-xs p-4 border border-slate-200 mb-6">
-        <div class="flex flex-col sm:flex-row gap-3">
-            <div class="flex-1 relative">
-                <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                <input type="text"
-                       id="searchCase"
-                       placeholder="Search by case ID, patient, or disease..."
-                       class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm transition">
+        <div class="flex flex-col gap-3">
+            <!-- Row 1: Search + Status + Severity -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div class="relative flex-1 min-w-0">
+                    <i class="fa-solid fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text"
+                           id="searchCase"
+                           placeholder="Search by case ID, patient, or disease..."
+                           class="w-full h-10 pl-9 pr-4 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm transition">
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="filterStatus" class="h-10 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white flex-[1_1_130px] sm:flex-none">
+                        <option value="">All Status</option>
+                        <option value="reported">Reported</option>
+                        <option value="investigating">Investigating</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="resolved">Resolved</option>
+                    </select>
+                    <select id="filterSeverity" class="h-10 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white flex-[1_1_130px] sm:flex-none">
+                        <option value="">All Severity</option>
+                        <option value="low">Low</option>
+                        <option value="moderate">Moderate</option>
+                        <option value="high">High</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </div>
             </div>
-            <div class="flex gap-2 flex-wrap">
-                <select id="filterStatus" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
-                    <option value="">All Status</option>
-                    <option value="reported">Reported</option>
-                    <option value="investigating">Investigating</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="resolved">Resolved</option>
+
+            <!-- Row 2: Location + Date Range + Reset -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-slate-100">
+                <select id="filterDistrict" onchange="onFilterDistrictChange()" class="h-10 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white flex-[1_1_180px] sm:flex-none min-w-0">
+                    <option value="">All Caloocan Districts</option>
+                    <option value="1">District 1 (South Caloocan)</option>
+                    <option value="2">District 2 (South Caloocan)</option>
+                    <option value="3">District 3 (North Caloocan)</option>
                 </select>
-                <select id="filterSeverity" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
-                    <option value="">All Severity</option>
-                    <option value="low">Low</option>
-                    <option value="moderate">Moderate</option>
-                    <option value="high">High</option>
-                    <option value="critical">Critical</option>
+                <select id="filterBarangay" class="h-10 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white flex-[1_1_180px] sm:flex-none sm:max-w-[220px] min-w-0">
+                    <option value="">All Barangays</option>
+                    <?php echo render_barangay_options(); ?>
                 </select>
-                <select id="filterBarangay" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
-                    <option value="">All Barangays (District 1)</option>
-                    <?php foreach ($d1BarangayOptions as $bName): ?>
-                    <option value="<?php echo htmlspecialchars($bName); ?>"><?php echo htmlspecialchars($bName); ?></option>
-                    <?php endforeach; ?>
-                </select>
-                      <input type="date" id="filterDateFrom" aria-label="Reported date from"
-                          class="px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
-                      <input type="date" id="filterDateTo" aria-label="Reported date to"
-                          class="px-3 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
-                <button onclick="resetFilters()" title="Reset filters"
-                        class="px-3 py-2 bg-slate-100 text-slate-500 rounded-lg hover:bg-slate-200 hover:text-slate-700 transition-colors text-sm">
-                    <i class="fa-solid fa-rotate-right"></i>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="date" id="filterDateFrom" aria-label="Reported date from" title="Reported date from"
+                           class="h-10 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
+                    <span class="text-xs text-slate-400 font-medium">to</span>
+                    <input type="date" id="filterDateTo" aria-label="Reported date to" title="Reported date to"
+                           class="h-10 px-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
+                </div>
+                <button type="button" onclick="resetFilters()" title="Reset filters"
+                        class="h-10 px-3.5 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 hover:text-slate-800 transition-colors text-sm font-medium inline-flex items-center gap-1.5 sm:ml-auto cursor-pointer">
+                    <i class="fa-solid fa-rotate-right text-xs"></i>
+                    <span>Reset</span>
                 </button>
             </div>
         </div>
@@ -496,6 +567,7 @@ $title = 'Case Reports';
                         data-status="<?php echo $case['status']; ?>"
                         data-severity="<?php echo $case['severity']; ?>"
                         data-barangay="<?php echo $case['barangay']; ?>"
+                        data-district="<?php echo get_barangay_district($case['barangay']); ?>"
                         data-db-id="<?php echo (int)$case['id']; ?>"
                         data-case-id="<?php echo htmlspecialchars(strtolower($case['case_id'])); ?>"
                         data-created-date="<?php echo htmlspecialchars(substr($case['created_at'], 0, 10)); ?>">
@@ -536,7 +608,7 @@ $title = 'Case Reports';
                                 <?php echo ucfirst($case['severity']); ?>
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-slate-500 text-xs"><?php echo date('M d, Y', strtotime($case['created_at'])); ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?php echo function_exists('format_ph_datetime') ? format_ph_datetime($case['created_at'], 'M d, Y h:i A') : date('M d, Y', strtotime($case['created_at'])); ?></td>
                         <td class="px-4 py-3">
                             <div class="flex items-center justify-center gap-1">
                                 <button onclick="viewCase(<?php echo $case['id']; ?>)"
@@ -612,6 +684,25 @@ $title = 'Case Reports';
             </button>
         </div>
         <form id="reportCaseForm" class="p-6 space-y-4" onsubmit="saveCaseReport(event)">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                    <i class="fa-solid fa-user-check text-brand-medium mr-1"></i> Registered Patient Lookup <span class="text-slate-400 font-normal normal-case">(Optional — auto-fills patient demographics)</span>
+                </label>
+                <select id="casePatientSelect" onchange="populateCaseFromRegisteredPatient(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <option value="">-- Walk-in / Unregistered Patient (Manual Entry) --</option>
+                    <?php foreach ($registeredPatients as $rp): ?>
+                        <option value="<?php echo htmlspecialchars($rp['id'], ENT_QUOTES, 'UTF-8'); ?>"
+                                data-name="<?php echo htmlspecialchars($rp['full_name'], ENT_QUOTES, 'UTF-8'); ?>"
+                                data-age="<?php echo (int)$rp['age']; ?>"
+                                data-gender="<?php echo htmlspecialchars($rp['gender'], ENT_QUOTES, 'UTF-8'); ?>"
+                                data-barangay="<?php echo htmlspecialchars($rp['barangay'], ENT_QUOTES, 'UTF-8'); ?>"
+                                data-address="<?php echo htmlspecialchars($rp['address'], ENT_QUOTES, 'UTF-8'); ?>"
+                                data-contact="<?php echo htmlspecialchars($rp['contact'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <?php echo htmlspecialchars($rp['full_name'] . ' (' . $rp['patient_code'] . ' • ' . ($rp['age'] ?: '?') . 'y/' . ($rp['gender'] ?: '?') . ' • ' . ($rp['barangay'] ?: 'No Brgy') . ')'); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Patient Name</label>
                 <input type="text" id="case_patient" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
@@ -641,10 +732,8 @@ $title = 'Case Reports';
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Barangay</label>
                 <select id="case_barangay" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                    <option value="">Select Barangay (District 1)</option>
-                    <?php foreach ($d1BarangayOptions as $bName): ?>
-                    <option value="<?php echo htmlspecialchars($bName); ?>"><?php echo htmlspecialchars($bName); ?></option>
-                    <?php endforeach; ?>
+                    <option value="">Select Barangay</option>
+                    <?php echo render_barangay_options(); ?>
                 </select>
             </div>
             <div>
@@ -680,6 +769,22 @@ $title = 'Case Reports';
                     <option value="high">High</option>
                     <option value="critical">Critical</option>
                 </select>
+            </div>
+
+            <!-- 2-Item PIDSR Verification Checklist -->
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-2.5">
+                <p class="text-xs font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+                    DOH PIDSR Case Verification Checklist (Required)
+                </p>
+                <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="pidsr_check_def" required class="mt-0.5 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Clinical case definition met (DOH PIDSR):</strong> Case meets DOH PIDSR suspect/probable/confirmed clinical case definition</span>
+                </label>
+                <label class="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="pidsr_check_loc" required class="mt-0.5 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span><strong>Onset date &amp; barangay verified:</strong> Barangay &amp; symptom onset date verified against clinical record</span>
+                </label>
             </div>
 
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -740,9 +845,8 @@ $title = 'Case Reports';
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Barangay</label>
                 <select id="edit_barangay" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                    <?php foreach ($d1BarangayOptions as $bName): ?>
-                    <option value="<?php echo htmlspecialchars($bName); ?>"><?php echo htmlspecialchars($bName); ?></option>
-                    <?php endforeach; ?>
+                    <option value="">Select Barangay</option>
+                    <?php echo render_barangay_options(); ?>
                 </select>
             </div>
             <div>
@@ -815,7 +919,21 @@ $title = 'Case Reports';
                 <i class="fa-solid fa-triangle-exclamation text-amber-600 text-2xl"></i>
             </div>
             <h3 class="text-lg font-bold text-slate-900 mb-2" id="confirmTitle">Confirm Action</h3>
-            <p class="text-sm text-slate-500 mb-6" id="confirmMessage">Are you sure you want to proceed?</p>
+            <p class="text-sm text-slate-500 mb-4" id="confirmMessage">Are you sure you want to proceed?</p>
+            <div id="confirmPidsrChecklist" class="hidden text-left bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 mb-5 space-y-2">
+                <p class="text-[11px] font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-check text-emerald-600"></i>
+                    PIDSR Case Verification Checklist
+                </p>
+                <label class="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="confirm_pidsr_def" class="mt-0.5 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span>Case meets DOH PIDSR suspect/probable/confirmed clinical case definition</span>
+                </label>
+                <label class="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="confirm_pidsr_loc" class="mt-0.5 rounded border-slate-300 text-brand-dark focus:ring-brand-medium">
+                    <span>Barangay &amp; symptom onset date verified against clinical record</span>
+                </label>
+            </div>
             <input type="hidden" id="confirmAction">
             <input type="hidden" id="confirmId">
             <div class="flex gap-3">
@@ -1253,6 +1371,19 @@ $title = 'Case Reports';
         document.getElementById('confirmMessage').textContent = message;
         document.getElementById('confirmAction').value = action;
         document.getElementById('confirmId').value = id;
+
+        const pidsrBox = document.getElementById('confirmPidsrChecklist');
+        const cDef = document.getElementById('confirm_pidsr_def');
+        const cLoc = document.getElementById('confirm_pidsr_loc');
+        if (pidsrBox) {
+            if (action === 'confirm') {
+                pidsrBox.classList.remove('hidden');
+                if (cDef) cDef.checked = false;
+                if (cLoc) cLoc.checked = false;
+            } else {
+                pidsrBox.classList.add('hidden');
+            }
+        }
         
         // Change button color based on action
         const btn = document.getElementById('confirmBtn');
@@ -1276,6 +1407,16 @@ $title = 'Case Reports';
     function executeConfirm() {
         const action = document.getElementById('confirmAction').value;
         const id = parseInt(document.getElementById('confirmId').value);
+
+        if (action === 'confirm') {
+            const cDef = document.getElementById('confirm_pidsr_def');
+            const cLoc = document.getElementById('confirm_pidsr_loc');
+            if ((cDef && !cDef.checked) || (cLoc && !cLoc.checked)) {
+                showToast('Please complete both DOH PIDSR verification checklist items before confirming the case.', 'warning');
+                return;
+            }
+        }
+
         closeModal('confirmModal');
         
         if (action === 'confirm') {
@@ -1332,7 +1473,7 @@ $title = 'Case Reports';
                         <div><p class="text-xs text-slate-400 font-semibold">Gender</p><p class="text-sm text-slate-800">${c.gender}</p></div>
                         <div><p class="text-xs text-slate-400 font-semibold">Barangay</p><p class="text-sm text-slate-800">${c.barangay}</p></div>
                         <div><p class="text-xs text-slate-400 font-semibold">Contact</p><p class="text-sm text-slate-800">${c.contact || '—'}</p></div>
-                        <div><p class="text-xs text-slate-400 font-semibold">Onset Date</p><p class="text-sm text-slate-800">${new Date(c.onset_date).toLocaleDateString()}</p></div>
+                        <div><p class="text-xs text-slate-400 font-semibold">Onset Date</p><p class="text-sm text-slate-800">${new Date(c.onset_date).toLocaleDateString('en-US', { timeZone: 'Asia/Manila' })}</p></div>
                         <div><p class="text-xs text-slate-400 font-semibold">Reported By</p><p class="text-sm text-slate-800">${c.reported_by}</p></div>
                         <div class="col-span-2"><p class="text-xs text-slate-400 font-semibold">Address</p><p class="text-sm text-slate-800">${c.address}</p></div>
                     </div>
@@ -1719,10 +1860,50 @@ $title = 'Case Reports';
     }
 
     // ============================================================
-    // REPORT CASE
+    // REPORT CASE & REGISTERED PATIENT LOOKUP
     // ============================================================
+    function populateCaseFromRegisteredPatient(patientId) {
+        const selectEl = document.getElementById('casePatientSelect');
+        if (!selectEl) return;
+        const opt = selectEl.options[selectEl.selectedIndex];
+        if (!opt || !patientId) {
+            return;
+        }
+        const nameEl = document.getElementById('case_patient');
+        const ageEl = document.getElementById('case_age');
+        const genderEl = document.getElementById('case_gender');
+        const brgyEl = document.getElementById('case_barangay');
+        const addrEl = document.getElementById('case_address');
+        const contactEl = document.getElementById('case_contact');
+
+        if (nameEl && opt.dataset.name) nameEl.value = opt.dataset.name;
+        if (ageEl && opt.dataset.age) ageEl.value = Math.min(99, Math.max(0, parseInt(opt.dataset.age, 10) || 0));
+        if (genderEl && opt.dataset.gender) {
+            const gVal = opt.dataset.gender.toLowerCase() === 'female' ? 'Female' : (opt.dataset.gender.toLowerCase() === 'male' ? 'Male' : '');
+            if (gVal) genderEl.value = gVal;
+        }
+        if (brgyEl && opt.dataset.barangay) {
+            const rawB = opt.dataset.barangay.trim();
+            const normalizedB = /^barangay\s+/i.test(rawB) ? rawB : ('Barangay ' + rawB);
+            const hasOption = Array.from(brgyEl.options).some(o => o.value.toLowerCase() === normalizedB.toLowerCase());
+            if (hasOption) {
+                const matchOpt = Array.from(brgyEl.options).find(o => o.value.toLowerCase() === normalizedB.toLowerCase());
+                brgyEl.value = matchOpt.value;
+            }
+        }
+        if (addrEl && opt.dataset.address) addrEl.value = opt.dataset.address;
+        if (contactEl && opt.dataset.contact) contactEl.value = String(opt.dataset.contact).replace(/\D/g, '').slice(0, 11);
+    }
+
     function saveCaseReport(event) {
         event.preventDefault();
+        const pidsrDef = document.getElementById('pidsr_check_def')?.checked;
+        const pidsrLoc = document.getElementById('pidsr_check_loc')?.checked;
+        if (!pidsrDef || !pidsrLoc) {
+            showToast('Please verify and check both DOH PIDSR Case Verification Checklist items before submitting.', 'warning');
+            return;
+        }
+
         const disease = document.getElementById('case_disease')?.value;
         const patientName = document.getElementById('case_patient')?.value;
         const age = document.getElementById('case_age')?.value;
@@ -1732,12 +1913,13 @@ $title = 'Case Reports';
         const contact = document.getElementById('case_contact')?.value;
         const onsetDate = document.getElementById('case_onset')?.value;
         const facility = document.getElementById('case_facility')?.value;
+        const severity = document.getElementById('case_severity')?.value || 'moderate';
+        const checkedSymptoms = Array.from(document.querySelectorAll('#symptomCheckboxes .symptom-checkbox:checked')).map(cb => cb.value);
 
         if (!/^\d{1,2}$/.test(age) || Number(age) > 99 || (contact && !/^\d{11}$/.test(contact))) {
             showToast('Age must be 2 digits maximum and contact must contain 11 digits.', 'warning');
             return;
         }
-
 
         postCaseApi('create', {
             disease: disease,
@@ -1748,7 +1930,9 @@ $title = 'Case Reports';
             address: address,
             contact_number: contact,
             onset_date: onsetDate,
-            reporting_facility: facility
+            reporting_facility: facility,
+            severity: severity,
+            symptoms: checkedSymptoms.join(', ')
         }).then(res => {
             if (res.success) {
                 const created = res.record || res.data || {
@@ -1762,7 +1946,7 @@ $title = 'Case Reports';
                     address: address,
                     contact: contact,
                     onset_date: onsetDate,
-                    severity: 'moderate',
+                    severity: severity,
                     status: 'reported'
                 };
                 if (created.id) {
@@ -1798,7 +1982,7 @@ $title = 'Case Reports';
             <td class="px-4 py-3 text-slate-600 text-xs">${(c.barangay || '').replace(/^Barangay\s+/i, '')}</td>
             <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${((c.status || 'reported').toLowerCase() === 'reported' || (c.status || 'reported').toLowerCase() === 'suspected' ? 'bg-blue-100 text-blue-700' : (c.status || 'reported').toLowerCase() === 'investigating' ? 'bg-amber-100 text-amber-700' : (c.status || 'reported').toLowerCase() === 'confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500')}">${String(c.status || 'Reported').charAt(0).toUpperCase() + String(c.status || 'Reported').slice(1)}</span></td>
             <td class="px-4 py-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${((c.severity || 'moderate').toLowerCase() === 'low' ? 'bg-green-100 text-green-700' : (c.severity || 'moderate').toLowerCase() === 'moderate' ? 'bg-yellow-100 text-yellow-700' : (c.severity || 'moderate').toLowerCase() === 'high' ? 'bg-orange-100 text-orange-700' : 'bg-rose-100 text-rose-700')}">${String(c.severity || 'Moderate').charAt(0).toUpperCase() + String(c.severity || 'Moderate').slice(1)}</span></td>
-            <td class="px-4 py-3 text-slate-500 text-xs">${new Date(c.created_at || new Date()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs">${new Date(c.created_at || new Date()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' })}</td>
             <td class="px-4 py-3"><div class="flex items-center justify-center gap-1"><button onclick="viewCase(${c.id})" class="p-1.5 text-brand-medium hover:bg-brand-light rounded-lg transition" title="View"><i class="fa-solid fa-eye text-sm"></i></button><button onclick="showConfirm('Confirm Case', 'Are you sure you want to confirm this case?', 'confirm', ${c.id})" class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Confirm"><i class="fa-solid fa-check text-sm"></i></button><button onclick="openEditModal(${c.id})" class="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition" title="Edit"><i class="fa-solid fa-pen text-sm"></i></button></div></td>`;
         tbody.insertBefore(tr, tbody.firstChild);
     }
@@ -1845,14 +2029,37 @@ $title = 'Case Reports';
     document.getElementById('searchCase').addEventListener('input', () => { currentPage = 1; filterCases(); });
     document.getElementById('filterStatus').addEventListener('change', () => { currentPage = 1; filterCases(); });
     document.getElementById('filterSeverity').addEventListener('change', () => { currentPage = 1; filterCases(); });
+    document.getElementById('filterDistrict')?.addEventListener('change', () => { currentPage = 1; onFilterDistrictChange(); filterCases(); });
     document.getElementById('filterBarangay').addEventListener('change', () => { currentPage = 1; filterCases(); });
     document.getElementById('filterDateFrom').addEventListener('change', () => { currentPage = 1; filterCases(); });
     document.getElementById('filterDateTo').addEventListener('change', () => { currentPage = 1; filterCases(); });
+
+    function onFilterDistrictChange() {
+        const dist = document.getElementById('filterDistrict')?.value || '';
+        const brgySelect = document.getElementById('filterBarangay');
+        if (!brgySelect) return;
+        const optgroups = brgySelect.querySelectorAll('optgroup');
+        optgroups.forEach(og => {
+            const label = og.getAttribute('label') || '';
+            const match = label.match(/District\s*(\d)/i);
+            const ogDistrict = match ? match[1] : '';
+            if (!dist || ogDistrict === dist) {
+                og.style.display = '';
+            } else {
+                og.style.display = 'none';
+            }
+        });
+        const selectedOpt = brgySelect.selectedOptions[0];
+        if (selectedOpt && dist && selectedOpt.dataset.district && selectedOpt.dataset.district !== dist) {
+            brgySelect.value = '';
+        }
+    }
 
     function filterCases() {
         const search = document.getElementById('searchCase').value.trim().toLowerCase();
         const status = document.getElementById('filterStatus').value;
         const severity = document.getElementById('filterSeverity').value;
+        const district = document.getElementById('filterDistrict')?.value || '';
         const barangay = document.getElementById('filterBarangay').value;
         const dateFrom = document.getElementById('filterDateFrom').value;
         const dateTo = document.getElementById('filterDateTo').value;
@@ -1864,17 +2071,19 @@ $title = 'Case Reports';
             const rowStatus = row.dataset.status || '';
             const rowSeverity = row.dataset.severity || '';
             const rowBarangay = row.dataset.barangay || '';
+            const rowDistrict = row.dataset.district || '';
             const caseId = (row.dataset.caseId || '').toLowerCase();
             const createdDate = row.dataset.createdDate || '';
 
             const matchesSearch = !search || [patient, disease, caseId].some(val => val.includes(search));
             const matchesStatus = !status || rowStatus === status;
             const matchesSeverity = !severity || rowSeverity === severity;
+            const matchesDistrict = !district || rowDistrict === district;
             const matchesBarangay = !barangay || rowBarangay === barangay;
             const matchesDateFrom = !dateFrom || (createdDate && createdDate >= dateFrom);
             const matchesDateTo = !dateTo || (createdDate && createdDate <= dateTo);
 
-            if (matchesSearch && matchesStatus && matchesSeverity && matchesBarangay && matchesDateFrom && matchesDateTo) {
+            if (matchesSearch && matchesStatus && matchesSeverity && matchesDistrict && matchesBarangay && matchesDateFrom && matchesDateTo) {
                 matchingRows.push(row);
             } else {
                 row.style.display = 'none';
@@ -1955,6 +2164,8 @@ $title = 'Case Reports';
         document.getElementById('searchCase').value = '';
         document.getElementById('filterStatus').value = '';
         document.getElementById('filterSeverity').value = '';
+        if (document.getElementById('filterDistrict')) document.getElementById('filterDistrict').value = '';
+        onFilterDistrictChange();
         document.getElementById('filterBarangay').value = '';
         document.getElementById('filterDateFrom').value = '';
         document.getElementById('filterDateTo').value = '';

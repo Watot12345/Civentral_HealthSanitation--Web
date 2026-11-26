@@ -98,7 +98,7 @@ usort($users, function($a, $b) use ($currentUserId, $currentEmployeeId) {
         if (str_contains($pos, 'midwife') || str_contains($pos, 'nurse') || str_contains($pos, 'nutrition') || str_contains($pos, 'pharmacist') || str_contains($pos, 'practitioner') ||
             (empty($pos) && (str_contains($cat, 'nurse') || str_contains($cat, 'midwife')))) return 4;
 
-        // Rank 5: Staff, Assistants, Inspectors, Clerks, Cashiers, Subordinates
+        // Rank 5: Staff, Assistants, Inspectors, Clerks, Subordinates
         return 5;
     };
 
@@ -267,7 +267,7 @@ $title = 'User Management';
             </div>
         </div>
 
-        <!-- Card 3: Roles -->
+        <!-- Card 3: User Types -->
         <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
             <div class="absolute -top-12 -right-12 w-24 h-24 bg-purple-100 rounded-full opacity-50 group-hover:scale-110 transition"></div>
             <div class="relative">
@@ -276,13 +276,13 @@ $title = 'User Management';
                         <i class="fa-solid fa-layer-group text-lg"></i>
                     </div>
                     <div>
-                        <p id="kpiTotalRoles" class="text-2xl font-black text-purple-600"><?php echo count($roles); ?></p>
-                        <p class="text-xs font-medium text-slate-500">Roles</p>
+                        <p id="kpiTotalRoles" class="text-2xl font-black text-purple-600">4</p>
+                        <p class="text-xs font-medium text-slate-500">User Types</p>
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold">🔑 Defined</span>
-                    <span class="text-[10px] text-slate-400">With permissions</span>
+                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold">🔑 Standardized</span>
+                    <span class="text-[10px] text-slate-400">System Admin • Admin • Other Staff • Staff</span>
                 </div>
             </div>
         </div>
@@ -318,11 +318,18 @@ $title = 'User Management';
                 User Registration
                 <span class="text-xs font-normal text-slate-400">(<span id="registeredCount"><?php echo $totalUsers; ?></span> registered)</span>
             </h3>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <div class="relative min-w-[210px]">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                     <input type="text" id="userSearchInput" onkeyup="filterUsers()" placeholder="Search ID, name, email..." class="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none w-full shadow-2xs transition">
                 </div>
+                <select id="userTypeFilter" onchange="filterUsers()" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <option value="all">All User Types</option>
+                    <option value="System Admin">System Admin</option>
+                    <option value="Admin">Admin (Dept. Head)</option>
+                    <option value="Other Staff">Other Staff (Licensed)</option>
+                    <option value="Staff">Staff (Operational)</option>
+                </select>
                 <select id="departmentFilter" onchange="filterUsers()" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                     <option value="all">All Departments</option>
                     <?php foreach ($filterDepartmentOptions as $deptOpt): ?>
@@ -347,7 +354,7 @@ $title = 'User Management';
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">User</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Employee ID</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Department</th>
-                        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Role</th>
+                        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">User Type</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Position</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Last Login</th>
@@ -364,18 +371,28 @@ $title = 'User Management';
                         $isCurrentUser = ($currentUserId > 0 && (int)($user['id'] ?? 0) === $currentUserId) ||
                                          (!empty($currentEmployeeId) && ($user['employee_id'] ?? '') === $currentEmployeeId) ||
                                          (!empty($currentEmployeeId) && ($user['username'] ?? '') === $currentEmployeeId);
+                        $userTier = function_exists('get_user_tier')
+                            ? get_user_tier($user['role'] ?? '', $user['role_description'] ?? '')
+                            : 'Staff';
+                        $userPosition = function_exists('format_lgu_position')
+                            ? format_lgu_position($user['role'] ?? '', $user['role_description'] ?? '')
+                            : ($user['role_description'] ?: ($user['role'] ?? 'Staff'));
+                        $tierBadgeClass = function_exists('get_user_tier_badge_class')
+                            ? get_user_tier_badge_class($userTier)
+                            : getRoleBadgeStyle($user['role'] ?? '');
                     ?>
                     <tr class="border-b border-slate-100 hover:bg-slate-50 transition user-row"
                         data-id="<?php echo (int) $user['id']; ?>"
                         data-roleid="<?php echo (int) ($user['role_id'] ?? 0); ?>"
                         data-employeeid="<?php echo htmlspecialchars($user['employee_id'] ?? '', ENT_QUOTES); ?>"
                         data-role="<?php echo htmlspecialchars($user['role'] ?? '', ENT_QUOTES); ?>"
+                        data-usertype="<?php echo htmlspecialchars($userTier, ENT_QUOTES); ?>"
                         data-status="<?php echo htmlspecialchars($user['status'] ?? 'Active', ENT_QUOTES); ?>"
                         data-fullname="<?php echo htmlspecialchars($user['full_name'] ?? '', ENT_QUOTES); ?>"
                         data-username="<?php echo htmlspecialchars($user['username'] ?? '', ENT_QUOTES); ?>"
                         data-email="<?php echo htmlspecialchars($user['email'] ?? '', ENT_QUOTES); ?>"
                         data-department="<?php echo htmlspecialchars($user['department'] ?? '', ENT_QUOTES); ?>"
-                        data-roledescription="<?php echo htmlspecialchars($user['role_description'] ?? '', ENT_QUOTES); ?>">
+                        data-roledescription="<?php echo htmlspecialchars($userPosition, ENT_QUOTES); ?>">
                         <td class="px-4 py-3">
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-full bg-brand-light flex items-center justify-center text-brand-dark font-bold text-xs">
@@ -390,17 +407,17 @@ $title = 'User Management';
                         <td class="px-4 py-3 text-slate-600 text-sm font-semibold font-mono text-xs"><?php echo htmlspecialchars($user['employee_id'] ?? $user['username'] ?? '—', ENT_QUOTES); ?></td>
                         <td class="px-4 py-3 text-slate-600 text-sm font-medium"><?php echo htmlspecialchars($user['department'] ?? '—', ENT_QUOTES); ?></td>
                         <td class="px-4 py-3">
-                            <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 <?php echo getRoleBadgeStyle($user['role'] ?? ''); ?> rounded-full text-xs font-semibold">
-                                <?php echo htmlspecialchars($user['role'] ?? 'Unassigned', ENT_QUOTES); ?>
+                            <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 <?php echo $tierBadgeClass; ?> rounded-full text-xs font-semibold">
+                                <?php echo htmlspecialchars($userTier, ENT_QUOTES); ?>
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-slate-600 text-sm font-medium"><?php echo htmlspecialchars($user['role_description'] ?? '—', ENT_QUOTES); ?></td>
+                        <td class="px-4 py-3 text-slate-600 text-sm font-medium"><?php echo htmlspecialchars($userPosition, ENT_QUOTES); ?></td>
                         <td class="px-4 py-3">
                             <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 <?php echo ($user['status'] ?? 'Active') === 'Active' ? 'bg-emerald-100 text-emerald-700' : (($user['status'] ?? '') === 'Inactive' ? 'bg-slate-100 text-slate-700' : 'bg-red-100 text-red-700'); ?> rounded-full text-xs font-semibold">
                                 <?php echo htmlspecialchars($user['status'] ?? 'Active', ENT_QUOTES); ?>
                             </span>
                         </td>
-                        <td class="px-4 py-3 text-slate-500 text-xs"><?php echo $user['last_login'] ? date('M d, Y h:i A', strtotime($user['last_login'])) : 'Never'; ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?php echo !empty($user['last_login']) ? format_ph_datetime($user['last_login']) : 'Never'; ?></td>
                         <td class="px-4 py-3">
                             <?php if ($isCurrentUser): ?>
                             <span class="px-2.5 py-1 bg-slate-100 text-slate-500 rounded-lg text-xs font-medium border border-slate-200 inline-flex items-center gap-1.5" title="You cannot edit or delete your logged-in account">
@@ -462,7 +479,7 @@ $title = 'User Management';
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200">
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">User</th>
-                        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Role</th>
+                        <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">User Type</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Timestamp</th>
                         <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">IP &amp; Device</th>
@@ -476,19 +493,21 @@ $title = 'User Management';
                     </tr>
                     <?php endif; ?>
                     <?php foreach ($activityLogs as $log): 
-                        $logRole = $log['role'] ?? $log['role_name'] ?? 'Citizen';
-                        $roleBadgeColor = $roleColorMap[$logRole] ?? ($logRole === 'Citizen' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-700');
+                        $rawLogRole = $log['role'] ?? $log['role_name'] ?? 'Staff';
+                        $logUserTier = function_exists('get_user_tier') ? get_user_tier($rawLogRole, $rawLogRole) : $rawLogRole;
+                        $logPos = function_exists('format_lgu_position') ? format_lgu_position($rawLogRole, $rawLogRole) : $rawLogRole;
+                        $logTierBadge = function_exists('get_user_tier_badge_class') ? get_user_tier_badge_class($logUserTier) : getRoleBadgeStyle($rawLogRole);
                         $deviceStr = $log['device'] ?? 'Desktop • Chrome 126 (Windows 11)';
                     ?>
                     <tr class="border-b border-slate-100 hover:bg-slate-50 transition activity-row" data-status="<?php echo htmlspecialchars($log['status'] ?? 'Success', ENT_QUOTES); ?>">
                         <td class="px-4 py-3 font-medium text-slate-700"><?php echo htmlspecialchars($log['user_name'] ?? 'System', ENT_QUOTES); ?></td>
                         <td class="px-4 py-3">
-                            <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 <?php echo getRoleBadgeStyle($logRole); ?> rounded-full text-xs font-semibold">
-                                <?php echo htmlspecialchars($logRole, ENT_QUOTES); ?>
+                            <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 <?php echo $logTierBadge; ?> rounded-full text-xs font-semibold" title="<?php echo htmlspecialchars($logPos, ENT_QUOTES); ?>">
+                                <?php echo htmlspecialchars($logUserTier, ENT_QUOTES); ?>
                             </span>
                         </td>
                         <td class="px-4 py-3 text-slate-600 text-sm font-medium"><?php echo htmlspecialchars($log['action'] ?? '', ENT_QUOTES); ?></td>
-                        <td class="px-4 py-3 text-slate-500 text-xs"><?php echo $log['created_at'] ? date('M d, Y h:i A', strtotime($log['created_at'])) : '—'; ?></td>
+                        <td class="px-4 py-3 text-slate-500 text-xs"><?php echo !empty($log['created_at']) ? format_ph_datetime($log['created_at']) : '—'; ?></td>
                         <td class="px-4 py-3 text-xs">
                             <span class="font-mono font-semibold text-slate-700 block"><?php echo htmlspecialchars($log['ip_address'] ?? '127.0.0.1', ENT_QUOTES); ?></span>
                             <span class="text-[10px] text-slate-400 block mt-0.5"><i class="fas fa-desktop text-[8px] mr-1"></i><?php echo htmlspecialchars($deviceStr, ENT_QUOTES); ?></span>
@@ -566,15 +585,16 @@ $title = 'User Management';
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Primary Role</label>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">User Type &amp; Role Group</label>
                         <select id="roleId" name="role" onchange="onRoleChange(this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none" required>
-                            <option value="">Select Primary Role</option>
+                            <option value="">Select User Type &amp; Role Group</option>
                             <?php 
                             $primaryCategories = getDepartmentResolver()->getPrimaryRoleCategoriesForDepartment($userDept, $isSystemAdmin);
                             foreach ($primaryCategories as $catRole): 
                                 if ($catRole === 'System Admin') continue;
+                                $catTier = function_exists('get_user_tier') ? get_user_tier($catRole, $catRole) : 'Staff';
                             ?>
-                            <option value="<?php echo htmlspecialchars($catRole, ENT_QUOTES); ?>"><?php echo htmlspecialchars($catRole, ENT_QUOTES); ?></option>
+                            <option value="<?php echo htmlspecialchars($catRole, ENT_QUOTES); ?>"><?php echo htmlspecialchars($catTier . ' — ' . $catRole, ENT_QUOTES); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -824,24 +844,56 @@ $title = 'User Management';
 </div>
 
 <script>
-    function getRoleBadgeColor(roleName) {
-        const r = (roleName || '').toLowerCase().trim();
-        if (!r) return 'bg-slate-100 text-slate-700 border border-slate-200';
-        if (r.includes('admin')) return 'bg-purple-100 text-purple-700 border border-purple-200';
-        if (r.includes('doctor') || r.includes('physician') || r.includes('medical practitioner') || r.includes('practitioner')) return 'bg-emerald-100 text-emerald-700 border border-emerald-200';
-        if (r.includes('dentist')) return 'bg-cyan-100 text-cyan-700 border border-cyan-200';
-        if (r.includes('nurse') || r.includes('midwife')) return 'bg-teal-100 text-teal-700 border border-teal-200';
-        if (r.includes('head') || r.includes('director') || r.includes('lead')) return 'bg-indigo-100 text-indigo-700 border border-indigo-200';
-        if (r.includes('health officer') || r.includes('officer')) return 'bg-amber-100 text-amber-700 border border-amber-200';
-        if (r.includes('nutrition')) return 'bg-lime-100 text-lime-700 border border-lime-200';
-        if (r.includes('pharmacist')) return 'bg-rose-100 text-rose-700 border border-rose-200';
-        if (r.includes('sanitation') || r.includes('inspector') || r.includes('clerk') || r.includes('staff')) return 'bg-sky-100 text-sky-700 border border-sky-200';
-        if (r.includes('citizen') || r.includes('patient')) return 'bg-blue-100 text-blue-700 border border-blue-200';
-        return 'bg-slate-100 text-slate-700 border border-slate-200';
+    function getUserTierJS(roleName, roleDesc = '') {
+        const combined = ((roleName || '') + ' ' + (roleDesc || '')).toLowerCase().trim();
+        if (combined.includes('system admin') || combined.includes('system administrator') || combined === 'admin') {
+            return 'System Admin';
+        }
+        if (
+            combined.includes('director') ||
+            combined.includes('coordinator') ||
+            combined.includes('immunization lead') ||
+            combined.includes('wastewater lead') ||
+            combined.includes('wastewater officer') ||
+            combined.includes('surveillance lead')
+        ) {
+            return 'Admin';
+        }
+        if (
+            combined.includes('doctor') ||
+            combined.includes('physician') ||
+            combined.includes('dentist') ||
+            combined.includes('nurse') ||
+            combined.includes('midwife') ||
+            combined.includes('nutritionist') ||
+            combined.includes('medical practitioner') ||
+            combined.includes('laboratory technician') ||
+            combined.includes('pharmacist')
+        ) {
+            return 'Other Staff';
+        }
+        return 'Staff';
+    }
+
+    function getUserTierBadgeColorJS(tier) {
+        switch (tier) {
+            case 'System Admin':
+                return 'bg-purple-100 text-purple-700 border border-purple-200';
+            case 'Admin':
+                return 'bg-indigo-100 text-indigo-700 border border-indigo-200';
+            case 'Other Staff':
+                return 'bg-emerald-100 text-emerald-700 border border-emerald-200';
+            default:
+                return 'bg-sky-100 text-sky-700 border border-sky-200';
+        }
+    }
+
+    function getRoleBadgeColor(roleName, roleDesc = '') {
+        return getUserTierBadgeColorJS(getUserTierJS(roleName, roleDesc));
     }
 
     // ============================================================
-    // FILTER USERS (Search + Department + Status)
+    // FILTER USERS (Search + User Type + Department + Status)
     // ============================================================
     function normalizeDepartment(d) {
         d = (d || '').toLowerCase().trim();
@@ -856,6 +908,7 @@ $title = 'User Management';
 
     function filterUsers() {
         const searchQuery = (document.getElementById('userSearchInput')?.value || '').toLowerCase().trim();
+        const userTypeFilter = (document.getElementById('userTypeFilter')?.value || 'all').trim();
         const deptFilter = (document.getElementById('departmentFilter')?.value || document.getElementById('roleFilter')?.value || '').toLowerCase().trim();
         const statusFilter = (document.getElementById('statusFilter')?.value || '').trim();
         
@@ -869,22 +922,30 @@ $title = 'User Management';
             const email = (row.dataset.email || '').toLowerCase().trim();
             const department = (row.dataset.department || '').toLowerCase().trim();
             const role = (row.dataset.role || '').toLowerCase().trim();
+            const userType = (row.dataset.usertype || '').trim();
             const roleDesc = (row.dataset.roledescription || '').toLowerCase().trim();
             const status = (row.dataset.status || '').trim();
             
             let show = true;
 
-            // 1. Live Search Filter (matches Employee ID, Name, Username, Email, Department, Role, Position)
+            // 1. Live Search Filter (matches Employee ID, Name, Username, Email, Department, User Type, Position)
             if (searchQuery !== '') {
                 const matchEmpId = employeeId.includes(searchQuery);
                 const matchName  = fullName.includes(searchQuery);
                 const matchUser  = username.includes(searchQuery);
                 const matchEmail = email.includes(searchQuery);
                 const matchDept  = department.includes(searchQuery);
-                const matchRole  = role.includes(searchQuery);
+                const matchRole  = role.includes(searchQuery) || userType.toLowerCase().includes(searchQuery);
                 const matchDesc  = roleDesc.includes(searchQuery);
 
                 if (!matchEmpId && !matchName && !matchUser && !matchEmail && !matchDept && !matchRole && !matchDesc) {
+                    show = false;
+                }
+            }
+
+            // 1b. User Type Filter
+            if (userTypeFilter !== 'all' && userTypeFilter !== '') {
+                if (userType.toLowerCase() !== userTypeFilter.toLowerCase()) {
                     show = false;
                 }
             }
@@ -985,11 +1046,12 @@ $title = 'User Management';
         'Medical Practitioner': ['Doctor', 'Nurse', 'Dentist', 'Laboratory Technician'],
         'Health Center Staff': ['Medical Records Clerk', 'Appointment Clerk'],
         'Sanitation Director': ['Sanitation Director', 'Sanitation Officer'],
-        'Sanitation Officer': ['Inspector', 'Permit Clerk', 'Cashier'],
+        'Sanitation Officer': ['Inspector', 'Permit Clerk'],
         'Immunization Lead': ['Immunization Coordinator', 'Midwife'],
         'Nutrition Staff': ['Nutritionist', 'Nutrition Educator'],
         'Wastewater Lead': ['Wastewater Officer'],
-        'Surveillance Lead': ['Surveillance Officer', 'Surveillance Coordinator']
+        'Surveillance Lead': ['Surveillance Officer', 'Surveillance Coordinator'],
+        'Surveillance Staff': ['Surveillance Officer']
     };
 
     function updateRoleCardCountersJS() {
@@ -1024,7 +1086,7 @@ $title = 'User Management';
         }
         const roleSelect = document.getElementById('roleId');
         if (!roleSelect) return;
-        roleSelect.innerHTML = '<option value="">Select Primary Role</option>';
+        roleSelect.innerHTML = '<option value="">Select User Type &amp; Role Group</option>';
         
         let roles = dept && DEPT_TO_ROLES[dept] ? DEPT_TO_ROLES[dept] : PRIMARY_ROLES;
         roles.forEach(r => {
@@ -1034,7 +1096,8 @@ $title = 'User Management';
             }
             const opt = document.createElement('option');
             opt.value = r;
-            opt.textContent = r;
+            const tierLabel = getUserTierJS(r, r);
+            opt.textContent = `${tierLabel} — ${r}`;
             if (r === targetRole) opt.selected = true;
             roleSelect.appendChild(opt);
         });
@@ -1415,6 +1478,7 @@ $title = 'User Management';
                 const dept = formData.get('department');
                 const role = formData.get('role');
                 const desc = formData.get('role_description');
+                const userTier = getUserTierJS(role, desc);
                 const status = formData.get('status') || 'Active';
                 const initials = fullName ? fullName.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() : '?';
 
@@ -1429,12 +1493,13 @@ $title = 'User Management';
                         tr.dataset.id = id;
                         tr.dataset.employeeid = username;
                         tr.dataset.role = role;
+                        tr.dataset.usertype = userTier;
                         tr.dataset.status = status;
                         tr.dataset.fullname = fullName;
                         tr.dataset.username = username;
                         tr.dataset.email = email;
                         tr.dataset.department = dept;
-                        tr.dataset.roledescription = desc;
+                        tr.dataset.roledescription = desc || role;
 
                         tr.innerHTML = `
                             <td class="px-4 py-3">
@@ -1451,11 +1516,11 @@ $title = 'User Management';
                             <td class="px-4 py-3 text-slate-600 text-sm font-semibold font-mono text-xs">${username}</td>
                             <td class="px-4 py-3 text-slate-600 text-sm font-medium">${dept}</td>
                             <td class="px-4 py-3">
-                                <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 ${getRoleBadgeColor(role)} rounded-full text-xs font-semibold">
-                                    ${role}
+                                <span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 ${getUserTierBadgeColorJS(userTier)} rounded-full text-xs font-semibold">
+                                    ${userTier}
                                 </span>
                             </td>
-                            <td class="px-4 py-3 text-slate-600 text-sm font-medium">${desc || '—'}</td>
+                            <td class="px-4 py-3 text-slate-600 text-sm font-medium">${desc || role || '—'}</td>
                             <td class="px-4 py-3">
                                 <span class="status-badge px-2 py-1 ${status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'} rounded-full text-xs font-semibold">
                                     ${status}
@@ -1490,7 +1555,8 @@ $title = 'User Management';
                             row.dataset.email = email;
                             row.dataset.department = dept;
                             row.dataset.role = role;
-                            row.dataset.roledescription = desc;
+                            row.dataset.usertype = userTier;
+                            row.dataset.roledescription = desc || role;
                             row.dataset.status = status;
                             const editDelBtn = row.querySelector('button[onclick^="deleteUser"]');
                             if (editDelBtn) {
@@ -1502,8 +1568,10 @@ $title = 'User Management';
                             row.children[0].querySelector('div.w-8').textContent = initials;
                             row.children[1].textContent = username;
                             row.children[2].textContent = dept;
-                            row.children[3].querySelector('span').textContent = role;
-                            row.children[4].textContent = desc || '—';
+                            const tierBadge = row.children[3].querySelector('span');
+                            tierBadge.textContent = userTier;
+                            tierBadge.className = `inline-flex items-center whitespace-nowrap px-2.5 py-0.5 ${getUserTierBadgeColorJS(userTier)} rounded-full text-xs font-semibold`;
+                            row.children[4].textContent = desc || role || '—';
                             const statusBadge = row.children[5].querySelector('span');
                             statusBadge.textContent = status;
                             statusBadge.className = `status-badge px-2 py-1 ${status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'} rounded-full text-xs font-semibold`;

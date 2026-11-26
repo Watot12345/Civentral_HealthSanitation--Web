@@ -116,6 +116,22 @@ class ConsultationController extends BaseController
                 }
             }
 
+            // Assessment-first requirement (Task 1.3): Patient must undergo nurse assessment/triage before consultation
+            require_once __DIR__ . '/../Models/Triage.php';
+            try {
+                $triageModel = new \Triage();
+                $patientTriages = $triageModel->getByPatientId($targetPatientId);
+                if (empty($patientTriages)) {
+                    return [
+                        'success' => false,
+                        'message' => 'Nurse Assessment Required: Patient must undergo nurse assessment/triage before a consultation can be recorded.',
+                        'code'    => 422
+                    ];
+                }
+            } catch (\Throwable $e) {
+                error_log("ConsultationController triage check error: " . $e->getMessage());
+            }
+
             // Enforce vital signs requirement from Settings
             $requireVitals = class_exists('Settings') ? (bool)Settings::get('modules.health_center.require_vital_signs', true) : true;
             if ($requireVitals) {

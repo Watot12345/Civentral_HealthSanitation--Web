@@ -26,9 +26,7 @@ class SurveillanceService
         'measles'               => ['measles', 'tigdas', 'rubeola', 'rubella', 'german measles'],
         'acute gastroenteritis' => ['gastroenteritis', 'age', 'acute watery diarrhea', 'severe diarrhea', 'cholera', 'typhoid', 'food poisoning', 'diarrhea'],
         'tuberculosis'          => ['tuberculosis', 'ptb', 'pulmonary tuberculosis', 'koch', 'tb active'],
-        'covid-19'              => ['covid', 'covid-19', 'sars-cov-2', 'coronavirus'],
-        'hypertension'          => ['hypertension', 'essential hypertension', 'htn', 'high blood pressure'],
-        'diabetes'              => ['diabetes', 'type 2 diabetes', 'dm type 2', 't2dm', 'hyperglycemia']
+        'covid-19'              => ['covid', 'covid-19', 'sars-cov-2', 'coronavirus']
     ];
 
     private const CLUSTER_MIN_CASES = 3;
@@ -53,7 +51,8 @@ class SurveillanceService
     }
 
     /**
-     * Maps diagnosis text and symptoms to standardized disease categories.
+     * Maps diagnosis text and symptoms to standardized communicable disease categories.
+     * Uses strict word-boundary matching to prevent false positives (e.g. "age" in "dosage").
      */
     public function classifyDiagnosis(?string $diagnosis, ?string $symptoms = ''): ?string
     {
@@ -62,7 +61,7 @@ class SurveillanceService
 
         foreach (self::DISEASE_KEYWORDS as $disease => $keywords) {
             foreach ($keywords as $kw) {
-                if (preg_match('/\b' . preg_quote($kw, '/') . '\b/i', $searchText) || str_contains($searchText, $kw)) {
+                if (preg_match('/\b' . preg_quote($kw, '/') . '\b/i', $searchText)) {
                     return ucwords($disease);
                 }
             }
@@ -280,8 +279,81 @@ class SurveillanceService
     }
 
     /**
-     * Outbreak cluster detection rewired to canonical AlertService (2-SD Statistical Engine).
-     * Guarantees 100% data parity across Mapping & Clustering and Surveillance Dashboard.
+     * Deterministic 14-day rolling spatial cluster detection on a given list of cases.
+     * Groups by barangay + disease and flags clusters with >= CLUSTER_MIN_CASES within CLUSTER_WINDOW_DAYS.
+     */
+    public function detectSpatialClusters(array $cases): array
+    {
+        if (empty($cases)) return [];
+
+        $grouped = [];
+        foreach ($cases as $c) {
+            $rawBrgy = $c['barangay'] ?? ($c['raw_barangay'] ?? '');
+            $bKey = is_numeric($rawBrgy) ? (int)$rawBrgy : $this->normalizeBarangay((string)$rawBrgy);
+            $disease = ucwords(trim((string)($c['disease'] ?? '')));
+            $date = substr((string)($c['case_date'] ?? ''), 0, 10);
+
+            if (empty($bKey) || $disease === '' || $date === '') {
+                continue;
+            }
+
+            $key = strtolower((string)$bKey) . '|' . strtolower($disease);
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'barangay' => $bKey,
+                    'disease'  => $disease,
+                    'dates'    => []
+                ];
+            }
+            $grouped[$key]['dates'][] = $date;
+        }
+
+        $clusters = [];
+        foreach ($grouped as $group) {
+            $dates = $group['dates'];
+            if (count($dates) < self::CLUSTER_MIN_CASES) {
+                continue;
+            }
+            sort($dates);
+
+            $bestCount = 0;
+            $bestStart = $dates[0];
+            $bestEnd = $dates[0];
+
+            $n = count($dates);
+            for ($i = 0; $i < $n; $i++) {
+                $j = $i;
+                while ($j < $n && $this->daysBetween($dates[$i], $dates[$j]) <= self::CLUSTER_WINDOW_DAYS) {
+                    $j++;
+                }
+                $windowCount = $j - $i;
+                if ($windowCount > $bestCount) {
+                    $bestCount = $windowCount;
+                    $bestStart = $dates[$i];
+                    $bestEnd = $dates[$j - 1];
+                }
+            }
+
+            if ($bestCount >= self::CLUSTER_MIN_CASES) {
+                $clusters[] = [
+                    'barangay'     => $group['barangay'],
+                    'disease'      => $group['disease'],
+                    'case_count'   => $bestCount,
+                    'window_start' => $bestStart,
+                    'window_end'   => $bestEnd,
+                    'risk_level'   => $bestCount >= 5 ? 'High Outbreak' : 'Moderate',
+                    'alert_code'   => 'CL-' . strtoupper(substr(md5($group['barangay'] . $group['disease']), 0, 6)),
+                    'threshold'    => self::CLUSTER_MIN_CASES
+                ];
+            }
+        }
+
+        return $clusters;
+    }
+
+    /**
+     * Outbreak cluster detection combining canonical AlertService (2-SD Statistical Engine)
+     * with 14-day spatial clusters from the active case feed (deduplicated by barangay + disease).
      */
     public function detectClusters(array $cases = []): array
     {
@@ -290,11 +362,17 @@ class SurveillanceService
         $alerts = $alertService->getActiveAlerts();
 
         $clusters = [];
+        $seen = [];
+
         foreach ($alerts as $a) {
             $rawBrgy = $a['barangay'] ?? ($a['zone'] ?? '');
             $bNum = is_numeric($rawBrgy) ? (int)$rawBrgy : $this->normalizeBarangay($rawBrgy);
+            $brgyVal = $bNum ?: $rawBrgy;
+            $dedupeKey = strtolower((string)$brgyVal) . '|' . strtolower(trim((string)$a['disease']));
+            $seen[$dedupeKey] = true;
+
             $clusters[] = [
-                'barangay'     => $bNum ?: $rawBrgy,
+                'barangay'     => $brgyVal,
                 'disease'      => $a['disease'],
                 'case_count'   => (int)$a['cases'],
                 'window_start' => substr($a['created_at'] ?? date('Y-m-d'), 0, 10),
@@ -303,6 +381,14 @@ class SurveillanceService
                 'alert_code'   => $a['alert_code'] ?? '',
                 'threshold'    => $a['threshold'] ?? 3
             ];
+        }
+
+        foreach ($this->detectSpatialClusters($cases) as $sc) {
+            $dedupeKey = strtolower((string)$sc['barangay']) . '|' . strtolower(trim((string)$sc['disease']));
+            if (!isset($seen[$dedupeKey])) {
+                $clusters[] = $sc;
+                $seen[$dedupeKey] = true;
+            }
         }
 
         return $clusters;

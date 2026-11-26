@@ -189,16 +189,10 @@ $barangayOptions = $barangayModel->allForSurveillance();
                     <option value="rejected">Rejected</option>
                 </select>
                 <select id="filterType" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white">
-                    <option value="">All Types</option>
-                    <option value="Food Establishment">Food Establishment</option>
-                    <option value="Market Vendor">Market Vendor</option>
-                    <option value="Bakery">Bakery</option>
-                    <option value="Recreational Facility">Recreational Facility</option>
-                    <option value="Retail Store">Retail Store</option>
-                    <option value="Pharmacy">Pharmacy</option>
-                    <option value="Agricultural">Agricultural</option>
-                    <option value="Office/Commercial">Office/Commercial</option>
-                    <option value="Hotel/Lodging">Hotel/Lodging</option>
+                    <option value="">All Business Categories</option>
+                    <option value="Food & Water Establishment">Food &amp; Water Establishment</option>
+                    <option value="Personal Care & Service">Personal Care &amp; Service</option>
+                    <option value="Non-Food / Public Accommodation">Non-Food / Public Accommodation</option>
                 </select>
                 <button type="button" onclick="openBarangayFilterModal()" id="barangayFilterBtn"
                     class="px-3.5 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 hover:bg-slate-50 transition flex items-center gap-2">
@@ -427,8 +421,12 @@ $barangayOptions = $barangayModel->allForSurveillance();
                     <input type="text" id="edit_owner_name" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Business Type</label>
-                    <input type="text" id="edit_business_type" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 outline-none">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Business Category</label>
+                    <select id="edit_business_type" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 outline-none">
+                        <option value="Food & Water Establishment">Food &amp; Water Establishment</option>
+                        <option value="Personal Care & Service">Personal Care &amp; Service</option>
+                        <option value="Non-Food / Public Accommodation">Non-Food / Public Accommodation</option>
+                    </select>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3">
@@ -567,123 +565,44 @@ $barangayOptions = $barangayModel->allForSurveillance();
     // ============================================================
     // OFFICIAL SANITATION REQUIREMENTS MATRIX
     // ============================================================
+    const CORE_SANITATION_DOCS = [
+        'Valid ID',
+        'Barangay Clearance',
+        'DTI/SEC Registration',
+        'Sanitary Compliance / Water-Pest Certificate'
+    ];
+
     const SANITATION_REQUIREMENTS_MATRIX = {
-        'Food Establishment': [
+        'Food & Water Establishment': [
+            ...CORE_SANITATION_DOCS,
             'Certificate of Water Potability (Drinking Water & Ice)',
-            'Contract for Abatement of Insect & Vermin (Accredited Pest Control)',
-            'Health Certificates for Food & Non-Food Handlers',
-            'Meat Handlers Permit (if serving meat)'
+            'Health Certificates for Food & Non-Food Handlers'
         ],
-        'Water Refilling Station': [
-            'Certificate of Water Potability (HPC, Physical-Chemical, Microbiological)',
-            'Heterotrophic Plate Count (HPC) Test Result',
-            'Physical-Chemical Analysis of H2O (not more than 6 mos)',
-            'Microbiological Exam of H2O',
-            'Payment of Delinquency Receipt (for delinquent WRS)'
+        'Personal Care & Service': [
+            ...CORE_SANITATION_DOCS,
+            'Tool Sterilization & Hygiene Compliance Record',
+            'Health Certificates for Service Staff / Attendants'
         ],
-        'Spa / Massage / Therapeutic Clinic': [
-            'Certificate of Water Potability (a, b, c)',
-            'Photocopy of DOH & TESDA License for Masseur / Masseuse',
-            'Certificate of Training to Conduct Massage',
-            'Certificate of DOH Accreditation for Training Institution',
-            'Health Certificate of Registered Masseur and Attendants',
-            'Pest Control Contract from Accredited Operator'
-        ],
-        'Medical / Dental Clinic / Hospital / Laboratory': [
-            'DOH License to Operate',
-            'Certificate of Proficiency (Drug Testing, HIV-AIDS Accredited)',
-            'Contract for Collection & Disposal of Hazardous Waste & Sharps',
-            'Certificate of Water Potability (a, b, c)',
-            'Copy of Employees PRC Licenses',
-            'Pest Control Contract from Accredited Operator'
-        ],
-        'Market Vendor / Supermarket': [
-            'Certificate of Accreditation from NMIC',
-            'Certificate of Training from NMIC',
-            'Certificate of Water Potability (a, b, c)',
-            'Health Certificates / Meat Handlers Permit / Butchers Permit',
-            'Contract for Insect & Vermin Abatement from Accredited Operator'
-        ],
-        'Hotel / Lodging / Condominium': [
-            'Certificate of Water Potability (a, b, c)',
-            'Contract for Insect & Vermin Prevention & Control',
-            'Water Quality Monitoring (pH, HPC, Microbio) for Swimming Pools',
-            'Certified Lifeguards Training Certificates'
-        ],
-        'Movie House': [
-            'Contract for Pest Control from Accredited Operator',
-            'Certificate of Water Potability (a, b, c)',
-            'Health Certificates of Ushers, Ticket Attendants, Utilities'
-        ],
-        'Funeral Parlor': [
-            'DOH Registered Mortician / Embalmer License',
-            'Certificate of Water Potability (a, b, c)',
-            'Contract for Pest Control from Accredited Operator',
-            'DENR/DOH Certificate of Approval on Wastewater & Hazardous Waste Disposal'
-        ],
-        'Tiangge': [
-            'Certificate of Water Potability (a, b, c)',
-            'Contract for Pest Control',
-            'Contract for Solid Waste Collection & Disposal',
-            'Health Certificate for Food / Non-Food Handlers',
-            'Access to Toilet Facilities & Prescribed Refuse Bins'
-        ],
-        'Department Store': [
-            'Certificate of Water Potability (a, b, c)',
-            'List of Employees for Health Certificate',
-            'Contract for Pest Control from Accredited Operator',
-            'Contract for Solid Waste Collection & Disposal'
-        ],
-        'Recreational Facility': [
-            'Certificate of Water Potability (a, b, c)',
-            'Contract for Pest Control',
-            'Contract for Solid Waste Collection & Disposal',
-            'Health Certificates for Employees'
-        ],
-        'Pharmacy': [
-            'Registered Licensed Pharmacist PRC License',
-            'Health Certificates for Employees (Tellers, Attendants, Security, Cashiers)',
-            'Pest Control Contract from Accredited Operator'
-        ],
-        'Beauty Parlor / Salon / Barbershop': [
-            'Sterilizing Device for Manicure / Pedicure Equipment',
-            'Certificate of Water Potability (a, b, c)',
-            'Pest Control Contract from Accredited Operator',
-            'Health Certificate for Employees'
-        ],
-        'Facial / Skin Clinic': [
-            'Dermatologist PRC License / Accreditation',
-            'Certificate of Training for Aestheticians',
-            'Health Certificate for Employees',
-            'Certificate of Water Potability (a, b, c)',
-            'Pest Control Contract from Accredited Operator',
-            'Contract for Disposal of Sharps, Needles & Hazardous Waste'
-        ],
-        'Amusement Center': [
-            'Noise Level Monitoring Device Certification',
-            'Contract for Pest Control',
-            'Health Certificate for Employees'
-        ],
-        'Construction Site': [
-            'Zoning & Engineering Building Permit',
-            'Certificate of Water Potability (a, b, c)',
-            'Contract for Pest Control from Accredited Operator',
-            'Temporary Sanitary Permit for Food Providers',
-            'Environmental Compliance Certificate (ECC) & DENR Waste Water Disposal Cert',
-            'On-site Medical Facility (Clinic, Nurse/Doctor, Transport Vehicle & Affiliate Hospital)',
-            'Personal Protective Equipment (PPE) & Toilet Facilities Provision'
-        ],
-        'Bank / Financial Institution': [
-            'Certificate of Water Potability (a, b, c)',
-            'Pest Control Contract from Accredited Operator',
-            'Health Certificate for Employees (Tellers, Managers, Security)'
-        ],
-        'Industrial Establishment': [
-            'Certificate of Water Potability (a, b, c)',
-            'PPE Provision (Noise, Dust, Pollutants, Gaseous Materials, Helmets)',
-            'Environmental Safety & Waste Management Permits'
+        'Non-Food / Public Accommodation': [
+            ...CORE_SANITATION_DOCS,
+            'Solid Waste Segregation & Basic Sanitary Compliance',
+            'Health Certificates for Employees / Caretakers'
         ]
     };
+
+    function normalizeBusinessCategory(businessType) {
+        const raw = (businessType || '').trim();
+        if (!raw) return 'Non-Food / Public Accommodation';
+        if (SANITATION_REQUIREMENTS_MATRIX[raw]) return raw;
+        const lower = raw.toLowerCase();
+        if (/(food|restaurant|eatery|water|refill|market|meat|poultry|fish|bakery|bakeshop|canteen|carinderia)/.test(lower)) {
+            return 'Food & Water Establishment';
+        }
+        if (/(salon|barber|spa|massage|service|clinic|pharmacy|facial|skin|laundry|funeral)/.test(lower)) {
+            return 'Personal Care & Service';
+        }
+        return 'Non-Food / Public Accommodation';
+    }
 
     // ============================================================
     // PERMIT API CLIENT
@@ -897,7 +816,7 @@ $barangayOptions = $barangayModel->allForSurveillance();
 
     // Parse requirement checklist stored in notes or requirements_data
     function parsePermitRequirementsData(permit) {
-        const reqs = SANITATION_REQUIREMENTS_MATRIX[permit.business_type] || SANITATION_REQUIREMENTS_MATRIX['Office/Commercial'] || [];
+        const reqs = SANITATION_REQUIREMENTS_MATRIX[normalizeBusinessCategory(permit.business_type)] || SANITATION_REQUIREMENTS_MATRIX['Non-Food / Public Accommodation'] || [];
         let reqState = [];
 
         if (permit.requirements_data) {
@@ -945,7 +864,7 @@ $barangayOptions = $barangayModel->allForSurveillance();
         };
 
         tbody.innerHTML = permits.map(permit => {
-            const reqs = SANITATION_REQUIREMENTS_MATRIX[permit.business_type] || SANITATION_REQUIREMENTS_MATRIX['Office/Commercial'] || [];
+            const reqs = SANITATION_REQUIREMENTS_MATRIX[normalizeBusinessCategory(permit.business_type)] || SANITATION_REQUIREMENTS_MATRIX['Non-Food / Public Accommodation'] || [];
             const reqState = parsePermitRequirementsData(permit);
             const metCount = reqState.filter(r => r.checked).length;
             const totalReqs = reqs.length || 1;
@@ -1155,7 +1074,7 @@ $barangayOptions = $barangayModel->allForSurveillance();
             // QR & Certificate Metadata
             const qrCodeVal = p.qr_code || ('QR-SAN-' + (p.permit_id || id));
 
-            const categoryReqs = SANITATION_REQUIREMENTS_MATRIX[p.business_type] || SANITATION_REQUIREMENTS_MATRIX['Office/Commercial'] || [];
+            const categoryReqs = SANITATION_REQUIREMENTS_MATRIX[normalizeBusinessCategory(p.business_type)] || SANITATION_REQUIREMENTS_MATRIX['Non-Food / Public Accommodation'] || [];
             const reqState = parsePermitRequirementsData(p);
             const checkedCount = reqState.filter(r => r.checked).length;
             const totalCount = categoryReqs.length || 1;
@@ -1533,7 +1452,7 @@ $barangayOptions = $barangayModel->allForSurveillance();
         document.getElementById('edit_permit_id').value = p.permit_id || '';
         document.getElementById('edit_applicant').value = p.applicant || '';
         document.getElementById('edit_owner_name').value = p.owner_name || '';
-        document.getElementById('edit_business_type').value = p.business_type || '';
+        document.getElementById('edit_business_type').value = normalizeBusinessCategory(p.business_type);
         document.getElementById('edit_barangay').value = p.barangay || p.address || '';
         document.getElementById('edit_fee').value = p.fee || 0;
         document.getElementById('edit_paid').value = p.paid ? '1' : '0';

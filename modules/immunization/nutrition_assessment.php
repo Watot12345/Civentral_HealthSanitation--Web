@@ -825,7 +825,7 @@ $title = 'Nutrition & Growth Tracking';
             <!-- Pediatric Child Selector -->
             <div id="wrapper_screen_child">
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Select Child</label>
-                <select id="screen_child" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                <select id="screen_child" onchange="calculateLiveBmi(); calculatePreview();" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                     <option value="">-- Select Child --</option>
                     <?php foreach ($children as $c): ?>
                         <option value="<?php echo $c['id']; ?>"><?php echo htmlspecialchars($c['name']); ?> (<?php echo htmlspecialchars($c['child_id']); ?>)</option>
@@ -836,7 +836,7 @@ $title = 'Nutrition & Growth Tracking';
             <!-- Adult / Senior Patient Selector -->
             <div id="wrapper_screen_patient" class="hidden">
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Select Patient (Health Center Registry)</label>
-                <select id="screen_patient" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none" onchange="const opt = this.options[this.selectedIndex]; if(opt) document.getElementById('screen_patient_type').value = opt.getAttribute('data-type') || 'adult';">
+                <select id="screen_patient" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none" onchange="const opt = this.options[this.selectedIndex]; if(opt) document.getElementById('screen_patient_type').value = opt.getAttribute('data-type') || 'adult'; calculateLiveBmi(); calculatePreview();">
                     <option value="">-- Choose Adult or Senior Patient --</option>
                     <?php foreach ($adultSeniorPatients as $ap): ?>
                         <option value="<?php echo $ap['id']; ?>" data-type="<?php echo strtolower($ap['type']); ?>">
@@ -848,47 +848,89 @@ $title = 'Nutrition & Growth Tracking';
 
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Assessment Date</label>
-                <input type="date" id="screen_date" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                <input type="date" id="screen_date" onchange="calculateLiveBmi(); calculatePreview();" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Weight (kg)</label>
-                    <input type="number" id="screen_weight" min="0.1" max="999" step="0.1" inputmode="decimal" oninput="limitNutritionMeasurement(this); calculateLiveBmi();" required title="Maximum 3 whole-number digits" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <input type="number" id="screen_weight" min="0.1" max="999" step="0.1" inputmode="decimal" oninput="limitNutritionMeasurement(this); calculateLiveBmi(); calculatePreview();" required title="Maximum 3 whole-number digits" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Height (cm)</label>
-                    <input type="number" id="screen_height" min="20" max="999" step="0.1" inputmode="decimal" oninput="limitNutritionMeasurement(this); calculateLiveBmi();" required title="Maximum 3 whole-number digits" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                    <input type="number" id="screen_height" min="20" max="999" step="0.1" inputmode="decimal" oninput="limitNutritionMeasurement(this); calculateLiveBmi(); calculatePreview();" required title="Maximum 3 whole-number digits" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
                 </div>
             </div>
 
-            <!-- Dynamic Live BMI Display & Guideline -->
-            <div id="bmi_indicator_box" class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-xs">
-                <div>
-                    <span class="text-slate-500 font-medium">Calculated BMI:</span>
-                    <span id="calculated_bmi_val" class="font-bold text-slate-800 ml-1">—</span>
+            <!-- Dynamic Live WHO Percentile & BMI Display -->
+            <div id="bmi_indicator_box" class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2 text-xs">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                        <span class="text-slate-500 font-medium">Calculated BMI:</span>
+                        <span id="calculated_bmi_val" class="font-bold text-slate-800 ml-1">—</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 font-medium">WHO WFA / HFA:</span>
+                        <span id="calculated_who_percentile" class="font-bold text-brand-dark ml-1">Awaiting child &amp; measurements</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 font-medium">Category:</span>
+                        <span id="calculated_bmi_category" class="font-bold text-slate-700 ml-1">Awaiting measurements</span>
+                    </div>
                 </div>
-                <div>
-                    <span class="text-slate-500 font-medium">Category:</span>
-                    <span id="calculated_bmi_category" class="font-bold text-slate-700 ml-1">Awaiting measurements</span>
+                <!-- Auto-computed WHO Anthropometric Classification (Read-only locked preview) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/80">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            WHO Classification <span class="text-brand-medium">(Auto-Computed)</span>
+                        </label>
+                        <select name="nutritional_status" id="add_nutritional_status" tabindex="-1" aria-readonly="true" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 pointer-events-none outline-none">
+                            <option value="Normal">Normal</option>
+                            <option value="Underweight">Underweight</option>
+                            <option value="Severely Underweight">Severely Underweight</option>
+                            <option value="Overweight">Overweight</option>
+                            <option value="Obese">Obese</option>
+                        </select>
+                        <input type="hidden" name="nutritional_status_sync" id="add_nutritional_status_hidden" value="Normal">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                            Computed Risk Tier <span class="text-brand-medium">(Auto-Computed)</span>
+                        </label>
+                        <select name="risk_level_computed" id="add_risk_level" tabindex="-1" aria-readonly="true" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 pointer-events-none outline-none">
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                        <input type="hidden" name="risk_level_sync" id="add_risk_level_hidden" value="Low">
+                    </div>
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Nutrition Status</label>
-                <select id="screen_status" onchange="checkCriticalAlert()" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                    <option value="normal">Normal</option>
-                    <option value="moderate">Moderate</option>
-                    <option value="critical">Critical</option>
-                </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Nutrition Status (Clinical Record)</label>
+                    <select id="screen_status" name="nutrition_status" onchange="checkCriticalAlert(); checkNutritionOverrideWarning();" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                        <option value="normal">Normal</option>
+                        <option value="moderate">Moderate</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Risk Level (Clinical Record)</label>
+                    <select id="screen_risk" name="risk_level" onchange="checkNutritionOverrideWarning();" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
             </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Risk Level</label>
-                <select id="screen_risk" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                </select>
+
+            <!-- Override Disagreement Warning Badge -->
+            <div id="nutrition_override_warning" class="hidden p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+                <i class="fa-solid fa-circle-exclamation text-amber-600 flex-shrink-0"></i>
+                <span id="nutrition_override_warning_text">Manual selection differs from the WHO percentile auto-computed status.</span>
             </div>
 
             <!-- Critical Status Alert Banner -->
@@ -952,8 +994,8 @@ $title = 'Nutrition & Growth Tracking';
             <input type="hidden" id="edit_assessment_id">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Assessment Date</label><input type="date" id="edit_assessment_date" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
-                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Weight (kg)</label><input type="number" id="edit_assessment_weight" min="0.1" max="999" step="0.1" required oninput="limitNutritionMeasurement(this)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
-                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Height (cm)</label><input type="number" id="edit_assessment_height" min="20" max="999" step="0.1" required oninput="limitNutritionMeasurement(this)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
+                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Weight (kg)</label><input type="number" id="edit_assessment_weight" min="0.1" max="999" step="0.1" required oninput="limitNutritionMeasurement(this); autoComputeEditAssessment();" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
+                <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Height (cm)</label><input type="number" id="edit_assessment_height" min="20" max="999" step="0.1" required oninput="limitNutritionMeasurement(this); autoComputeEditAssessment();" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"></div>
                 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Status</label><select id="edit_assessment_status" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"><option value="normal">Normal</option><option value="moderate">Moderate</option><option value="critical">Critical</option></select></div>
                 <div><label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Risk Level</label><select id="edit_assessment_risk" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
             </div>
@@ -1718,19 +1760,70 @@ $title = 'Nutrition & Growth Tracking';
             }
         }
         calculateLiveBmi();
+        calculatePreview();
     }
 
-    function calculateLiveBmi() {
+    let lastComputedNutritionState = {
+        status: 'normal',
+        risk: 'low',
+        whoStatus: 'Normal',
+        whoRisk: 'Low'
+    };
+
+    function getWhoStandardRow(metric, gender, ageMonths) {
+        const gKey = (gender && String(gender).toLowerCase() === 'male') ? 'male' : 'female';
+        const list = (WHO_GROWTH_STANDARDS[metric] && WHO_GROWTH_STANDARDS[metric][gKey]) || [];
+        if (!list.length) return null;
+        let closest = list[0];
+        for (let i = 0; i < list.length; i++) {
+            if (ageMonths >= list[i].x) closest = list[i];
+        }
+        return closest;
+    }
+
+    function computeWfaPercentile(weight, gender, ageMonths) {
+        return getWeightPercentile(weight, gender, ageMonths);
+    }
+
+    function computeHfaPercentile(height, gender, ageMonths) {
+        const ref = getWhoStandardRow('height', gender, ageMonths);
+        if (!ref) return 'N/A';
+        if (height <= ref.p3) return 'Below 3rd';
+        if (height <= ref.p15) return '3rd - 15th';
+        if (height <= ref.p50) return '15th - 50th';
+        if (height <= ref.p85) return '50th - 85th';
+        if (height <= ref.p97) return '85th - 97th';
+        return 'Above 97th';
+    }
+
+    function computeWfhPercentile(bmi, gender, ageMonths) {
+        const ref = getWhoStandardRow('bmi', gender, ageMonths);
+        if (!ref) return 'N/A';
+        if (bmi <= ref.p3) return 'Below 3rd';
+        if (bmi <= ref.p15) return '3rd - 15th';
+        if (bmi <= ref.p50) return '15th - 50th';
+        if (bmi <= ref.p85) return '50th - 85th';
+        if (bmi <= ref.p97) return '85th - 97th';
+        return 'Above 97th';
+    }
+
+    function calculatePreview() {
         const weight = parseFloat(document.getElementById('screen_weight')?.value);
         const height = parseFloat(document.getElementById('screen_height')?.value);
         const bmiValEl = document.getElementById('calculated_bmi_val');
+        const whoPercEl = document.getElementById('calculated_who_percentile');
         const bmiCatEl = document.getElementById('calculated_bmi_category');
         const isChild = document.getElementById('screen_patient_type')?.value === 'child';
         const statusEl = document.getElementById('screen_status');
         const riskEl = document.getElementById('screen_risk');
+        const addStatusEl = document.getElementById('add_nutritional_status');
+        const addRiskEl = document.getElementById('add_risk_level');
+        const addStatusHidden = document.getElementById('add_nutritional_status_hidden');
+        const addRiskHidden = document.getElementById('add_risk_level_hidden');
 
         if (!weight || !height || height <= 0 || weight <= 0) {
             if (bmiValEl) bmiValEl.textContent = '—';
+            if (whoPercEl) whoPercEl.textContent = 'Awaiting measurements';
             if (bmiCatEl) {
                 bmiCatEl.textContent = 'Awaiting measurements';
                 bmiCatEl.className = 'font-bold text-slate-700 ml-1';
@@ -1743,45 +1836,197 @@ $title = 'Nutrition & Growth Tracking';
         const bmi = +(weight / (hM * hM)).toFixed(1);
         if (bmiValEl) bmiValEl.textContent = bmi + ' kg/m²';
 
+        let computedStatus = 'normal';
+        let computedRisk = 'low';
+        let whoClassification = 'Normal';
+        let whoRiskTier = 'Low';
+        let categoryText = 'Normal Growth';
+        let categoryClass = 'font-bold text-emerald-600 ml-1';
+
         if (isChild) {
-            if (bmi < 14.0) {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Severe Malnutrition (SAM)'; bmiCatEl.className = 'font-bold text-rose-600 ml-1'; }
+            const childId = document.getElementById('screen_child')?.value;
+            const child = childId ? getChildById(childId) : null;
+            const measDate = document.getElementById('screen_date')?.value || new Date().toISOString().split('T')[0];
+            const ageMonths = (child && child.birth_date) ? getAgeInMonths(child.birth_date, measDate) : 24;
+            const gender = (child && child.gender) ? child.gender : 'female';
+
+            const wfaBand = computeWfaPercentile(weight, gender, ageMonths);
+            const hfaBand = computeHfaPercentile(height, gender, ageMonths);
+            const wfhBand = computeWfhPercentile(bmi, gender, ageMonths);
+
+            if (whoPercEl) {
+                whoPercEl.textContent = `WFA: ${wfaBand} • HFA: ${hfaBand} • BMI: ${wfhBand}`;
+            }
+
+            if (wfaBand === 'Below 3rd' || wfhBand === 'Below 3rd') {
+                whoClassification = 'Severely Underweight';
+                whoRiskTier = 'Critical';
+                computedStatus = 'critical';
+                computedRisk = 'high';
+                categoryText = 'Severely Underweight (< P3 WHO SAM)';
+                categoryClass = 'font-bold text-rose-600 ml-1';
+            } else if (wfaBand === '3rd - 15th' || wfhBand === '3rd - 15th') {
+                whoClassification = 'Underweight';
+                whoRiskTier = 'Medium';
+                computedStatus = 'moderate';
+                computedRisk = 'medium';
+                categoryText = 'Underweight (P3–P15 WHO MAM)';
+                categoryClass = 'font-bold text-amber-600 ml-1';
+            } else if (wfaBand === 'Above 97th' || wfhBand === 'Above 97th') {
+                whoClassification = 'Obese';
+                whoRiskTier = 'High';
+                computedStatus = 'critical';
+                computedRisk = 'high';
+                categoryText = 'Obese (> P97 WHO)';
+                categoryClass = 'font-bold text-rose-600 ml-1';
+            } else if (wfaBand === '85th - 97th' || wfhBand === '85th - 97th') {
+                whoClassification = 'Overweight';
+                whoRiskTier = 'Medium';
+                computedStatus = 'moderate';
+                computedRisk = 'medium';
+                categoryText = 'Overweight (P85–P97 WHO)';
+                categoryClass = 'font-bold text-amber-600 ml-1';
+            } else {
+                whoClassification = 'Normal';
+                whoRiskTier = 'Low';
+                computedStatus = 'normal';
+                computedRisk = 'low';
+                categoryText = 'Normal (P15–P85 WHO Standard)';
+                categoryClass = 'font-bold text-emerald-600 ml-1';
+            }
+        } else {
+            // Adult & Senior WHO BMI cutoffs
+            if (whoPercEl) whoPercEl.textContent = 'Adult WHO BMI Reference';
+            if (bmi < 16.0) {
+                whoClassification = 'Severely Underweight';
+                whoRiskTier = 'Critical';
+                computedStatus = 'critical';
+                computedRisk = 'high';
+                categoryText = 'Severe Underweight (WHO <16.0)';
+                categoryClass = 'font-bold text-rose-600 ml-1';
+            } else if (bmi < 18.5) {
+                whoClassification = 'Underweight';
+                whoRiskTier = 'Medium';
+                computedStatus = 'moderate';
+                computedRisk = 'medium';
+                categoryText = 'Underweight (WHO <18.5)';
+                categoryClass = 'font-bold text-amber-600 ml-1';
+            } else if (bmi < 25.0) {
+                whoClassification = 'Normal';
+                whoRiskTier = 'Low';
+                computedStatus = 'normal';
+                computedRisk = 'low';
+                categoryText = 'Normal Weight (WHO 18.5–24.9)';
+                categoryClass = 'font-bold text-emerald-600 ml-1';
+            } else if (bmi < 30.0) {
+                whoClassification = 'Overweight';
+                whoRiskTier = 'Medium';
+                computedStatus = 'moderate';
+                computedRisk = 'medium';
+                categoryText = 'Overweight (WHO 25.0–29.9)';
+                categoryClass = 'font-bold text-amber-600 ml-1';
+            } else {
+                whoClassification = 'Obese';
+                whoRiskTier = 'High';
+                computedStatus = 'critical';
+                computedRisk = 'high';
+                categoryText = 'Obese (WHO ≥30.0)';
+                categoryClass = 'font-bold text-rose-600 ml-1';
+            }
+        }
+
+        if (bmiCatEl) {
+            bmiCatEl.textContent = categoryText;
+            bmiCatEl.className = categoryClass;
+        }
+        if (addStatusEl) addStatusEl.value = whoClassification;
+        if (addRiskEl) addRiskEl.value = whoRiskTier;
+        if (addStatusHidden) addStatusHidden.value = whoClassification;
+        if (addRiskHidden) addRiskHidden.value = whoRiskTier;
+
+        if (statusEl) statusEl.value = computedStatus;
+        if (riskEl) riskEl.value = computedRisk;
+
+        lastComputedNutritionState = {
+            status: computedStatus,
+            risk: computedRisk,
+            whoStatus: whoClassification,
+            whoRisk: whoRiskTier
+        };
+
+        checkNutritionOverrideWarning();
+        checkCriticalAlert();
+    }
+
+    function calculateLiveBmi() {
+        calculatePreview();
+    }
+
+    function checkNutritionOverrideWarning() {
+        const statusEl = document.getElementById('screen_status');
+        const riskEl = document.getElementById('screen_risk');
+        const warnEl = document.getElementById('nutrition_override_warning');
+        const warnTextEl = document.getElementById('nutrition_override_warning_text');
+        if (!warnEl || !statusEl || !riskEl) return;
+
+        const weight = parseFloat(document.getElementById('screen_weight')?.value);
+        const height = parseFloat(document.getElementById('screen_height')?.value);
+        if (!weight || !height) {
+            warnEl.classList.add('hidden');
+            return;
+        }
+
+        const statusDisagrees = statusEl.value !== lastComputedNutritionState.status;
+        const riskDisagrees = riskEl.value !== lastComputedNutritionState.risk;
+        if (statusDisagrees || riskDisagrees) {
+            if (warnTextEl) {
+                warnTextEl.textContent = `Override notice: Selected status (${statusEl.value.toUpperCase()} / ${riskEl.value.toUpperCase()} risk) differs from WHO auto-computed classification (${lastComputedNutritionState.whoStatus} — ${lastComputedNutritionState.status.toUpperCase()} / ${lastComputedNutritionState.risk.toUpperCase()} risk).`;
+            }
+            warnEl.classList.remove('hidden');
+        } else {
+            warnEl.classList.add('hidden');
+        }
+    }
+
+    function autoComputeEditAssessment() {
+        const id = document.getElementById('edit_assessment_id')?.value;
+        const a = id ? ASSESSMENTS[id] : null;
+        const weight = parseFloat(document.getElementById('edit_assessment_weight')?.value);
+        const height = parseFloat(document.getElementById('edit_assessment_height')?.value);
+        const statusEl = document.getElementById('edit_assessment_status');
+        const riskEl = document.getElementById('edit_assessment_risk');
+        if (!weight || !height || height <= 0 || weight <= 0) return;
+
+        const hM = height / 100;
+        const bmi = +(weight / (hM * hM)).toFixed(1);
+        const child = (a && a.child_id) ? getChildById(a.child_id) : null;
+        if (child) {
+            const measDate = document.getElementById('edit_assessment_date')?.value || new Date().toISOString().split('T')[0];
+            const ageMonths = getAgeInMonths(child.birth_date, measDate);
+            const wfaBand = computeWfaPercentile(weight, child.gender, ageMonths);
+            const wfhBand = computeWfhPercentile(bmi, child.gender, ageMonths);
+            if (wfaBand === 'Below 3rd' || wfhBand === 'Below 3rd' || wfaBand === 'Above 97th' || wfhBand === 'Above 97th') {
                 if (statusEl) statusEl.value = 'critical';
                 if (riskEl) riskEl.value = 'high';
-            } else if (bmi < 15.5) {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Moderate Malnutrition (MAM)'; bmiCatEl.className = 'font-bold text-amber-600 ml-1'; }
+            } else if (wfaBand === '3rd - 15th' || wfhBand === '3rd - 15th' || wfaBand === '85th - 97th' || wfhBand === '85th - 97th') {
                 if (statusEl) statusEl.value = 'moderate';
                 if (riskEl) riskEl.value = 'medium';
             } else {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Normal Growth'; bmiCatEl.className = 'font-bold text-emerald-600 ml-1'; }
                 if (statusEl) statusEl.value = 'normal';
                 if (riskEl) riskEl.value = 'low';
             }
         } else {
-            // Adult WHO cutoffs
-            if (bmi < 16.0) {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Severe Underweight (WHO SAM)'; bmiCatEl.className = 'font-bold text-rose-600 ml-1'; }
+            if (bmi < 16.0 || bmi >= 30.0) {
                 if (statusEl) statusEl.value = 'critical';
                 if (riskEl) riskEl.value = 'high';
-            } else if (bmi < 18.5) {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Underweight (WHO <18.5)'; bmiCatEl.className = 'font-bold text-amber-600 ml-1'; }
-                if (statusEl) statusEl.value = 'moderate';
-                if (riskEl) riskEl.value = 'medium';
-            } else if (bmi < 25.0) {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Normal Weight (WHO 18.5–24.9)'; bmiCatEl.className = 'font-bold text-emerald-600 ml-1'; }
-                if (statusEl) statusEl.value = 'normal';
-                if (riskEl) riskEl.value = 'low';
-            } else if (bmi < 30.0) {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Overweight (WHO 25.0–29.9)'; bmiCatEl.className = 'font-bold text-amber-600 ml-1'; }
+            } else if (bmi < 18.5 || bmi >= 25.0) {
                 if (statusEl) statusEl.value = 'moderate';
                 if (riskEl) riskEl.value = 'medium';
             } else {
-                if (bmiCatEl) { bmiCatEl.textContent = 'Obese (WHO ≥30.0)'; bmiCatEl.className = 'font-bold text-rose-600 ml-1'; }
-                if (statusEl) statusEl.value = 'critical';
-                if (riskEl) riskEl.value = 'high';
+                if (statusEl) statusEl.value = 'normal';
+                if (riskEl) riskEl.value = 'low';
             }
         }
-        checkCriticalAlert();
     }
 
     function checkCriticalAlert() {
@@ -1905,23 +2150,8 @@ $title = 'Nutrition & Growth Tracking';
         if (visit.weight) weightInput.value = visit.weight;
         if (visit.height) heightInput.value = visit.height;
 
-        // Auto-compute status and risk based on BMI / measurements
-        if (visit.weight && visit.height) {
-            const hM = visit.height / 100;
-            const bmi = visit.weight / (hM * hM);
-            const statusEl = document.getElementById('screen_status');
-            const riskEl = document.getElementById('screen_risk');
-            if (bmi < 14) {
-                if (statusEl) statusEl.value = 'critical';
-                if (riskEl) riskEl.value = 'high';
-            } else if (bmi < 15.5) {
-                if (statusEl) statusEl.value = 'moderate';
-                if (riskEl) riskEl.value = 'medium';
-            } else {
-                if (statusEl) statusEl.value = 'normal';
-                if (riskEl) riskEl.value = 'low';
-            }
-        }
+        // Auto-compute status and risk using WHO percentile classification
+        calculatePreview();
 
         const notesEl = document.getElementById('screen_notes');
         if (notesEl && !notesEl.value) {
