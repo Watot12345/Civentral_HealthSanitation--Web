@@ -58,7 +58,16 @@ class AuthorizationMiddleware
     }
 
     /**
-     * Authorize department access for module execution. Redirects or returns 403 if restricted.
+     * Resolve redirect target when department authorization fails.
+     * Unauthenticated visitors go straight to login.php; authenticated users go to dashboard.
+     */
+    public static function resolveDepartmentFailureRedirect(bool $isLoggedIn): string
+    {
+        return $isLoggedIn ? site_url('pages/dashboard.php') : site_url('login.php');
+    }
+
+    /**
+     * Authorize department access for module execution. Redirects or returns 401/403 if restricted.
      */
     public static function authorizeDepartment(string $moduleDepartment, string $context = ''): void
     {
@@ -66,10 +75,35 @@ class AuthorizationMiddleware
             @session_start();
         }
 
+        $uri = $_SERVER['REQUEST_URI'] ?? '';
+        $isApi = str_contains($uri, '/api/') || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'));
+        $isLoggedIn = !empty($_SESSION['logged_in']);
+
+        if (!$isLoggedIn) {
+            if ($isApi) {
+                if (!headers_sent()) {
+                    http_response_code(401);
+                    header('Content-Type: application/json');
+                }
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Unauthorized: Please log in to continue.',
+                    'code'    => 401
+                ]);
+                exit;
+            }
+
+            $targetUrl = self::resolveDepartmentFailureRedirect(false);
+            if (!headers_sent()) {
+                header('Location: ' . $targetUrl);
+            } else {
+                echo "<script>window.location.href = '" . htmlspecialchars($targetUrl, ENT_QUOTES) . "';</script>";
+            }
+            exit;
+        }
+
         if (!\canAccessDepartment($moduleDepartment)) {
             $userDept = \getCurrentUserDepartment();
-            $uri = $_SERVER['REQUEST_URI'] ?? '';
-            $isApi = str_contains($uri, '/api/') || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'));
 
             if ($isApi) {
                 if (!headers_sent()) {
@@ -85,7 +119,7 @@ class AuthorizationMiddleware
             }
 
             $_SESSION['flash_error'] = "Access Denied: You do not have access to the '{$moduleDepartment}' department modules. Your assigned department is '{$userDept}'.";
-            $targetUrl = site_url('pages/dashboard.php');
+            $targetUrl = self::resolveDepartmentFailureRedirect(true);
             if (!headers_sent()) {
                 header('Location: ' . $targetUrl);
             } else {

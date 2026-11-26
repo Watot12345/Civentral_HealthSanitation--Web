@@ -153,6 +153,22 @@ $evaluated = \App\Policies\SepticTankPolicy::applyMaintenancePolicy($testTanks, 
 assert_test("Overdue septic tank flagged correctly as 'critical' or 'overdue'", in_array($evaluated[0]['status'], ['critical', 'overdue', 'warning'], true));
 assert_test("Recent septic tank flagged correctly as 'good'", $evaluated[1]['status'] === 'good');
 
+// Guard 6: Unauthenticated department guard redirects straight to login.php (no double redirect)
+assert_test(
+    "AuthorizationMiddleware exposes resolveDepartmentFailureRedirect()",
+    method_exists(\App\Middleware\AuthorizationMiddleware::class, 'resolveDepartmentFailureRedirect')
+);
+if (method_exists(\App\Middleware\AuthorizationMiddleware::class, 'resolveDepartmentFailureRedirect')) {
+    assert_test(
+        "Unauthenticated department guard redirects directly to login.php",
+        str_ends_with(\App\Middleware\AuthorizationMiddleware::resolveDepartmentFailureRedirect(false), 'login.php')
+    );
+    assert_test(
+        "Authenticated unauthorized department guard redirects to pages/dashboard.php",
+        str_ends_with(\App\Middleware\AuthorizationMiddleware::resolveDepartmentFailureRedirect(true), 'pages/dashboard.php')
+    );
+}
+
 echo "======================================================\n";
 echo "SUMMARY OF TEST RESULTS\n";
 echo "======================================================\n";
