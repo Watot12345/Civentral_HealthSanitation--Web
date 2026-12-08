@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../../Core/BaseController.php';
 require_once __DIR__ . '/../Models/PermitRecords.php';
 require_once __DIR__ . '/../Constants/Permissions.php';
+require_once __DIR__ . '/../helpers/HealthPolicy.php';
 
 use App\Constants\Permissions;
 
@@ -179,29 +180,23 @@ class PermitRecordsController extends BaseController
             $data = $this->input();
             unset($data['csrf_token']);
 
-            // Inspection Gate (Item 11 / Task 4.2): Prevent approval/release without passed inspection + paid permit fee
+            // Inspection Gate (R14 / Task 4.2): Enforce payment + inspection_timing policy ('pre_issuance' vs 'post_issuance')
             $requestedStatus = isset($data['status']) ? strtolower(trim((string)$data['status'])) : '';
             $currentStatus = strtolower(trim((string)($permit['status'] ?? 'pending')));
             $isTransitionToApproved = in_array($requestedStatus, ['approved', 'active'], true) && !in_array($currentStatus, ['approved', 'active'], true);
+            $approvalGate = null;
 
             if ($isTransitionToApproved) {
-                // 1. Fee Payment Check (CTO O.R. / Order of Payment)
                 $isPaid = !empty($permit['paid']) || !empty($data['paid']);
-                if (!$isPaid) {
-                    return [
-                        'success' => false,
-                        'message' => 'Payment required: Permit fee must be paid and verified with CTO before permit can be approved or issued.',
-                        'code' => 422
-                    ];
-                }
-
-                // 2. Passed Sanitary Inspection Check
                 require_once __DIR__ . '/../Models/Inspection.php';
                 $inspectionModel = new \App\Models\Inspection();
-                if (!$inspectionModel->hasPassedInspection($id)) {
+                $hasPassedInspection = $inspectionModel->hasPassedInspection($id);
+
+                $approvalGate = self::evaluateApprovalGate($isPaid, $hasPassedInspection);
+                if (!$approvalGate['allowed']) {
                     return [
                         'success' => false,
-                        'message' => 'Inspection required: Permit cannot be approved or issued without a completed, compliant sanitary inspection report filed in Inspections.',
+                        'message' => $approvalGate['message'],
                         'code' => 422
                     ];
                 }
@@ -227,9 +222,51 @@ class PermitRecordsController extends BaseController
                 'action' => 'update',
                 'record' => $record,
                 'message' => 'Permit updated successfully',
-                'data' => $record
+                'data' => $record,
+                'inspection_timing' => $approvalGate['inspection_timing'] ?? HealthPolicy::inspectionTiming(),
+                'inspection_pending' => $approvalGate['inspection_pending'] ?? false
             ];
         });
+    }
+
+    /**
+     * Evaluate whether a permit can be approved/issued given payment status,
+     * compliant inspection status, and HealthPolicy::inspectionTiming().
+     */
+    public static function evaluateApprovalGate(
+        bool $isPaid,
+        bool $hasPassedInspection,
+        ?string $inspectionTiming = null
+    ): array {
+        $timing = $inspectionTiming ?? HealthPolicy::inspectionTiming();
+        if (!in_array($timing, ['pre_issuance', 'post_issuance'], true)) {
+            $timing = 'post_issuance';
+        }
+
+        if (!$isPaid) {
+            return [
+                'allowed'            => false,
+                'message'            => 'Payment required: Permit fee must be paid and verified with CTO before permit can be approved or issued.',
+                'inspection_pending' => !$hasPassedInspection,
+                'inspection_timing'  => $timing,
+            ];
+        }
+
+        if ($timing === 'pre_issuance' && !$hasPassedInspection) {
+            return [
+                'allowed'            => false,
+                'message'            => 'Inspection required: Permit cannot be approved or issued without a completed, compliant sanitary inspection report filed in Inspections.',
+                'inspection_pending' => true,
+                'inspection_timing'  => $timing,
+            ];
+        }
+
+        return [
+            'allowed'            => true,
+            'message'            => null,
+            'inspection_pending' => !$hasPassedInspection,
+            'inspection_timing'  => $timing,
+        ];
     }
 
     /**

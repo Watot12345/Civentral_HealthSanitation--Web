@@ -16,12 +16,17 @@ require_once '../../includes/sidebar.php';
 requireDepartmentAccess('sanitation permits');
 require_once __DIR__ . '/../../includes/data-mask.php';
 require_once __DIR__ . '/../../app/Models/Barangay.php';
+require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
 
 $title = 'Permit Records';
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 $limit = 5;
 $barangayModel = new Barangay();
 $barangayOptions = $barangayModel->allForSurveillance();
+$inspectionTiming = HealthPolicy::inspectionTiming();
+$inspectionTimingLabel = $inspectionTiming === 'pre_issuance'
+    ? 'Inspection Mode: Pre-Issuance Required'
+    : 'Inspection Mode: Post-Issuance (JMC 01 s. 2021)';
 ?>
 
 <!-- ============================================================ -->
@@ -33,7 +38,12 @@ $barangayOptions = $barangayModel->allForSurveillance();
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-slate-900 tracking-tight">Permit Records</h2>
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-2xl font-black text-slate-900 tracking-tight">Permit Records</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold <?php echo $inspectionTiming === 'pre_issuance' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-brand-light text-brand-dark border border-brand-border'; ?>">
+                    <i class="fa-solid fa-clipboard-check mr-1"></i><?php echo htmlspecialchars($inspectionTimingLabel); ?>
+                </span>
+            </div>
             <p class="text-sm text-slate-500 mt-0.5">View all permit records, history, and status</p>
         </div>
         <div class="flex gap-3">
@@ -562,6 +572,7 @@ $barangayOptions = $barangayModel->allForSurveillance();
 <!-- JAVASCRIPT - API Integration                                -->
 <!-- ============================================================ -->
 <script>
+const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
     // ============================================================
     // OFFICIAL SANITATION REQUIREMENTS MATRIX
     // ============================================================
@@ -890,9 +901,16 @@ $barangayOptions = $barangayModel->allForSurveillance();
                     <span class="text-xs font-semibold text-slate-700">₱${parseFloat(permit.fee || 0).toLocaleString('en-PH', {minimumFractionDigits: 2})}</span>
                 </td>
                 <td class="px-4 py-3">
-                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[permit.status] || statusColors.pending}">
-                        ${(permit.status || 'pending').replace('_', ' ').toUpperCase()}
-                    </span>
+                    <div class="flex flex-col items-start gap-1">
+                        <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusColors[permit.status] || statusColors.pending}">
+                            ${(permit.status || 'pending').replace('_', ' ').toUpperCase()}
+                        </span>
+                        ${INSPECTION_TIMING === 'post_issuance' && ['approved', 'active', 'completed'].includes(String(permit.status || '').toLowerCase()) && !permit.inspection_date ? `
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200" title="Post-issuance inspection scheduled after permit release (JMC 01 s. 2021)">
+                                <i class="fa-solid fa-clock mr-0.5"></i> Inspection Pending
+                            </span>
+                        ` : ''}
+                    </div>
                 </td>
                 <td class="px-4 py-3">
                     <button onclick="viewPermitRecord(${permit.id})" class="px-2 py-0.5 rounded-full text-[11px] font-bold ${metCount === totalReqs ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : (metCount > 0 ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-rose-100 text-rose-800 border border-rose-200')} hover:scale-105 transition flex items-center gap-1 w-max">

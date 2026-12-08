@@ -135,6 +135,43 @@ assert_true(
     'Expected mapping.php to use generalized location & unmapped record terminology'
 );
 
+assert_true(
+    'Duplicate built-in maplibregl.GeolocateControl is removed from mapping.php',
+    !str_contains($mappingHtml, 'maplibregl.GeolocateControl'),
+    'Expected only the custom My Location button so there are not two competing location controls'
+);
+
+assert_true(
+    'locateUser checks window.isSecureContext before geolocation to explain HTTP/LAN failures',
+    str_contains($mappingHtml, 'window.isSecureContext'),
+    'Expected locateUser to detect insecure origin (non-HTTPS/non-localhost) and explain why location failed'
+);
+
+assert_true(
+    'locateUser error handler distinguishes geolocation error codes (PERMISSION_DENIED, POSITION_UNAVAILABLE, TIMEOUT)',
+    str_contains($mappingHtml, 'PERMISSION_DENIED') && str_contains($mappingHtml, 'POSITION_UNAVAILABLE') && str_contains($mappingHtml, 'TIMEOUT'),
+    'Expected locateUser error toast to report the specific geolocation failure reason'
+);
+
+assert_true(
+    'locateUser checks case bounds before flying to user location',
+    str_contains($mappingHtml, 'isWithinCaseBounds('),
+    'Expected locateUser to only flyTo user location when it falls within the active case bounds'
+);
+
+assert_true(
+    'resetMapView always fits all cases instead of flying back to userLocationCoords',
+    preg_match('/function\s+resetMapView\s*\(\)\s*\{[^}]*fitAllCases\(\)/s', $mappingHtml) === 1
+        && preg_match('/function\s+resetMapView\s*\(\)\s*\{[^}]*userLocationCoords/s', $mappingHtml) !== 1,
+    'Expected resetMapView() to always fit all cases so out-of-jurisdiction staff can return to clusters'
+);
+
+assert_true(
+    'mapping.php includes distance-to-nearest-cluster readout and Haversine helper',
+    str_contains($mappingHtml, 'gisNearestClusterBadge') && str_contains($mappingHtml, 'findNearestCluster') && str_contains($mappingHtml, 'haversineDistanceKm'),
+    'Expected distance-to-nearest-cluster badge and Haversine calculation'
+);
+
 // =====================================================================
 // Summary
 // =====================================================================

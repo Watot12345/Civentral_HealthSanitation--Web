@@ -6,6 +6,7 @@ require_once __DIR__ . '/../Models/Prescription.php';
 require_once __DIR__ . '/../Models/Patient.php';
 require_once __DIR__ . '/../Models/Employee.php';
 require_once __DIR__ . '/../Constants/Permissions.php';
+require_once __DIR__ . '/../helpers/HealthPolicy.php';
 
 use App\Constants\Permissions;
 
@@ -208,6 +209,15 @@ class PrescriptionController extends BaseController
                     'code' => 400
                 ];
             }
+
+            $supplyError = self::validateSupplyDuration($data['medications']);
+            if ($supplyError !== null) {
+                return [
+                    'success' => false,
+                    'message' => $supplyError,
+                    'code' => 422
+                ];
+            }
             
             // Verify patient exists
             $patient = $this->patientModel->find($data['patient_id']);
@@ -265,6 +275,42 @@ class PrescriptionController extends BaseController
             ];
         });
     }
+
+    /**
+     * Parse leading integer days from a medication duration value (e.g. "30 days" -> 30).
+     */
+    public static function parseDurationDays(mixed $duration): ?int
+    {
+        if (is_int($duration)) {
+            return $duration > 0 ? $duration : null;
+        }
+        $str = trim((string)$duration);
+        if ($str === '' || !preg_match('/^(\d+)/', $str, $matches)) {
+            return null;
+        }
+        $days = (int)$matches[1];
+        return $days > 0 ? $days : null;
+    }
+
+    /**
+     * Validate every medication line's duration against HealthPolicy::refillMaxSupplyDays().
+     * Returns an error message on violation, or null if all lines comply.
+     */
+    public static function validateSupplyDuration(array $medications, ?int $maxSupplyDays = null): ?string
+    {
+        $cap = $maxSupplyDays ?? HealthPolicy::refillMaxSupplyDays();
+        foreach ($medications as $med) {
+            if (!is_array($med)) {
+                continue;
+            }
+            $days = self::parseDurationDays($med['duration'] ?? null);
+            if ($days !== null && $days > $cap) {
+                $name = trim((string)($med['name'] ?? 'Medication'));
+                return "Medication '{$name}' duration ({$days} days) exceeds the maximum allowed supply of {$cap} days per refill.";
+            }
+        }
+        return null;
+    }
     
     public function update(string $id): void
     {
@@ -284,6 +330,17 @@ class PrescriptionController extends BaseController
                     'message' => 'Prescription not found',
                     'code' => 404
                 ];
+            }
+
+            if (!empty($data['medications']) && is_array($data['medications'])) {
+                $supplyError = self::validateSupplyDuration($data['medications']);
+                if ($supplyError !== null) {
+                    return [
+                        'success' => false,
+                        'message' => $supplyError,
+                        'code' => 422
+                    ];
+                }
             }
             
             // Map frontend fields to DB schema

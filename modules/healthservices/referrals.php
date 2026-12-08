@@ -1164,12 +1164,20 @@ function resetFilters() {
     renderTable();
 }
 
+function isValidReferralId(id) {
+    return id !== null && id !== undefined && /^\d+$/.test(String(id).trim());
+}
+
 // ============================================================
 // VIEW REFERRAL — use local data immediately, then refresh
 // ============================================================
 async function viewReferral(id) {
+    if (!isValidReferralId(id)) {
+        ModalSystem.toast.error('Invalid referral ID. Please refresh the page and try again.');
+        return;
+    }
     ModalSystem.open('viewReferralModal');
-    const local = allReferrals.find(r => r.id === id);
+    const local = allReferrals.find(r => String(r.id) === String(id));
     if (local) renderViewModal(local);
 
     try {
@@ -1248,7 +1256,11 @@ function renderViewModal(r) {
 // UPDATE STATUS (accept / reject / complete)
 // ============================================================
 function updateStatus(id, status) {
-    const r = allReferrals.find(r => r.id === id);
+    if (!isValidReferralId(id)) {
+        ModalSystem.toast.error('Invalid referral ID. Please refresh the page and try again.');
+        return;
+    }
+    const r = allReferrals.find(r => String(r.id) === String(id));
     if (!r) return;
 
     const cfg = {
@@ -1342,7 +1354,9 @@ async function saveReferral(event) {
         document.getElementById('newReferralForm').reset();
         
         // Realtime update
-        const newRef = enrichLocally(result.record || result.data);
+        const rawRec = result.record || result.data;
+        const normalizedRec = Array.isArray(rawRec) ? rawRec[0] : rawRec;
+        const newRef = normalizedRec ? enrichLocally(normalizedRec) : null;
         if (newRef) {
             allReferrals.unshift(newRef);
             if (typeof filterReferrals === 'function') {
@@ -1362,7 +1376,11 @@ async function saveReferral(event) {
 // EDIT REFERRAL — use local data, no API round-trip to open
 // ============================================================
 function editReferral(id) {
-    const r = allReferrals.find(r => r.id === id);
+    if (!isValidReferralId(id)) {
+        ModalSystem.toast.error('Invalid referral ID. Please refresh the page and try again.');
+        return;
+    }
+    const r = allReferrals.find(r => String(r.id) === String(id));
     if (!r) { ModalSystem.toast.error('Referral not found'); return; }
 
     document.getElementById('edit_ref_id').value        = r.id;
@@ -1380,6 +1398,10 @@ function editReferral(id) {
 async function saveEditedReferral(event) {
     event.preventDefault();
     const id = document.getElementById('edit_ref_id').value;
+    if (!isValidReferralId(id)) {
+        ModalSystem.toast.error('Invalid referral ID. Please reopen the referral and try again.');
+        return;
+    }
 
     const payload = {
         status:         document.getElementById('edit_ref_status').value,
@@ -1430,7 +1452,11 @@ async function saveEditedReferral(event) {
 // CANCEL REFERRAL
 // ============================================================
 function cancelReferral(id) {
-    const r = allReferrals.find(r => r.id === id);
+    if (!isValidReferralId(id)) {
+        ModalSystem.toast.error('Invalid referral ID. Please refresh the page and try again.');
+        return;
+    }
+    const r = allReferrals.find(r => String(r.id) === String(id));
     if (!r) return;
 
     ModalSystem.confirm(

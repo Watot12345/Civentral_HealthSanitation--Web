@@ -2557,9 +2557,27 @@ function prepAddPatientModal() {
     if (addZoneSelect) addZoneSelect.value = '';
     populateBarangayDropdown('add_barangay', '', '');
 
-    const ids = Object.values(PATIENTS).map(p => p.id);
-    const n = ids.length ? Math.max(...ids) + 1 : 1;
-    document.getElementById('nextPatientIdPreview').textContent = 'P-' + String(1000 + n);
+    const year = new Date().getFullYear();
+    const pattern = new RegExp('^P-' + year + '-(\\d+)$', 'i');
+    const existingIds = new Set();
+    let maxSeq = 0;
+    Object.values(PATIENTS).forEach(p => {
+        const pid = String(p.patient_id || '').trim();
+        if (!pid) return;
+        existingIds.add(pid.toUpperCase());
+        const m = pid.match(pattern);
+        if (m) {
+            const seq = parseInt(m[1], 10);
+            if (seq > maxSeq) maxSeq = seq;
+        }
+    });
+    let nextSeq = maxSeq + 1;
+    let candidate = `P-${year}-${String(nextSeq).padStart(3, '0')}`;
+    while (existingIds.has(candidate.toUpperCase())) {
+        nextSeq++;
+        candidate = `P-${year}-${String(nextSeq).padStart(3, '0')}`;
+    }
+    document.getElementById('nextPatientIdPreview').textContent = candidate;
 }
 
 // Initial populate of dropdowns on page load

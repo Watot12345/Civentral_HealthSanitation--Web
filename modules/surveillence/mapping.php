@@ -389,10 +389,11 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
     <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden mb-6">
         <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
             <div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                     <i class="fa-solid fa-map text-brand-medium"></i>
                     <h3 class="font-bold text-slate-800 text-sm">Spatial Epidemiology GIS</h3>
                     <span id="gisLocationBadge" class="text-xs text-brand-dark font-bold bg-brand-light/70 px-2 py-0.5 rounded-full border border-brand-medium/20">Location-Based Coverage</span>
+                    <button type="button" id="gisNearestClusterBadge" class="hidden text-xs text-red-700 font-bold bg-red-50 px-2 py-0.5 rounded-full border border-red-200 hover:bg-red-100 transition items-center gap-1" title="Click to fly to nearest active cluster"></button>
                 </div>
                 <p class="text-[11px] text-slate-500 mt-0.5">Dynamic disease surveillance map centered on active cases and staff location</p>
             </div>
@@ -771,11 +772,6 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
         });
 
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
-        map.addControl(new maplibregl.GeolocateControl({
-            positionOptions: { enableHighAccuracy: true },
-            trackUserLocation: false,
-            showUserHeading: true
-        }), 'top-right');
         map.addControl(new maplibregl.FullscreenControl(), 'top-right');
 
         // Accessibility 7.8: Screen Reader ARIA-Live Map Announcer
@@ -795,12 +791,140 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
         map.on('load', () => {
             setupMapSourcesAndLayers();
             announceGisMapState('GIS Surveillance Map loaded with active disease cases and clusters.');
-            // Attempt passive geolocation to center on staff/user location if permitted
+            // Attempt passive geolocation; only flies if user is within active case bounds
             locateUser(false);
         });
     }
 
+    function haversineDistanceKm(lat1, lng1, lat2, lng2) {
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+            + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2))
+            * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistanceKm(km) {
+        if (!Number.isFinite(km)) return '';
+        if (km < 1) {
+            return `${Math.max(10, Math.round(km * 1000))} m`;
+        }
+        return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+    }
+
+    function getCaseBounds(paddingDeg = 0.05) {
+        const coords = [];
+        (MAP_POINTS || []).forEach(p => {
+            const lng = Number(p.lng), lat = Number(p.lat);
+            if (Number.isFinite(lng) && Number.isFinite(lat)) coords.push([lng, lat]);
+        });
+        (CLUSTER_DATA || []).forEach(c => {
+            const lng = Number(c.lng), lat = Number(c.lat);
+            if (Number.isFinite(lng) && Number.isFinite(lat)) coords.push([lng, lat]);
+        });
+        if (coords.length === 0) return null;
+
+        let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+        coords.forEach(([lng, lat]) => {
+            if (lng < minLng) minLng = lng;
+            if (lng > maxLng) maxLng = lng;
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+        });
+
+        return {
+            minLng: minLng - paddingDeg,
+            maxLng: maxLng + paddingDeg,
+            minLat: minLat - paddingDeg,
+            maxLat: maxLat + paddingDeg
+        };
+    }
+
+    function isWithinCaseBounds(lng, lat, paddingDeg = 0.05) {
+        const bounds = getCaseBounds(paddingDeg);
+        if (!bounds) return true;
+        return lng >= bounds.minLng && lng <= bounds.maxLng && lat >= bounds.minLat && lat <= bounds.maxLat;
+    }
+
+    function findNearestCluster(lng, lat) {
+        const validClusters = (CLUSTER_DATA || []).filter(c => Number.isFinite(Number(c.lat)) && Number.isFinite(Number(c.lng)));
+        let nearest = null;
+        let minDist = Infinity;
+
+        validClusters.forEach(c => {
+            const d = haversineDistanceKm(lat, lng, Number(c.lat), Number(c.lng));
+            if (d < minDist) {
+                minDist = d;
+                nearest = {
+                    type: 'cluster',
+                    label: `${c.barangay || 'Cluster'} • ${c.disease || 'Outbreak'}`,
+                    lat: Number(c.lat),
+                    lng: Number(c.lng),
+                    distanceKm: d
+                };
+            }
+        });
+
+        if (nearest) return nearest;
+
+        const validCases = (MAP_POINTS || []).filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
+        validCases.forEach(p => {
+            const d = haversineDistanceKm(lat, lng, Number(p.lat), Number(p.lng));
+            if (d < minDist) {
+                minDist = d;
+                nearest = {
+                    type: 'case',
+                    label: `${p.barangay_name || ('Brgy ' + (p.barangay || ''))} • ${p.disease || 'Case'}`,
+                    lat: Number(p.lat),
+                    lng: Number(p.lng),
+                    distanceKm: d
+                };
+            }
+        });
+
+        return nearest;
+    }
+
+    function updateNearestClusterReadout(lng, lat) {
+        const badge = document.getElementById('gisNearestClusterBadge');
+        const nearest = findNearestCluster(lng, lat);
+        if (!badge) return nearest;
+
+        if (!nearest) {
+            badge.classList.add('hidden');
+            badge.classList.remove('inline-flex');
+            badge.textContent = '';
+            return null;
+        }
+
+        const distText = formatDistanceKm(nearest.distanceKm);
+        const prefix = nearest.type === 'cluster' ? 'Nearest Cluster' : 'Nearest Case';
+        badge.innerHTML = `<i class="fa-solid fa-route text-[10px]"></i><span>${prefix}: ${escapeHtml(distText)} (${escapeHtml(nearest.label)})</span>`;
+        badge.classList.remove('hidden');
+        badge.classList.add('inline-flex');
+        badge.onclick = () => {
+            if (map) {
+                map.flyTo({ center: [nearest.lng, nearest.lat], zoom: 14.5, pitch: 20, bearing: 0, speed: 1.2 });
+            }
+        };
+        return nearest;
+    }
+
     function locateUser(showFeedback = true) {
+        if (!window.isSecureContext) {
+            if (showFeedback && typeof showAppToast === 'function') {
+                showAppToast(
+                    'warning',
+                    'Browser geolocation requires HTTPS or localhost. Open this site over HTTPS (or localhost) instead of an HTTP LAN IP to use My Location.',
+                    'Secure Connection Required'
+                );
+            }
+            return;
+        }
+
         if (!navigator.geolocation) {
             if (showFeedback && typeof showAppToast === 'function') {
                 showAppToast('warning', 'Geolocation is not supported by your browser.', 'Location Unavailable');
@@ -814,31 +938,74 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
                 const lat = pos.coords.latitude;
                 userLocationCoords = [lng, lat];
 
+                const nearest = updateNearestClusterReadout(lng, lat);
+                const popupDistHtml = nearest
+                    ? `<div class="text-[11px] font-normal text-slate-600 mt-0.5">${nearest.type === 'cluster' ? 'Nearest cluster' : 'Nearest case'}: <strong>${escapeHtml(formatDistanceKm(nearest.distanceKm))}</strong></div>`
+                    : '';
+                const popupHtml = `<div class="p-2 text-xs font-bold text-slate-800">Your Current Location${popupDistHtml}</div>`;
+
                 if (map) {
                     if (!userLocationMarker) {
                         const el = document.createElement('div');
                         el.className = 'w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-md ring-4 ring-blue-500/25';
                         userLocationMarker = new maplibregl.Marker({ element: el })
                             .setLngLat(userLocationCoords)
-                            .setPopup(new maplibregl.Popup({ offset: 14 }).setHTML('<div class="p-2 text-xs font-bold text-slate-800">Your Current Location</div>'))
+                            .setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(popupHtml))
                             .addTo(map);
                     } else {
                         userLocationMarker.setLngLat(userLocationCoords);
+                        userLocationMarker.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(popupHtml));
                     }
-
-                    map.flyTo({ center: userLocationCoords, zoom: 13.5, pitch: 20, bearing: 0, speed: 1.2 });
                 }
 
+                const withinBounds = isWithinCaseBounds(lng, lat);
                 const badge = document.getElementById('gisLocationBadge');
-                if (badge) {
-                    badge.textContent = 'Centered on Your Location';
+
+                if (withinBounds) {
+                    if (map) {
+                        map.flyTo({ center: userLocationCoords, zoom: 13.5, pitch: 20, bearing: 0, speed: 1.2 });
+                    }
+                    if (badge) {
+                        badge.textContent = 'Centered on Your Location';
+                    }
+                    announceGisMapState('Map centered on your current location.');
+                } else {
+                    if (badge) {
+                        badge.textContent = 'Case Area (You Are Outside)';
+                    }
+                    if (showFeedback && typeof showAppToast === 'function') {
+                        const distNote = nearest ? ` (${formatDistanceKm(nearest.distanceKm)} from nearest ${nearest.type})` : '';
+                        showAppToast(
+                            'info',
+                            `Your location falls outside the active surveillance case area${distNote}. Keeping active cases and clusters in view.`,
+                            'Outside Case Area'
+                        );
+                    }
+                    announceGisMapState('Your location is outside the active case area. Keeping surveillance cases in view.');
                 }
-                announceGisMapState('Map centered on your current location.');
             },
-            () => {
-                if (showFeedback && typeof showAppToast === 'function') {
-                    showAppToast('info', 'Location permission was declined. Showing active surveillance cases instead.', 'Using Case Extent');
+            (err) => {
+                if (!showFeedback || typeof showAppToast !== 'function') return;
+
+                let title = 'Location Failed';
+                let message = 'Unable to retrieve your location. Showing active surveillance cases instead.';
+
+                if (err && typeof err.code === 'number') {
+                    if (err.code === err.PERMISSION_DENIED || err.code === 1) {
+                        title = 'Permission Denied';
+                        message = 'Location permission was denied. Allow location access in your browser site settings to use My Location.';
+                    } else if (err.code === err.POSITION_UNAVAILABLE || err.code === 2) {
+                        title = 'Position Unavailable';
+                        message = 'Your device could not determine a location fix. Check GPS or network location services.';
+                    } else if (err.code === err.TIMEOUT || err.code === 3) {
+                        title = 'Location Timeout';
+                        message = 'Location lookup timed out. Please try again in a moment.';
+                    } else if (err.message) {
+                        message = `Unable to retrieve your location: ${err.message}`;
+                    }
                 }
+
+                showAppToast('warning', message, title);
             },
             { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
         );
@@ -1230,10 +1397,10 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
 
     function resetMapView() {
         if (!map) return;
-        if (userLocationCoords) {
-            map.flyTo({ center: userLocationCoords, zoom: 13.5, pitch: 20, bearing: 0, speed: 1.2 });
-        } else {
-            fitAllCases();
+        fitAllCases();
+        const badge = document.getElementById('gisLocationBadge');
+        if (badge) {
+            badge.textContent = 'Location-Based Coverage';
         }
     }
 

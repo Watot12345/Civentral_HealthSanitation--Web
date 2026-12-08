@@ -21,9 +21,11 @@ require_once __DIR__ . '/../../app/Models/Employee.php';
 require_once __DIR__ . '/../../app/Policies/InspectionPolicy.php';
 require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
 
-$reinspectionDeadlineDays = method_exists('HealthPolicy', 'reinspectionDeadlineDays')
-    ? HealthPolicy::reinspectionDeadlineDays()
-    : HealthPolicy::defaultCompliancePeriodDays();
+$reinspectionDeadlineDays = HealthPolicy::defaultCompliancePeriodDays();
+$compliancePeriodIsCalendarDays = HealthPolicy::compliancePeriodIsCalendarDays();
+$complianceDayUnit = $compliancePeriodIsCalendarDays ? 'calendar days' : 'working days';
+$complianceDayUnitTitle = $compliancePeriodIsCalendarDays ? 'Calendar Days' : 'Working Days';
+$sanitaryOrderServiceHours = HealthPolicy::sanitaryOrderServiceHours();
 
 $title = 'Inspections';
 $inspectionRoleText = strtolower(trim(($roleDescription ?? '') . ' ' . ($role ?? '') . ' ' . ($displayRole ?? '')));
@@ -549,12 +551,12 @@ try {
                             </div>
                             <div>
                                 <p class="text-xs font-bold text-amber-900">Conditional Approval — Follow-up Re-Inspection Required</p>
-                                <p class="text-[11px] text-amber-700 mt-0.5">Minor deficiencies identified. Standard PD 856 compliance grace period is <strong><?= (int)$reinspectionDeadlineDays ?> days</strong> to verify corrective actions.</p>
+                                <p class="text-[11px] text-amber-700 mt-0.5">Minor deficiencies identified. Standard PD 856 compliance grace period is <strong><?= (int)$reinspectionDeadlineDays . ' ' . $complianceDayUnit ?></strong> to verify corrective actions.</p>
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                             <div>
-                                <label class="block text-xs font-semibold text-amber-900 mb-1">Re-Inspection Compliance Deadline (+<?= (int)$reinspectionDeadlineDays ?> Days) <span class="text-rose-500">*</span></label>
+                                <label class="block text-xs font-semibold text-amber-900 mb-1">Re-Inspection Compliance Deadline (+<?= (int)$reinspectionDeadlineDays . ' ' . $complianceDayUnitTitle ?>) <span class="text-rose-500">*</span></label>
                                 <input type="date" id="conduct_follow_up" oninput="autosaveInspectionDraft()" class="w-full px-3 py-2 border border-amber-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-amber-500/40 outline-none">
                             </div>
                         </div>
@@ -567,8 +569,8 @@ try {
                                 <i class="fa-solid fa-ban"></i>
                             </div>
                             <div>
-                                <p class="text-xs font-bold text-rose-900">Inspection Failure / Sanitary Order — Re-Inspection Deadline (+<?= (int)$reinspectionDeadlineDays ?> Days)</p>
-                                <p class="text-[11px] text-rose-700 mt-0.5">Critical sanitation hazards detected. Per PD 856 IRR, the establishment is given a <strong><?= (int)$reinspectionDeadlineDays ?>-day compliance deadline</strong> to complete corrective orders before re-inspection.</p>
+                                <p class="text-xs font-bold text-rose-900">Inspection Failure / Sanitary Order — Re-Inspection Deadline (+<?= (int)$reinspectionDeadlineDays . ' ' . $complianceDayUnitTitle ?>)</p>
+                                <p class="text-[11px] text-rose-700 mt-0.5">Critical sanitation hazards detected. Per PD 856 IRR, the establishment is given a <strong><?= (int)$reinspectionDeadlineDays . ' ' . $complianceDayUnit ?> compliance deadline</strong> to complete corrective orders before re-inspection. Sanitary Order must be served within <strong><?= (int)$sanitaryOrderServiceHours ?> hours</strong> of inspection.</p>
                             </div>
                         </div>
 
@@ -592,7 +594,7 @@ try {
                                 <textarea id="conduct_custom_rejection" oninput="autosaveInspectionDraft()" rows="2" class="w-full px-3 py-2 border border-rose-200 rounded-lg text-sm focus:ring-2 focus:ring-rose-500/40 outline-none bg-white" placeholder="Describe the specific violation causing inspection failure..."></textarea>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-rose-900 mb-1">Mandatory Re-Inspection Compliance Deadline (+<?= (int)$reinspectionDeadlineDays ?> Days per PD 856)</label>
+                                <label class="block text-xs font-semibold text-rose-900 mb-1">Mandatory Re-Inspection Compliance Deadline (+<?= (int)$reinspectionDeadlineDays . ' ' . $complianceDayUnitTitle ?> per PD 856)</label>
                                 <input type="date" id="conduct_reinspection_deadline" oninput="autosaveInspectionDraft()" class="w-full px-3 py-2 border border-rose-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-rose-500/40 outline-none font-semibold text-rose-900">
                             </div>
                         </div>
@@ -994,9 +996,16 @@ function renderTable(rows, filtersActive = false) {
             </td>
             <td class="px-4 py-3">
                 ${i.overall_status ? `
-                    <span class="px-2 py-1 rounded-full text-xs font-semibold ${resultColors[i.overall_status] || resultColors.partially_compliant}">
-                        ${i.overall_status.replace('_', ' ').toUpperCase()}
-                    </span>
+                    <div class="flex flex-col items-start gap-1">
+                        <span class="px-2 py-1 rounded-full text-xs font-semibold ${resultColors[i.overall_status] || resultColors.partially_compliant}">
+                            ${i.overall_status.replace('_', ' ').toUpperCase()}
+                        </span>
+                        ${i.recommend_revocation ? `
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white" title="${escapeHtml(i.revocation_notice || 'Recommend permit revocation')}">
+                                <i class="fa-solid fa-triangle-exclamation mr-0.5"></i> Recommend Revocation (${i.sanitary_order_count}/${i.max_sanitary_orders})
+                            </span>
+                        ` : ''}
+                    </div>
                 ` : '<span class="text-xs text-slate-400">—</span>'}
             </td>
             <td class="px-4 py-3">
@@ -1441,11 +1450,27 @@ function updateCriteriaScore() {
 }
 
 const REINSPECTION_DEADLINE_DAYS = <?= (int)$reinspectionDeadlineDays ?>;
+const COMPLIANCE_PERIOD_CALENDAR_DAYS = <?= $compliancePeriodIsCalendarDays ? 'true' : 'false' ?>;
 
-function computeComplianceDeadlineDate(days = REINSPECTION_DEADLINE_DAYS) {
-    const d = new Date();
-    d.setDate(d.getDate() + (parseInt(days, 10) || 15));
-    return d.toISOString().split('T')[0];
+function computeComplianceDeadlineDate(days = REINSPECTION_DEADLINE_DAYS, isCalendarDays = COMPLIANCE_PERIOD_CALENDAR_DAYS, startDate = new Date()) {
+    const n = Math.max(1, parseInt(days, 10) || 15);
+    const d = new Date(startDate.getTime());
+    if (isCalendarDays) {
+        d.setDate(d.getDate() + n);
+    } else {
+        let added = 0;
+        while (added < n) {
+            d.setDate(d.getDate() + 1);
+            const dow = d.getDay(); // 0=Sun, 6=Sat
+            if (dow !== 0 && dow !== 6) {
+                added++;
+            }
+        }
+    }
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
 }
 
 function handleVerdictChange() {
@@ -1885,6 +1910,29 @@ function renderInspectionDetails(i) {
 
             <!-- Outcome Status Alert Banner -->
             ${outcomeBannerHtml}
+            ${i.sanitary_order_serve_by_display ? `
+            <div class="p-3.5 ${i.sanitary_order_service_overdue ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'} border rounded-xl flex items-center justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg ${i.sanitary_order_service_overdue ? 'bg-amber-500 text-white' : 'bg-slate-700 text-white'} flex items-center justify-center flex-shrink-0 text-xs">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wide ${i.sanitary_order_service_overdue ? 'text-amber-900' : 'text-slate-700'}">Serve Sanitary Order By (+${i.sanitary_order_service_hours || 48}h)</p>
+                        <p class="text-xs font-extrabold ${i.sanitary_order_service_overdue ? 'text-amber-800' : 'text-slate-900'}">${escapeHtml(i.sanitary_order_serve_by_display)} <span class="text-[10px] font-normal text-slate-500">(Asia/Manila)</span></p>
+                    </div>
+                </div>
+                ${i.sanitary_order_service_overdue ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-600 text-white uppercase">Service Window Elapsed</span>` : `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 uppercase">Within Service Window</span>`}
+            </div>` : ''}
+            ${i.recommend_revocation ? `
+            <div class="p-3.5 bg-rose-50 border border-rose-300 rounded-xl flex items-start gap-3">
+                <div class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center flex-shrink-0 text-sm">
+                    <i class="fa-solid fa-gavel"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-extrabold text-rose-900">Recommend Permit Revocation (PD 856 R16)</p>
+                    <p class="text-xs text-rose-700 mt-0.5">This establishment has accumulated <strong>${i.sanitary_order_count}</strong> Sanitary Orders (threshold: <strong>${i.max_sanitary_orders}</strong>). Escalate to the Sanitation Officer / CHO for permit revocation review. Permits are not auto-revoked.</p>
+                </div>
+            </div>` : ''}
 
             <!-- Inspection Key Metadata -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">

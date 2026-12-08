@@ -7,6 +7,7 @@ require_once __DIR__ . '/../Policies/InspectionPolicy.php';
 require_once __DIR__ . '/../Models/Inspection.php';
 require_once __DIR__ . '/../Models/Permit.php';
 require_once __DIR__ . '/../Models/Employee.php';
+require_once __DIR__ . '/../helpers/HealthPolicy.php';
 
 use App\Constants\Permissions;
 use App\Policies\InspectionPolicy;
@@ -30,12 +31,14 @@ class InspectionController extends BaseController
         $this->requireCapability(Permissions::INSPECTIONS_VIEW);
 
         $this->handle(function() {
-            $rawInspections = $this->visibleInspections($this->inspectionModel->all(['order' => 'created_at.desc']));
+            $allRaw = $this->inspectionModel->all(['order' => 'created_at.desc']);
+            $sanitaryOrderCounts = self::countSanitaryOrdersByPermit($allRaw);
+            $rawInspections = $this->visibleInspections($allRaw);
             $permitsMap = $this->getPermitsMap();
             $employeesMap = $this->getEmployeesMap();
 
-            $inspections = array_map(function ($i) use ($permitsMap, $employeesMap) {
-                return $this->enrichInspection($i, $permitsMap, $employeesMap);
+            $inspections = array_map(function ($i) use ($permitsMap, $employeesMap, $sanitaryOrderCounts) {
+                return $this->enrichInspection($i, $permitsMap, $employeesMap, $sanitaryOrderCounts);
             }, $rawInspections);
 
             return [
@@ -62,7 +65,9 @@ class InspectionController extends BaseController
         $dateTo = trim($_GET['date_to'] ?? '');
 
         $this->handle(function() use ($page, $limit, $offset, $search, $status, $result, $inspector, $dateFrom, $dateTo) {
-            $allInspections = $this->visibleInspections($this->inspectionModel->all(['order' => 'created_at.desc']));
+            $allRaw = $this->inspectionModel->all(['order' => 'created_at.desc']);
+            $sanitaryOrderCounts = self::countSanitaryOrdersByPermit($allRaw);
+            $allInspections = $this->visibleInspections($allRaw);
             $filtered = [];
 
             // Pre-fetch permits and employees maps to eliminate N+1 database queries
@@ -111,8 +116,8 @@ class InspectionController extends BaseController
             $total = count($filtered);
             $paginated = array_slice($filtered, $offset, $limit);
 
-            $inspections = array_map(function ($i) use ($permitsMap, $employeesMap) {
-                return $this->enrichInspection($i, $permitsMap, $employeesMap);
+            $inspections = array_map(function ($i) use ($permitsMap, $employeesMap, $sanitaryOrderCounts) {
+                return $this->enrichInspection($i, $permitsMap, $employeesMap, $sanitaryOrderCounts);
             }, $paginated);
 
             return [
@@ -645,7 +650,89 @@ class InspectionController extends BaseController
         return $dbData;
     }
 
-    private function enrichInspection(array $i, array $permitsMap = [], array $employeesMap = []): array
+    /**
+     * Count failed/non-compliant inspections (Sanitary Orders) grouped by permit_id.
+     *
+     * @return array<int, int>
+     */
+    public static function countSanitaryOrdersByPermit(array $inspections): array
+    {
+        $counts = [];
+        foreach ($inspections as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $permitId = (int)($row['permit_id'] ?? 0);
+            if ($permitId <= 0) {
+                continue;
+            }
+            if (strtolower(trim((string)($row['overall_status'] ?? ''))) === 'non_compliant') {
+                $counts[$permitId] = ($counts[$permitId] ?? 0) + 1;
+            }
+        }
+        return $counts;
+    }
+
+    /**
+     * Evaluate whether a permit has reached the configured max_sanitary_orders threshold
+     * and should be flagged with a permit-revocation recommendation (no auto-revocation).
+     */
+    public static function evaluateRevocationRecommendation(int $sanitaryOrderCount, ?int $maxSanitaryOrders = null): array
+    {
+        $threshold = max(1, $maxSanitaryOrders ?? HealthPolicy::maxSanitaryOrders());
+        $recommend = $sanitaryOrderCount >= $threshold;
+        return [
+            'sanitary_order_count' => $sanitaryOrderCount,
+            'max_sanitary_orders'  => $threshold,
+            'recommend_revocation' => $recommend,
+            'revocation_notice'    => $recommend
+                ? "Recommend permit revocation ({$sanitaryOrderCount} of {$threshold} Sanitary Orders reached per PD 856 R16)"
+                : null,
+        ];
+    }
+
+    /**
+     * Compute the "Serve Sanitary Order By" deadline (+N hours, Asia/Manila) for failed
+     * (non_compliant) inspections using existing conducted_date / completed_at timestamps.
+     */
+    public static function computeSanitaryOrderServeBy(
+        ?string $conductedAt,
+        ?string $overallStatus,
+        ?int $serviceHours = null,
+        ?string $now = null
+    ): array {
+        $hours = max(1, $serviceHours ?? HealthPolicy::sanitaryOrderServiceHours());
+        $empty = [
+            'sanitary_order_service_hours'    => $hours,
+            'sanitary_order_serve_by'         => null,
+            'sanitary_order_serve_by_display' => null,
+            'sanitary_order_service_overdue'  => false,
+        ];
+
+        if (strtolower(trim((string)$overallStatus)) !== 'non_compliant' || empty($conductedAt)) {
+            return $empty;
+        }
+
+        try {
+            $tz = new \DateTimeZone('Asia/Manila');
+            $baseDt = (new \DateTimeImmutable($conductedAt, $tz))->setTimezone($tz);
+            $serveByDt = $baseDt->modify("+{$hours} hours");
+            $nowDt = $now !== null
+                ? (new \DateTimeImmutable($now, $tz))->setTimezone($tz)
+                : new \DateTimeImmutable('now', $tz);
+
+            return [
+                'sanitary_order_service_hours'    => $hours,
+                'sanitary_order_serve_by'         => $serveByDt->format('Y-m-d\TH:i:sP'),
+                'sanitary_order_serve_by_display' => $serveByDt->format('M d, Y h:i A'),
+                'sanitary_order_service_overdue'  => $nowDt > $serveByDt,
+            ];
+        } catch (\Throwable $e) {
+            return $empty;
+        }
+    }
+
+    private function enrichInspection(array $i, array $permitsMap = [], array $employeesMap = [], ?array $sanitaryOrderCounts = null): array
     {
         // Get permit data from pre-fetched map or fallback
         $permitId = (int)($i['permit_id'] ?? 0);
@@ -670,7 +757,28 @@ class InspectionController extends BaseController
         // Build address from permit if available
         $address = $permit['address'] ?? '';
 
-        return [
+        // Compute Sanitary Order count & revocation recommendation (R16)
+        $orderCount = 0;
+        if ($permitId > 0) {
+            if (is_array($sanitaryOrderCounts)) {
+                $orderCount = (int)($sanitaryOrderCounts[$permitId] ?? 0);
+            } else {
+                try {
+                    $permitInspections = $this->inspectionModel->all(['permit_id' => $permitId]);
+                    $counts = self::countSanitaryOrdersByPermit($permitInspections);
+                    $orderCount = (int)($counts[$permitId] ?? 0);
+                } catch (\Throwable $e) {
+                    $orderCount = 0;
+                }
+            }
+        }
+        $revocation = self::evaluateRevocationRecommendation($orderCount);
+        $serveBy = self::computeSanitaryOrderServeBy(
+            $i['conducted_date'] ?? ($i['completed_at'] ?? null),
+            $i['overall_status'] ?? null
+        );
+
+        return array_merge([
             'id' => (int)($i['id'] ?? 0),
             'inspection_id' => $i['inspection_id'] ?? '',
             'permit_id' => (int)($permitId),
@@ -693,7 +801,7 @@ class InspectionController extends BaseController
             'notes' => $i['notes'] ?? '',
             'created_at' => $i['created_at'] ?? '',
             'updated_at' => $i['updated_at'] ?? ''
-        ];
+        ], $revocation, $serveBy);
     }
 
     private function getInspectorName($inspectorId): string

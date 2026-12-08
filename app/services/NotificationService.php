@@ -137,7 +137,7 @@ class NotificationService
                             'title' => 'Child Health Record: ' . ($cName ?: 'Pediatric Patient'),
                             'message' => 'Vaccination & health record registered (' . ($ch['child_id'] ?? 'Child') . ')',
                             'time' => $this->formatTimeAgo($ch['created_at'] ?? 'now'),
-                            'url' => site_url('modules/immunization/child_registry.php'),
+                            'url' => site_url('modules/immunization/child_records.php'),
                             'icon' => 'fas fa-syringe',
                             'icon_bg' => 'bg-emerald-100',
                             'icon_color' => 'text-emerald-600',

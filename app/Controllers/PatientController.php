@@ -110,17 +110,17 @@ class PatientController extends BaseController
             $dbData['registration_date'] = $dbData['registration_date'] ?? date('Y-m-d');
             $dbData['status'] = $dbData['status'] ?? 'active';
             
+            // Fetch existing patients once for collision-free ID generation & duplicate-name check
+            $allPatients = $this->patientModel->all();
+
             // Generate patient_id if not provided
             if (empty($dbData['patient_id'])) {
-                $lastPatient = $this->patientModel->all(['order' => 'id.desc', 'limit' => 1]);
-                $lastId = 0;
-                if (!empty($lastPatient)) {
-                    $lastPatientId = $lastPatient[0]['patient_id'] ?? '';
-                    if (preg_match('/P-2024-(\d+)/', $lastPatientId, $matches)) {
-                        $lastId = (int)$matches[1];
-                    }
+                $candidateId = self::generateNextPatientId($allPatients);
+                while ($this->patientModel->findByPatientId($candidateId)) {
+                    $allPatients[] = ['patient_id' => $candidateId];
+                    $candidateId = self::generateNextPatientId($allPatients);
                 }
-                $dbData['patient_id'] = 'P-2024-' . str_pad($lastId + 1, 3, '0', STR_PAD_LEFT);
+                $dbData['patient_id'] = $candidateId;
             }
             
             // Validate required fields
@@ -132,7 +132,6 @@ class PatientController extends BaseController
             $firstName = strtolower(trim($dbData['first_name'] ?? ''));
             $lastName = strtolower(trim($dbData['last_name'] ?? ''));
             if (!empty($firstName) && !empty($lastName)) {
-                $allPatients = $this->patientModel->all();
                 foreach ($allPatients as $p) {
                     $pFirst = strtolower(trim($p['first_name'] ?? ''));
                     $pLast = strtolower(trim($p['last_name'] ?? ''));
@@ -417,15 +416,6 @@ class PatientController extends BaseController
                 $existingNames[$nameKey] = true;
             }
 
-            $lastId = 0;
-            $lastPatient = $this->patientModel->all(['order' => 'id.desc', 'limit' => 1]);
-            if (!empty($lastPatient)) {
-                $lastPatientId = $lastPatient[0]['patient_id'] ?? '';
-                if (preg_match('/P-2024-(\d+)/', $lastPatientId, $matches)) {
-                    $lastId = (int)$matches[1];
-                }
-            }
-
             foreach ($rows as $index => $row) {
                 $rowNum = $index + 1;
                 $dbData = $this->mapToDb($row, true);
@@ -464,9 +454,14 @@ class PatientController extends BaseController
                 }
                 $dbData['contact'] = $contactRaw;
 
-                // Auto-generate patient_id
-                $lastId++;
-                $dbData['patient_id'] = 'P-2024-' . str_pad($lastId, 3, '0', STR_PAD_LEFT);
+                // Auto-generate collision-free patient_id
+                $candidateId = self::generateNextPatientId($allPatients);
+                while ($this->patientModel->findByPatientId($candidateId)) {
+                    $allPatients[] = ['patient_id' => $candidateId];
+                    $candidateId = self::generateNextPatientId($allPatients);
+                }
+                $dbData['patient_id'] = $candidateId;
+                $allPatients[] = ['patient_id' => $candidateId];
                 $dbData['registration_date'] = date('Y-m-d');
                 $dbData['status'] = !empty($dbData['status']) ? $dbData['status'] : 'active';
 
@@ -508,6 +503,40 @@ class PatientController extends BaseController
                 'message'        => count($imported) . " patient(s) imported successfully (" . $skipped . " skipped)."
             ];
         });
+    }
+
+    /**
+     * Generate the next collision-free patient_id (P-YYYY-NNN) by scanning all
+     * existing patient records regardless of legacy ID format or row ordering.
+     */
+    public static function generateNextPatientId(array $existingPatients, ?string $year = null): string
+    {
+        $targetYear = $year ?? date('Y');
+        $existingIds = [];
+        $maxSeq = 0;
+        $pattern = '/^P-' . preg_quote($targetYear, '/') . '-(\d+)$/i';
+
+        foreach ($existingPatients as $p) {
+            $pid = trim((string)($p['patient_id'] ?? ''));
+            if ($pid === '') {
+                continue;
+            }
+            $existingIds[strtoupper($pid)] = true;
+            if (preg_match($pattern, $pid, $matches)) {
+                $seqVal = (int)$matches[1];
+                if ($seqVal > $maxSeq) {
+                    $maxSeq = $seqVal;
+                }
+            }
+        }
+
+        $seq = $maxSeq + 1;
+        do {
+            $candidate = sprintf('P-%s-%03d', $targetYear, $seq);
+            $seq++;
+        } while (isset($existingIds[strtoupper($candidate)]));
+
+        return $candidate;
     }
 
     private function sanitizeFormula(string $value): string

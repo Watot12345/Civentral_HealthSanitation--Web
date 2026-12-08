@@ -127,6 +127,7 @@ class ReferralController extends BaseController
             unset($data['csrf_token']);
             
             $result = $this->referralModel->create($data);
+            $result = self::normalizeRecord($result);
             $enriched = $this->enrichReferral($result);
             
             return [
@@ -138,6 +139,20 @@ class ReferralController extends BaseController
                 'code'    => 201
             ];
         });
+    }
+
+    /**
+     * Unwrap PostgREST single-row list responses ([0 => row]) into a flat record array.
+     */
+    public static function normalizeRecord(mixed $result): array
+    {
+        if (!is_array($result)) {
+            return [];
+        }
+        if (isset($result[0]) && is_array($result[0])) {
+            return $result[0];
+        }
+        return $result;
     }
 
     public function update(string|int $id): void

@@ -20,7 +20,8 @@ requireDepartmentAccess('health center services');
     $employeeModel = new Employee();
     $consultationModel = new Consultation();
 
-    $refillValidityDays = HealthPolicy::refillConsultValidityDays(); // 30 days default per PhilPEN / DOH AO 2012-0029
+    $refillValidityDays = HealthPolicy::refillConsultValidityDays(); // 90 days default per HealthPolicy / PhilPEN
+    $refillMaxSupplyDays = HealthPolicy::refillMaxSupplyDays(); // 30 days default max supply per refill
     $consultationPatientMap = [];
     try {
         $rawConsultations = $consultationModel->all(['order' => 'consultation_date.desc']);
@@ -565,16 +566,20 @@ requireDepartmentAccess('health center services');
                         </div>
                         <div>
                             <label class="block text-[10px] font-semibold text-slate-500 mb-1">Duration</label>
+                            <?php
+                                $allDurationOptions = [3, 5, 7, 10, 14, 30, 60, 90];
+                                $allowedDurations = array_values(array_filter($allDurationOptions, static fn(int $d): bool => $d <= $refillMaxSupplyDays));
+                                if (empty($allowedDurations)) {
+                                    $allowedDurations = [$refillMaxSupplyDays];
+                                }
+                                $defaultDuration = in_array(30, $allowedDurations, true) ? 30 : end($allowedDurations);
+                            ?>
                             <select id="rx_duration" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                                <option value="3 days">3 days</option>
-                                <option value="5 days">5 days</option>
-                                <option value="7 days">7 days</option>
-                                <option value="10 days">10 days</option>
-                                <option value="14 days">14 days</option>
-                                <option value="30 days" selected>30 days</option>
-                                <option value="60 days">60 days</option>
-                                <option value="90 days">90 days</option>
+                                <?php foreach ($allowedDurations as $d): ?>
+                                    <option value="<?php echo $d; ?> days"<?php echo $d === $defaultDuration ? ' selected' : ''; ?>><?php echo $d; ?> days</option>
+                                <?php endforeach; ?>
                             </select>
+                            <p class="text-[10px] text-slate-400 mt-1">Maximum supply per refill: <?php echo (int)$refillMaxSupplyDays; ?> days</p>
                         </div>
                     </div>
                 </div>
@@ -1138,6 +1143,13 @@ requireDepartmentAccess('health center services');
             const durEl = document.getElementById('rx_duration');
             const frequency = freqEl ? freqEl.value : '1 tablet daily';
             const duration = durEl ? durEl.value : '7 days';
+            const parsedDays = parseInt(duration, 10);
+            if (Number.isFinite(parsedDays) && parsedDays > REFILL_MAX_SUPPLY_DAYS) {
+                if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
+                    ModalSystem.toast.warning(`Maximum supply per refill is ${REFILL_MAX_SUPPLY_DAYS} days.`);
+                }
+                return;
+            }
 
             // Add to prescription
             const medication = {
@@ -1220,6 +1232,7 @@ requireDepartmentAccess('health center services');
         // ============================================================
         const CONSULTATION_PATIENT_MAP = <?php echo json_encode($consultationPatientMap); ?>;
         const REFILL_VALIDITY_DAYS = <?php echo (int)$refillValidityDays; ?>;
+        const REFILL_MAX_SUPPLY_DAYS = <?php echo (int)$refillMaxSupplyDays; ?>;
 
         function populatePatientSelects() {
             const select = document.getElementById('rx_patient');
@@ -1335,6 +1348,11 @@ requireDepartmentAccess('health center services');
             const dosage = document.getElementById('rx_dosage').value.trim() || drug.strength;
             const frequency = document.getElementById('rx_frequency').value;
             const duration = document.getElementById('rx_duration').value;
+            const parsedDays = parseInt(duration, 10);
+            if (Number.isFinite(parsedDays) && parsedDays > REFILL_MAX_SUPPLY_DAYS) {
+                ModalSystem.toast.warning(`Maximum supply per refill is ${REFILL_MAX_SUPPLY_DAYS} days.`);
+                return;
+            }
 
             if (prescriptionMedications.some(m => m.name === drug.name && m.dosage === dosage)) {
                 ModalSystem.toast.warning('Medication already added');
@@ -1370,7 +1388,8 @@ requireDepartmentAccess('health center services');
                 'Every 8 hours': 3,
                 'As needed': 1
             };
-            const days = parseInt(duration) || 30;
+            const rawDays = parseInt(duration, 10) || Math.min(30, REFILL_MAX_SUPPLY_DAYS);
+            const days = Math.min(rawDays, REFILL_MAX_SUPPLY_DAYS);
             return (freqMap[frequency] || 1) * days;
         }
 

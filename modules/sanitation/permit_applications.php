@@ -20,6 +20,10 @@ require_once __DIR__ . '/../../app/helpers/HealthPolicy.php';
 $requireOrBeforeRelease = method_exists('HealthPolicy', 'requireOrBeforePermitRelease')
     ? HealthPolicy::requireOrBeforePermitRelease()
     : HealthPolicy::requireOfficialReceiptBeforeRelease();
+$inspectionTiming = HealthPolicy::inspectionTiming();
+$inspectionTimingLabel = $inspectionTiming === 'pre_issuance'
+    ? 'Inspection Mode: Pre-Issuance Required'
+    : 'Inspection Mode: Post-Issuance (JMC 01 s. 2021)';
 
 $title = 'Permit Applications';
 ?>
@@ -32,7 +36,12 @@ $title = 'Permit Applications';
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-            <h2 class="text-2xl font-black text-slate-900 tracking-tight">Permit Applications</h2>
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-2xl font-black text-slate-900 tracking-tight">Permit Applications</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold <?php echo $inspectionTiming === 'pre_issuance' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-brand-light text-brand-dark border border-brand-border'; ?>">
+                    <i class="fa-solid fa-clipboard-check mr-1"></i><?php echo htmlspecialchars($inspectionTimingLabel); ?>
+                </span>
+            </div>
             <p class="text-sm text-slate-500 mt-0.5">Manage sanitation permit applications under PD 856 (Code on Sanitation of the Philippines)</p>
         </div>
         <div class="flex gap-3">
@@ -550,6 +559,7 @@ $title = 'Permit Applications';
 <!-- JAVASCRIPT - API-Driven Application                         -->
 <!-- ============================================================ -->
 <script>
+const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
 // ============================================================
 // API CONFIGURATION
 // ============================================================

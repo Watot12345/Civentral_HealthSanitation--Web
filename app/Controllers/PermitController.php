@@ -305,10 +305,18 @@ class PermitController extends BaseController
                 }
                 
                 $hasOverride = !empty($data['bypass_payment_verification']) || !empty($data['fee_waived']);
-                if (!$hasPaid && !$hasOverride && !empty($payments)) {
+                $isPaidForGate = $hasPaid || $hasOverride || empty($payments);
+
+                require_once __DIR__ . '/../Models/Inspection.php';
+                require_once __DIR__ . '/PermitRecordsController.php';
+                $inspectionModel = new \App\Models\Inspection();
+                $hasPassedInspection = $inspectionModel->hasPassedInspection($permitDbId);
+                $gate = PermitRecordsController::evaluateApprovalGate($isPaidForGate, $hasPassedInspection);
+
+                if (!$gate['allowed']) {
                     return [
                         'success' => false,
-                        'message' => 'Cannot approve permit: Sanitation permit fees are unpaid. Please complete fee payment before granting approval.',
+                        'message' => $gate['message'],
                         'code'    => 422
                     ];
                 }

@@ -221,6 +221,31 @@ final class HealthPolicy
         return self::bool('modules.sanitation.compliance_period_calendar_days');
     }
 
+    /**
+     * Compute compliance deadline date (YYYY-MM-DD) from a start date, respecting
+     * whether the policy counts calendar days or working days (Monday–Friday).
+     */
+    public static function computeComplianceDeadline(string $startDate, ?int $days = null, ?bool $calendarDays = null): string
+    {
+        $n = max(1, $days ?? self::defaultCompliancePeriodDays());
+        $useCalendar = $calendarDays ?? self::compliancePeriodIsCalendarDays();
+        $dt = new \DateTimeImmutable($startDate);
+
+        if ($useCalendar) {
+            return $dt->modify("+{$n} days")->format('Y-m-d');
+        }
+
+        $added = 0;
+        while ($added < $n) {
+            $dt = $dt->modify('+1 day');
+            $dow = (int)$dt->format('N'); // 1=Mon .. 5=Fri, 6=Sat, 7=Sun
+            if ($dow <= 5) {
+                $added++;
+            }
+        }
+        return $dt->format('Y-m-d');
+    }
+
     /** R16: number of Sanitary Orders issued before the case is recommended for permit revocation. */
     public static function maxSanitaryOrders(): int
     {
