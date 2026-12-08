@@ -1,9 +1,19 @@
 <?php
-// dev_login.php - Dev Role Switcher for UI & Flow Testing
+// dev_login.php - Dev Role Switcher for local UI & Flow Testing only
 require_once __DIR__ . '/config/paths.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/app/services/PermissionService.php';
 require_once __DIR__ . '/app/services/DepartmentResolver.php';
+
+$remoteAddr = $_SERVER['REMOTE_ADDR'] ?? '';
+$appEnv = strtolower(trim((string)(class_exists('Env') ? Env::get('APP_ENV', '') : (getenv('APP_ENV') ?: ''))));
+$isLocalRequest = in_array($remoteAddr, ['127.0.0.1', '::1'], true) || in_array($appEnv, ['local', 'development'], true);
+if (!$isLocalRequest) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=UTF-8');
+    echo 'Forbidden: Dev role switcher is disabled in production.';
+    exit;
+}
 
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     @session_start();

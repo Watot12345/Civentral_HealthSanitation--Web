@@ -1013,38 +1013,19 @@ requireDepartmentAccess('health center services');
                 const response = await fetch('<?php echo site_url('api/drugs.php'); ?>');
                 if (response.ok) {
                     const data = await response.json();
-                    if (data.success && data.data && data.data.length > 0) {
+                    if (data.success && Array.isArray(data.data)) {
                         drugs = data.data;
-                        console.log(`Loaded ${drugs.length} drugs from API`);
                         populateDrugSelect();
                         return;
                     }
                 }
-                // Fallback to sample drugs
-                useSampleDrugs();
+                drugs = [];
+                populateDrugSelect();
             } catch (e) {
-                console.warn('Failed to load drugs from API, using sample data:', e);
-                useSampleDrugs();
+                console.warn('Failed to load drugs from API:', e);
+                drugs = [];
+                populateDrugSelect();
             }
-        }
-
-        function useSampleDrugs() {
-            // Fallback sample data (most common health center drugs)
-            drugs = [
-                {id: 1, name: 'Paracetamol', category: 'Analgesic', strength: '500mg', form: 'Tablet'},
-                {id: 2, name: 'Amoxicillin', category: 'Antibiotic', strength: '500mg', form: 'Capsule'},
-                {id: 3, name: 'Metformin', category: 'Antidiabetic', strength: '500mg', form: 'Tablet'},
-                {id: 4, name: 'Amlodipine', category: 'Antihypertensive', strength: '5mg', form: 'Tablet'},
-                {id: 5, name: 'Losartan', category: 'Antihypertensive', strength: '50mg', form: 'Tablet'},
-                {id: 6, name: 'Salbutamol', category: 'Bronchodilator', strength: '100mcg', form: 'Inhaler'},
-                {id: 7, name: 'Ibuprofen', category: 'NSAID', strength: '400mg', form: 'Tablet'},
-                {id: 8, name: 'Cetirizine', category: 'Antihistamine', strength: '10mg', form: 'Tablet'},
-                {id: 9, name: 'Omeprazole', category: 'PPI', strength: '20mg', form: 'Capsule'},
-                {id: 10, name: 'Multivitamins', category: 'Supplement', strength: 'Once daily', form: 'Tablet'},
-                {id: 11, name: 'Folic Acid', category: 'Supplement', strength: '1mg', form: 'Tablet'},
-                {id: 12, name: 'Ferrous Sulfate', category: 'Supplement', strength: '325mg', form: 'Tablet'},
-            ];
-            populateDrugSelect();
         }
 
         // ============================================================

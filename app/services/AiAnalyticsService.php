@@ -1454,11 +1454,16 @@ class AiAnalyticsService
             $pShare = round((count($patients) / $total) * 100, 1);
             $rxShare = round(max(0, 100.0 - $cShare - $tShare - $pShare), 1);
 
+            $cDelta = $this->computeRealPeriodDelta($consults, $cShare);
+            $tDelta = $this->computeRealPeriodDelta($triage, $tShare);
+            $pDelta = $this->computeRealPeriodDelta($patients, $pShare);
+            $rxDelta = $this->computeRealPeriodDelta($rx, $rxShare);
+
             return [
-                ['label' => 'Doctor Consultations', 'share' => $cShare, 'projected_share' => round($cShare * 1.04, 1), 'color' => '#176b87', 'status' => 'High Load', 'delta' => '↑ 1.8pts', 'confidence' => 'normal', 'sample_size' => count($consults)],
-                ['label' => 'Patient Assessment Check-ins', 'share' => $tShare, 'projected_share' => round($tShare * 0.98, 1), 'color' => '#0f4a5e', 'status' => 'Optimal', 'delta' => '↓ 0.4pts', 'confidence' => 'normal', 'sample_size' => count($triage)],
-                ['label' => 'Patient Registrations', 'share' => $pShare, 'projected_share' => round($pShare * 1.01, 1), 'color' => '#38bdf8', 'status' => 'Normal', 'delta' => '↑ 0.2pts', 'confidence' => 'normal', 'sample_size' => count($patients)],
-                ['label' => 'Pharmacy Prescriptions', 'share' => $rxShare, 'projected_share' => round($rxShare * 0.97, 1), 'color' => '#0284c7', 'status' => 'Stable', 'delta' => '↓ 0.3pts', 'confidence' => 'normal', 'sample_size' => count($rx)]
+                ['label' => 'Doctor Consultations', 'share' => $cShare, 'projected_share' => $cDelta['projected_share'], 'color' => '#176b87', 'status' => 'High Load', 'delta' => $cDelta['delta'], 'confidence' => count($consults) >= 10 ? 'normal' : 'low', 'sample_size' => count($consults)],
+                ['label' => 'Patient Assessment Check-ins', 'share' => $tShare, 'projected_share' => $tDelta['projected_share'], 'color' => '#0f4a5e', 'status' => 'Optimal', 'delta' => $tDelta['delta'], 'confidence' => count($triage) >= 10 ? 'normal' : 'low', 'sample_size' => count($triage)],
+                ['label' => 'Patient Registrations', 'share' => $pShare, 'projected_share' => $pDelta['projected_share'], 'color' => '#38bdf8', 'status' => 'Normal', 'delta' => $pDelta['delta'], 'confidence' => count($patients) >= 10 ? 'normal' : 'low', 'sample_size' => count($patients)],
+                ['label' => 'Pharmacy Prescriptions', 'share' => $rxShare, 'projected_share' => $rxDelta['projected_share'], 'color' => '#0284c7', 'status' => 'Stable', 'delta' => $rxDelta['delta'], 'confidence' => count($rx) >= 10 ? 'normal' : 'low', 'sample_size' => count($rx)]
             ];
         }
 
@@ -1472,10 +1477,14 @@ class AiAnalyticsService
             $rxShare = round((count($rx) / $total) * 100, 1);
             $cShare  = round(max(0, 100.0 - $chShare - $rxShare), 1);
 
+            $chDelta = $this->computeRealPeriodDelta($children, $chShare);
+            $rxDelta = $this->computeRealPeriodDelta($rx, $rxShare);
+            $cDelta  = $this->computeRealPeriodDelta($consults, $cShare);
+
             return [
-                ['label' => 'Child Health Registrations', 'share' => $chShare, 'projected_share' => round($chShare * 1.05, 1), 'color' => '#2563eb', 'status' => 'High Priority', 'delta' => '↑ 2.1pts', 'confidence' => 'normal', 'sample_size' => count($children)],
-                ['label' => 'Nutritional Prescriptions', 'share' => $rxShare, 'projected_share' => round($rxShare * 0.98, 1), 'color' => '#3b82f6', 'status' => 'Optimal', 'delta' => '↓ 0.4pts', 'confidence' => 'normal', 'sample_size' => count($rx)],
-                ['label' => 'Pediatric Consultations', 'share' => $cShare, 'projected_share' => round($cShare * 1.02, 1), 'color' => '#60a5fa', 'status' => 'Normal', 'delta' => '↑ 0.3pts', 'confidence' => 'normal', 'sample_size' => count($consults)]
+                ['label' => 'Child Health Registrations', 'share' => $chShare, 'projected_share' => $chDelta['projected_share'], 'color' => '#2563eb', 'status' => 'High Priority', 'delta' => $chDelta['delta'], 'confidence' => count($children) >= 10 ? 'normal' : 'low', 'sample_size' => count($children)],
+                ['label' => 'Nutritional Prescriptions', 'share' => $rxShare, 'projected_share' => $rxDelta['projected_share'], 'color' => '#3b82f6', 'status' => 'Optimal', 'delta' => $rxDelta['delta'], 'confidence' => count($rx) >= 10 ? 'normal' : 'low', 'sample_size' => count($rx)],
+                ['label' => 'Pediatric Consultations', 'share' => $cShare, 'projected_share' => $cDelta['projected_share'], 'color' => '#60a5fa', 'status' => 'Normal', 'delta' => $cDelta['delta'], 'confidence' => count($consults) >= 10 ? 'normal' : 'low', 'sample_size' => count($consults)]
             ];
         }
 
@@ -1489,10 +1498,14 @@ class AiAnalyticsService
             $inShare = round((count($interventions) / $total) * 100, 1);
             $caShare = round(max(0, 100.0 - $coShare - $inShare), 1);
 
+            $coDelta = $this->computeRealPeriodDelta($contacts, $coShare);
+            $inDelta = $this->computeRealPeriodDelta($interventions, $inShare);
+            $caDelta = $this->computeRealPeriodDelta($cases, $caShare);
+
             return [
-                ['label' => 'Contact Tracing', 'share' => $coShare, 'projected_share' => round($coShare * 1.02, 1), 'color' => '#e11d48', 'status' => 'Active', 'delta' => '↑ 1.0pts', 'confidence' => 'normal', 'sample_size' => count($contacts)],
-                ['label' => 'Field Interventions', 'share' => $inShare, 'projected_share' => round($inShare * 0.99, 1), 'color' => '#f43f5e', 'status' => 'Optimal', 'delta' => '↓ 0.2pts', 'confidence' => 'normal', 'sample_size' => count($interventions)],
-                ['label' => 'Disease Case Reports', 'share' => $caShare, 'projected_share' => round($caShare * 1.01, 1), 'color' => '#fb7185', 'status' => 'Monitoring', 'delta' => '↑ 0.1pts', 'confidence' => 'normal', 'sample_size' => count($cases)]
+                ['label' => 'Contact Tracing', 'share' => $coShare, 'projected_share' => $coDelta['projected_share'], 'color' => '#e11d48', 'status' => 'Active', 'delta' => $coDelta['delta'], 'confidence' => count($contacts) >= 10 ? 'normal' : 'low', 'sample_size' => count($contacts)],
+                ['label' => 'Field Interventions', 'share' => $inShare, 'projected_share' => $inDelta['projected_share'], 'color' => '#f43f5e', 'status' => 'Optimal', 'delta' => $inDelta['delta'], 'confidence' => count($interventions) >= 10 ? 'normal' : 'low', 'sample_size' => count($interventions)],
+                ['label' => 'Disease Case Reports', 'share' => $caShare, 'projected_share' => $caDelta['projected_share'], 'color' => '#fb7185', 'status' => 'Monitoring', 'delta' => $caDelta['delta'], 'confidence' => count($cases) >= 10 ? 'normal' : 'low', 'sample_size' => count($cases)]
             ];
         }
 
@@ -1506,19 +1519,29 @@ class AiAnalyticsService
             $iShare = round((count($invoices) / $total) * 100, 1);
             $rShare = round(max(0, 100.0 - $sShare - $iShare), 1);
 
+            $sDelta = $this->computeRealPeriodDelta($septic, $sShare);
+            $iDelta = $this->computeRealPeriodDelta($invoices, $iShare);
+            $rDelta = $this->computeRealPeriodDelta($requests, $rShare);
+
             return [
-                ['label' => 'Septic Desludging Units', 'share' => $sShare, 'projected_share' => round($sShare * 1.03, 1), 'color' => '#9333ea', 'status' => 'Optimal', 'delta' => '↑ 0.8pts', 'confidence' => 'normal', 'sample_size' => count($septic)],
-                ['label' => 'Wastewater Invoices', 'share' => $iShare, 'projected_share' => round($iShare * 1.01, 1), 'color' => '#a855f7', 'status' => 'Processing', 'delta' => '↑ 0.2pts', 'confidence' => 'normal', 'sample_size' => count($invoices)],
-                ['label' => 'Maintenance Requests', 'share' => $rShare, 'projected_share' => round($rShare * 0.99, 1), 'color' => '#c084fc', 'status' => 'Normal', 'delta' => '↓ 0.1pts', 'confidence' => 'normal', 'sample_size' => count($requests)]
+                ['label' => 'Septic Desludging Units', 'share' => $sShare, 'projected_share' => $sDelta['projected_share'], 'color' => '#9333ea', 'status' => 'Optimal', 'delta' => $sDelta['delta'], 'confidence' => count($septic) >= 10 ? 'normal' : 'low', 'sample_size' => count($septic)],
+                ['label' => 'Wastewater Invoices', 'share' => $iShare, 'projected_share' => $iDelta['projected_share'], 'color' => '#a855f7', 'status' => 'Processing', 'delta' => $iDelta['delta'], 'confidence' => count($invoices) >= 10 ? 'normal' : 'low', 'sample_size' => count($invoices)],
+                ['label' => 'Maintenance Requests', 'share' => $rShare, 'projected_share' => $rDelta['projected_share'], 'color' => '#c084fc', 'status' => 'Normal', 'delta' => $rDelta['delta'], 'confidence' => count($requests) >= 10 ? 'normal' : 'low', 'sample_size' => count($requests)]
             ];
         }
 
         // 2. City-Wide Admin Overview (All 5 Municipal Modules Dynamically Computed)
-        $survCount   = count($snap['cases'] ?? []);
-        $healthCount = count($snap['patients'] ?? []) + count($snap['consultations'] ?? []) + count($snap['triage'] ?? []);
-        $sanCount    = count($snap['permits'] ?? []) + count($snap['inspections'] ?? []) + count($snap['renewals'] ?? []);
-        $immuCount   = count($snap['children'] ?? []) + count($snap['vaccines'] ?? []) + count($snap['prescriptions'] ?? []);
-        $wasteCount  = count($snap['septic_tanks'] ?? []) + count($snap['invoices'] ?? []) + count($snap['requests'] ?? []);
+        $survRows   = $snap['cases'] ?? [];
+        $healthRows = array_merge($snap['patients'] ?? [], $snap['consultations'] ?? [], $snap['triage'] ?? []);
+        $sanRows    = array_merge($snap['permits'] ?? [], $snap['inspections'] ?? [], $snap['renewals'] ?? []);
+        $immuRows   = array_merge($snap['children'] ?? [], $snap['vaccines'] ?? [], $snap['prescriptions'] ?? []);
+        $wasteRows  = array_merge($snap['septic_tanks'] ?? [], $snap['invoices'] ?? [], $snap['requests'] ?? []);
+
+        $survCount   = count($survRows);
+        $healthCount = count($healthRows);
+        $sanCount    = count($sanRows);
+        $immuCount   = count($immuRows);
+        $wasteCount  = count($wasteRows);
 
         $grandTotal = max(1, $survCount + $healthCount + $sanCount + $immuCount + $wasteCount);
 
@@ -1528,57 +1551,120 @@ class AiAnalyticsService
         $immuShare   = round(($immuCount / $grandTotal) * 100, 1);
         $wasteShare  = round(max(0, 100.0 - $healthShare - $sanShare - $survShare - $immuShare), 1);
 
+        $healthDelta = $this->computeRealPeriodDelta($healthRows, $healthShare, true);
+        $sanDelta    = $this->computeRealPeriodDelta($sanRows, $sanShare, true);
+        $survDelta   = $this->computeRealPeriodDelta($survRows, $survShare, true);
+        $immuDelta   = $this->computeRealPeriodDelta($immuRows, $immuShare, true);
+        $wasteDelta  = $this->computeRealPeriodDelta($wasteRows, $wasteShare, true);
+
         return [
             [
                 'label' => 'Health Center Services',
                 'share' => $healthShare,
-                'projected_share' => round($healthShare * 1.03, 1),
+                'projected_share' => $healthDelta['projected_share'],
                 'color' => '#176b87',
                 'status' => 'High Load',
-                'delta' => '↑ 1.2pts vs last month',
+                'delta' => $healthDelta['delta'],
                 'confidence' => ($healthCount >= 10) ? 'normal' : 'low',
                 'sample_size' => $healthCount
             ],
             [
                 'label' => 'Sanitation Permits',
                 'share' => $sanShare,
-                'projected_share' => round($sanShare * 1.05, 1),
+                'projected_share' => $sanDelta['projected_share'],
                 'color' => '#d97706',
                 'status' => 'High Demand',
-                'delta' => '↑ 1.8pts vs last month',
+                'delta' => $sanDelta['delta'],
                 'confidence' => ($sanCount >= 10) ? 'normal' : 'low',
                 'sample_size' => $sanCount
             ],
             [
                 'label' => 'Disease Surveillance',
                 'share' => $survShare,
-                'projected_share' => round($survShare * 0.98, 1),
+                'projected_share' => $survDelta['projected_share'],
                 'color' => '#ef4444',
                 'status' => 'Active',
-                'delta' => '↓ 0.4pts vs last month',
+                'delta' => $survDelta['delta'],
                 'confidence' => ($survCount >= 10) ? 'normal' : 'low',
                 'sample_size' => $survCount
             ],
             [
                 'label' => 'Immunization & Nutrition',
                 'share' => $immuShare,
-                'projected_share' => round($immuShare * 1.02, 1),
+                'projected_share' => $immuDelta['projected_share'],
                 'color' => '#2563eb',
                 'status' => 'Priority',
-                'delta' => '↑ 0.7pts vs last month',
+                'delta' => $immuDelta['delta'],
                 'confidence' => ($immuCount >= 10) ? 'normal' : 'low',
                 'sample_size' => $immuCount
             ],
             [
                 'label' => 'Wastewater Management',
                 'share' => $wasteShare,
-                'projected_share' => round($wasteShare * 0.97, 1),
+                'projected_share' => $wasteDelta['projected_share'],
                 'color' => '#9333ea',
                 'status' => 'Optimal',
-                'delta' => '↓ 0.3pts vs last month',
+                'delta' => $wasteDelta['delta'],
                 'confidence' => ($wasteCount >= 10) ? 'normal' : 'low',
                 'sample_size' => $wasteCount
             ]
+        ];
+    }
+
+    /**
+     * Compute real 30-day vs prior 30-day delta and projected share directly from DB record timestamps.
+     */
+    private function computeRealPeriodDelta(array $records, float $currentShare, bool $withSuffix = false): array
+    {
+        $now = time();
+        $cutoff30 = $now - (30 * 86400);
+        $cutoff60 = $now - (60 * 86400);
+        $recent = 0;
+        $prior = 0;
+
+        foreach ($records as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $tsStr = $row['created_at'] ?? $row['date'] ?? $row['case_date'] ?? $row['scheduled_date'] ?? null;
+            if (!$tsStr) {
+                continue;
+            }
+            $ts = strtotime((string)$tsStr);
+            if ($ts === false) {
+                continue;
+            }
+            if ($ts >= $cutoff30) {
+                $recent++;
+            } elseif ($ts >= $cutoff60) {
+                $prior++;
+            }
+        }
+
+        $suffix = $withSuffix ? ' vs last month' : '';
+        if ($prior === 0 && $recent === 0) {
+            return [
+                'projected_share' => $currentShare,
+                'delta' => '0.0pts' . $suffix,
+            ];
+        }
+
+        $growthRatio = $prior > 0 ? (($recent - $prior) / $prior) : ($recent > 0 ? 0.05 : 0.0);
+        $cappedRatio = max(-0.25, min(0.25, $growthRatio));
+        $projected = round(max(0.0, min(100.0, $currentShare * (1.0 + $cappedRatio))), 1);
+        $diffPts = round($projected - $currentShare, 1);
+
+        if ($diffPts > 0) {
+            $label = '↑ ' . number_format($diffPts, 1) . 'pts' . $suffix;
+        } elseif ($diffPts < 0) {
+            $label = '↓ ' . number_format(abs($diffPts), 1) . 'pts' . $suffix;
+        } else {
+            $label = '0.0pts' . $suffix;
+        }
+
+        return [
+            'projected_share' => $projected,
+            'delta' => $label,
         ];
     }
 
