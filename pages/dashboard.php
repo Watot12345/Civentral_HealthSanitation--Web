@@ -36,6 +36,7 @@ $dashCache = new CacheService();
 $dashNeedsRevalidate = false;
 
 $recentActivities = [];
+$allDashboardLogs = [];
 
 if ($canViewActivityFeed) {
     $cachedLogs = $dashCache->getStale('dash_activity_logs_20');

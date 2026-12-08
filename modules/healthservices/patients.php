@@ -597,7 +597,7 @@ $title = 'Patient Management';
             <?php foreach ($barangayGrouped as $grpLabel => $grpBrgys): ?>
                 <optgroup label="<?php echo htmlspecialchars($grpLabel); ?>">
                     <?php foreach ($grpBrgys as $bItem):
-                        $optVal = preg_match('/^Barangay\s+\d+-[A-F]/i', $bItem['name'], $m) ? $m[0] : 'Barangay ' . $bItem['number'];
+                        $optVal = preg_match('/^Barangay\s+\d+-[A-F]/i', $bItem['name'], $m) ? $m[0] : 'Barangay ' . ($bItem['barangay_no'] ?? '');
                     ?>
                         <option value="<?php echo htmlspecialchars($optVal); ?>" data-zone="<?php echo htmlspecialchars($bItem['zone']); ?>"><?php echo htmlspecialchars($bItem['name']); ?></option>
                     <?php endforeach; ?>
@@ -662,7 +662,7 @@ $title = 'Patient Management';
             <?php foreach ($barangayGrouped as $grpLabel => $grpBrgys): ?>
                 <optgroup label="<?php echo htmlspecialchars($grpLabel); ?>">
                     <?php foreach ($grpBrgys as $bItem):
-                        $optVal = preg_match('/^Barangay\s+\d+-[A-F]/i', $bItem['name'], $m) ? $m[0] : 'Barangay ' . $bItem['number'];
+                        $optVal = preg_match('/^Barangay\s+\d+-[A-F]/i', $bItem['name'], $m) ? $m[0] : 'Barangay ' . ($bItem['barangay_no'] ?? '');
                     ?>
                         <option value="<?php echo htmlspecialchars($optVal); ?>" data-zone="<?php echo htmlspecialchars($bItem['zone']); ?>"><?php echo htmlspecialchars($bItem['name']); ?></option>
                     <?php endforeach; ?>

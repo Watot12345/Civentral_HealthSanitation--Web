@@ -25,12 +25,12 @@ $allowEmergencyReferralFromAssessment = HealthPolicy::allowEmergencyReferralFrom
 $patientConsultMap = [];
 $patientTriageMap  = [];
 try {
-    foreach ($consultationModel->all(['order' => 'consultation_date.desc']) as $c) {
+    foreach ($consultationModel->all(['order' => 'date.desc,created_at.desc']) as $c) {
         $pId = (int)($c['patient_id'] ?? 0);
         if ($pId > 0 && !isset($patientConsultMap[$pId])) {
             $patientConsultMap[$pId] = [
                 'id' => $c['id'] ?? 0,
-                'date' => $c['consultation_date'] ?? $c['created_at'] ?? '',
+                'date' => $c['date'] ?? $c['consultation_date'] ?? $c['created_at'] ?? '',
                 'diagnosis' => $c['diagnosis'] ?? $c['findings'] ?? ''
             ];
         }

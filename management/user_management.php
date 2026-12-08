@@ -26,6 +26,9 @@ $logModel = new ActivityLog();
 $isSystemAdmin = getPermissionService()->isAdminRole($_SESSION['role'] ?? '') 
     || getPermissionService()->isAdminRole($_SESSION['role_description'] ?? '') 
     || hasPermission(\App\Constants\Permissions::ROLES_MANAGE);
+$isDeptHead = !$isSystemAdmin
+    && function_exists('get_user_tier')
+    && get_user_tier($_SESSION['role'] ?? '', $_SESSION['role_description'] ?? '') === 'Admin';
 $userDept = getDepartmentResolver()->resolveDepartmentName();
 
 $users = [];

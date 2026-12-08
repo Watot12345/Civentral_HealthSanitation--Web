@@ -11,15 +11,24 @@
 // ============================================================
 // 1. PHP BACKEND - Fetch Data
 // ============================================================
-require_once '../../includes/header.php';
-require_once '../../includes/sidebar.php';
-requireDepartmentAccess('wastewater services');
+require_once '../../config/paths.php';
 
-// If accessed directly via GET, redirect to unified Service Requests & Maintenance page
-if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+// If accessed directly via GET, redirect to unified Service Requests & Maintenance page before HTML output
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    if (session_status() === PHP_SESSION_NONE) {
+        @session_start();
+    }
+    if (empty($_SESSION['logged_in'])) {
+        header('Location: ' . site_url('login.php'));
+        exit;
+    }
     header('Location: ' . site_url('modules/services/services_management.php?tab=requests'));
     exit;
 }
+
+require_once '../../includes/header.php';
+require_once '../../includes/sidebar.php';
+requireDepartmentAccess('wastewater services');
 
 // AJAX API Endpoint Handler
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {

@@ -24,7 +24,7 @@ requireDepartmentAccess('health center services');
     $refillMaxSupplyDays = HealthPolicy::refillMaxSupplyDays(); // 30 days default max supply per refill
     $consultationPatientMap = [];
     try {
-        $rawConsultations = $consultationModel->all(['order' => 'consultation_date.desc']);
+        $rawConsultations = $consultationModel->all(['order' => 'date.desc,created_at.desc']);
         foreach ($rawConsultations as $c) {
             $pId = (int)($c['patient_id'] ?? 0);
             if ($pId > 0 && !isset($consultationPatientMap[$pId])) {

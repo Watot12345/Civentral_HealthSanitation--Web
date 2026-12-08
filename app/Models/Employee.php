@@ -412,18 +412,12 @@ class Employee
         
         $idList = implode(',', array_map('intval', $ids));
         try {
-            // Use PostgREST 'in' operator: id=in.(1,2,3)
-            $results = $this->db->select($this->table, ["id=in.({$idList})"]);
+            // Use PostgREST 'in' operator via associative filter key
+            $results = $this->db->select($this->table, ['id' => "in.({$idList})"]);
             return $this->normalizeEmployees($results);
         } catch (Throwable $e) {
             error_log('Employee::findMultiple() Error: ' . $e->getMessage());
-            // Fallback: try users table
-            try {
-                $results = $this->db->select('users', ["id=in.({$idList})"]);
-                return $this->normalizeEmployees($results);
-            } catch (Throwable $e2) {
-                return [];
-            }
+            return [];
         }
     }
 }
