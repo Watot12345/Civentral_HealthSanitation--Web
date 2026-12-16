@@ -231,7 +231,7 @@ $currentUserId = $_SESSION['user_id'] ?? 1;
                 </div>
             </div>
             <div class="mt-3 flex items-center gap-2">
-                <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All referrals</span>
+                <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All referrals</span>
                 <span class="text-[10px] text-slate-400" id="kpiAcceptedSub"><?php echo $totalAccepted; ?> accepted</span>
             </div>
         </div>
@@ -247,7 +247,7 @@ $currentUserId = $_SESSION['user_id'] ?? 1;
                     <p class="text-xs font-medium text-slate-500">Pending</p>
                 </div>
             </div>
-            <div class="mt-3"><span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Needs review</span></div>
+            <div class="mt-3"><span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Needs review</span></div>
         </div>
         <!-- Accepted -->
         <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
@@ -261,7 +261,7 @@ $currentUserId = $_SESSION['user_id'] ?? 1;
                     <p class="text-xs font-medium text-slate-500">Accepted</p>
                 </div>
             </div>
-            <div class="mt-3"><span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Confirmed</span></div>
+            <div class="mt-3"><span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Confirmed</span></div>
         </div>
         <!-- Critical -->
         <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
@@ -275,7 +275,7 @@ $currentUserId = $_SESSION['user_id'] ?? 1;
                     <p class="text-xs font-medium text-slate-500">Critical</p>
                 </div>
             </div>
-            <div class="mt-3"><span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Immediate</span></div>
+            <div class="mt-3"><span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Immediate</span></div>
         </div>
     </div>
 
@@ -656,7 +656,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                ModalSystem.toast.info('New referral form pre-filled for patient.', { title: '📋 Patient Referral' });
+                ModalSystem.toast.info('New referral form pre-filled for patient.', { title: 'Patient Referral' });
             }
         }, 350);
     }
@@ -829,7 +829,12 @@ function urgencyClasses(u) {
               medium: 'bg-yellow-100 text-yellow-700', low: 'bg-green-100 text-green-700' })[u] || 'bg-slate-100 text-slate-500';
 }
 function urgencyIcon(u) {
-    return ({ critical: '🔴', high: '🟠', medium: '🟡', low: '🟢' })[u] || '⚪';
+    return ({
+        critical: '<i class="fa-solid fa-circle text-rose-500 text-[8px]" aria-hidden="true"></i>',
+        high: '<i class="fa-solid fa-circle text-orange-500 text-[8px]" aria-hidden="true"></i>',
+        medium: '<i class="fa-solid fa-circle text-amber-500 text-[8px]" aria-hidden="true"></i>',
+        low: '<i class="fa-solid fa-circle text-emerald-500 text-[8px]" aria-hidden="true"></i>'
+    })[u] || '<i class="fa-solid fa-circle text-slate-400 text-[8px]" aria-hidden="true"></i>';
 }
 
 // ============================================================
@@ -1235,12 +1240,12 @@ function renderViewModal(r) {
                 <div><p class="text-xs text-slate-400 font-semibold">Follow-up</p><p class="text-sm text-slate-800">${r.follow_up_date ? formatDate(r.follow_up_date) : 'Not scheduled'}</p></div>
             </div>
             <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                <h5 class="text-sm font-bold text-slate-700 mb-2">📋 Reason for Referral</h5>
+                <h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>Reason for Referral</h5>
                 <p class="text-sm text-slate-800">${escapeHtml(r.reason || '')}</p>
             </div>
-            ${r.diagnosis ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2">🔬 Diagnosis</h5><p class="text-sm text-slate-800">${escapeHtml(r.diagnosis)}</p></div>` : ''}
-            ${r.notes    ? `<div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h5 class="text-sm font-bold text-slate-700 mb-2">📝 Notes</h5><p class="text-sm text-slate-800">${escapeHtml(r.notes)}</p></div>` : ''}
-            ${r.feedback ? `<div class="bg-emerald-50/40 rounded-xl p-4 border border-emerald-200"><h5 class="text-sm font-bold text-emerald-700 mb-2">✅ Feedback</h5><p class="text-sm text-slate-800">${escapeHtml(r.feedback)}</p></div>` : ''}
+            ${r.diagnosis ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-microscope mr-1" aria-hidden="true"></i>Diagnosis</h5><p class="text-sm text-slate-800">${escapeHtml(r.diagnosis)}</p></div>` : ''}
+            ${r.notes    ? `<div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-note-sticky mr-1" aria-hidden="true"></i>Notes</h5><p class="text-sm text-slate-800">${escapeHtml(r.notes)}</p></div>` : ''}
+            ${r.feedback ? `<div class="bg-emerald-50/40 rounded-xl p-4 border border-emerald-200"><h5 class="text-sm font-bold text-emerald-700 mb-2"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Feedback</h5><p class="text-sm text-slate-800">${escapeHtml(r.feedback)}</p></div>` : ''}
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
                 <button onclick="ModalSystem.close('viewReferralModal')"
                         class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">Close</button>

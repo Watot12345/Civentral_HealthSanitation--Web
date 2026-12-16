@@ -127,7 +127,7 @@ $title = 'Renewals';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">🔄 All renewals</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>All renewals</span>
                     <span class="text-[10px] text-slate-400"><?php echo $approvedRenewals; ?> approved</span>
                 </div>
             </div>
@@ -147,7 +147,7 @@ $title = 'Renewals';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                     <span class="text-[10px] text-slate-400">Needs review</span>
                 </div>
             </div>
@@ -167,7 +167,7 @@ $title = 'Renewals';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Completed</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Completed</span>
                     <span class="text-[10px] text-slate-400">Successfully renewed</span>
                 </div>
             </div>
@@ -187,7 +187,7 @@ $title = 'Renewals';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Overdue</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Overdue</span>
                     <span class="text-[10px] text-slate-400">Immediate renewal</span>
                 </div>
             </div>
@@ -207,7 +207,7 @@ $title = 'Renewals';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">💰 Collected</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-coins mr-1" aria-hidden="true"></i>Collected</span>
                     <span class="text-[10px] text-slate-400">From renewals</span>
                 </div>
             </div>
@@ -440,7 +440,7 @@ $title = 'Renewals';
                     <?php foreach ($permits as $p): ?>
                         <option value="<?php echo (int)($p['id'] ?? 0); ?>" data-fee="<?php echo (float)($p['fee'] ?? 0); ?>">
                             <?php echo htmlspecialchars($p['permit_id'] ?? ''); ?> - <?php echo htmlspecialchars($p['applicant'] ?? ''); ?> (<?php echo htmlspecialchars($p['business_type'] ?? ''); ?>)
-                            <?php if (($p['status'] ?? '') === 'expired'): ?> ⚠️ Expired<?php endif; ?>
+                            <?php if (($p['status'] ?? '') === 'expired'): ?> [Expired]<?php endif; ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -719,7 +719,7 @@ $title = 'Renewals';
                 </div>
                 ${rejectionHtml}
                 <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                    <h5 class="text-sm font-bold text-slate-700 mb-2">📎 Documents</h5>
+                    <h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-paperclip mr-1" aria-hidden="true"></i>Documents</h5>
                     <div class="flex flex-wrap gap-2">${docsHtml}</div>
                 </div>
                 ${r.notes ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2">Notes</h5><p class="text-sm text-slate-800">${escHtml(r.notes)}</p></div>` : ''}

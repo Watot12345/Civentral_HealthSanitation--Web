@@ -68,7 +68,7 @@ $limit = 5;
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">💳 All payments</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-credit-card mr-1" aria-hidden="true"></i>All payments</span>
                     <span class="text-[10px] text-slate-400"><span id="statCompletedMini">0</span> completed</span>
                 </div>
             </div>
@@ -88,7 +88,7 @@ $limit = 5;
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Success</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Success</span>
                     <span class="text-[10px] text-slate-400">Payment confirmed</span>
                 </div>
             </div>
@@ -108,7 +108,7 @@ $limit = 5;
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                     <span class="text-[10px] text-slate-400">Payment processing</span>
                 </div>
             </div>
@@ -128,7 +128,7 @@ $limit = 5;
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">❌ Failed</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-xmark mr-1" aria-hidden="true"></i>Failed</span>
                     <span class="text-[10px] text-slate-400">Requires attention</span>
                 </div>
             </div>
@@ -148,7 +148,7 @@ $limit = 5;
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">💰 Collected</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-coins mr-1" aria-hidden="true"></i>Collected</span>
                     <span class="text-[10px] text-slate-400">From payments</span>
                 </div>
             </div>
@@ -1106,7 +1106,7 @@ $limit = 5;
                     ${p.paid_at ? `<div><p class="text-xs text-slate-400 font-semibold">Paid At</p><p class="text-sm text-slate-800">${escapeHtml(new Date(p.paid_at).toLocaleString())}</p></div>` : ''}
                     <div><p class="text-xs text-slate-400 font-semibold">Paid By</p><p class="text-sm text-slate-800 maskable" data-real="${escapeHtml(p.paid_by || '—')}" data-masked="${escapeHtml(maskedPaidBy)}">${escapeHtml(p.paid_by || '—')}</p></div>
                 </div>
-                ${p.notes ? `<div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h5 class="text-sm font-bold text-slate-700 mb-2">📝 Notes</h5><p class="text-sm text-slate-800">${escapeHtml(p.notes)}</p></div>` : ''}
+                ${p.notes ? `<div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-note-sticky mr-1" aria-hidden="true"></i>Notes</h5><p class="text-sm text-slate-800">${escapeHtml(p.notes)}</p></div>` : ''}
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
                     <button onclick="closeModal('viewPaymentModal')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">Close</button>
                     ${p.status === 'pending' ? `<button onclick="closeModal('viewPaymentModal'); completePayment(${p.id})" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-semibold"><i class="fa-solid fa-check mr-1.5"></i> Complete</button>` : ''}

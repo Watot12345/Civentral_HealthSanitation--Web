@@ -581,7 +581,7 @@ async function executeCitizenSim(e) {
             document.getElementById('preview_contact').value     = d.contact_number || '';
             document.getElementById('preview_address').value     = d.address || '';
 
-            badgeEl.textContent = 'Autofill Successful ✓';
+            badgeEl.innerHTML = 'Autofill Successful <i class="fa-solid fa-check ml-1" aria-hidden="true"></i>';
             badgeEl.className = 'px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300';
         }
     } catch (err) {
@@ -691,11 +691,11 @@ async function executePermitCheck(e) {
         document.getElementById('bplo-expiry').textContent        = data.expiry_date || 'N/A';
 
         if (data.clearance_valid === true) {
-            badgeEl.textContent = 'BPLO DECISION: GRANT BUSINESS PERMIT ✓';
+            badgeEl.innerHTML = 'BPLO DECISION: GRANT BUSINESS PERMIT <i class="fa-solid fa-check ml-1" aria-hidden="true"></i>';
             badgeEl.className = 'px-3 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300';
             expEl.innerHTML = '<span class="text-emerald-600 font-semibold">Sanitation Clearance Verified Valid:</span> Sanitation permit is active and non-expired. The BPLO automated engine allows application approval.';
         } else {
-            badgeEl.textContent = 'BPLO DECISION: BLOCK PERMIT RENEWAL ✕';
+            badgeEl.innerHTML = 'BPLO DECISION: BLOCK PERMIT RENEWAL <i class="fa-solid fa-xmark ml-1" aria-hidden="true"></i>';
             badgeEl.className = 'px-3 py-1 text-xs font-bold rounded-full bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300';
             expEl.innerHTML = '<span class="text-rose-600 font-semibold">Sanitation Clearance Missing or Invalid:</span> Business establishment must schedule and pass a Sanitation Inspection before BPLO permit can be approved.';
         }

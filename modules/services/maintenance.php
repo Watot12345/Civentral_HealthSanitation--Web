@@ -137,7 +137,7 @@ $title = 'Maintenance & Desludging';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">🔧 All services</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-wrench mr-1" aria-hidden="true"></i>All services</span>
                     <span class="text-[10px] text-slate-400">Including <?php echo $completedServices; ?> completed</span>
                 </div>
             </div>
@@ -157,7 +157,7 @@ $title = 'Maintenance & Desludging';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📅 Upcoming</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-days mr-1" aria-hidden="true"></i>Upcoming</span>
                     <span class="text-[10px] text-slate-400">Awaiting execution</span>
                 </div>
             </div>
@@ -177,7 +177,7 @@ $title = 'Maintenance & Desludging';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">🔄 Active</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>Active</span>
                     <span class="text-[10px] text-slate-400">Being worked on</span>
                 </div>
             </div>
@@ -197,7 +197,7 @@ $title = 'Maintenance & Desludging';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Done</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Done</span>
                     <span class="text-[10px] text-slate-400">Successfully finished</span>
                 </div>
             </div>
@@ -217,7 +217,7 @@ $title = 'Maintenance & Desludging';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">💰 Collected</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-coins mr-1" aria-hidden="true"></i>Collected</span>
                     <span class="text-[10px] text-slate-400">From <?php echo $completedServices; ?> services</span>
                 </div>
             </div>
@@ -243,7 +243,7 @@ $title = 'Maintenance & Desludging';
                     <span class="w-2 h-2 rounded-full <?php echo $isActive ? 'bg-emerald-500' : 'bg-slate-400'; ?>"></span>
                     <span class="text-xs font-medium text-slate-700"><?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?></span>
                     <span class="text-[10px] px-2 py-0.5 rounded-full <?php echo $spStatusColors[$sp['status'] ?? 'active'] ?? 'bg-slate-100 text-slate-500'; ?>">
-                        <?php echo ucfirst($sp['specialization'] ?? 'General'); ?> &bull; ★<?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>
+                        <?php echo ucfirst($sp['specialization'] ?? 'General'); ?> &bull; <i class="fa-solid fa-star mr-0.5 text-amber-500" aria-hidden="true"></i><?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>
                     </span>
                 </div>
             <?php endforeach; ?>
@@ -533,7 +533,7 @@ $title = 'Maintenance & Desludging';
                             <option value="<?php echo htmlspecialchars($sp['provider_id'], ENT_QUOTES, 'UTF-8'); ?>"
                                     data-name="<?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?>">
                                 <?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?>
-                                (<?php echo ucfirst($sp['specialization']); ?> &bull; ★<?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>)
+                                (<?php echo ucfirst($sp['specialization']); ?> &bull; Rating <?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -801,7 +801,7 @@ $title = 'Maintenance & Desludging';
                         <div><p class="text-xs text-slate-400 font-semibold">Scheduled Date</p><p class="text-sm text-slate-800">${new Date(s.scheduled_date).toLocaleDateString()} at ${sTimeStr}</p></div>
                         ${s.completed_date ? `<div><p class="text-xs text-slate-400 font-semibold">Completed</p><p class="text-sm text-slate-800">${new Date(s.completed_date).toLocaleDateString()} at ${sanitizeHTML(s.completed_time)}</p></div>` : ''}
                         <div><p class="text-xs text-slate-400 font-semibold">Cost</p><p class="text-sm font-bold text-slate-800">&curren;${Number(s.cost).toFixed(2)}</p></div>
-                        ${s.rating ? `<div><p class="text-xs text-slate-400 font-semibold">Rating</p><p class="text-sm text-amber-500">${'⭐'.repeat(s.rating)}</p></div>` : ''}
+                        ${s.rating ? `<div><p class="text-xs text-slate-400 font-semibold">Rating</p><p class="text-sm text-amber-500">${'<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(s.rating)}</p></div>` : ''}
                     </div>
                     ${sFindings ? `<div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h5 class="text-sm font-bold text-slate-700 mb-2">Findings</h5><p class="text-sm text-slate-800">${sFindings}</p></div>` : ''}
                     ${sRecs ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2">Recommendations</h5><p class="text-sm text-slate-800">${sRecs}</p></div>` : ''}

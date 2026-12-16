@@ -264,7 +264,7 @@ $title = 'User Management';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Online</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Online</span>
                     <span id="kpiActivePercent" class="text-[10px] text-slate-400"><?php echo round(($activeUsers / ($totalUsers ?: 1)) * 100); ?>% of total</span>
                 </div>
             </div>
@@ -284,7 +284,7 @@ $title = 'User Management';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold">🔑 Standardized</span>
+                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-key mr-1" aria-hidden="true"></i>Standardized</span>
                     <span class="text-[10px] text-slate-400">System Admin • Admin • Other Staff • Staff</span>
                 </div>
             </div>
@@ -304,7 +304,7 @@ $title = 'User Management';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">📊 Today</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-chart-column mr-1" aria-hidden="true"></i>Today</span>
                     <span class="text-[10px] text-slate-400">Last 24 hours</span>
                 </div>
             </div>
@@ -825,17 +825,17 @@ $title = 'User Management';
         <div class="grid grid-cols-3 gap-2.5 mb-6">
             <button type="button" onclick="applyStatus('Active')"
                     class="py-3 px-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 text-emerald-800 font-bold text-xs hover:bg-emerald-100 transition flex flex-col items-center gap-1.5 shadow-2xs">
-                <span class="text-lg">✅</span>
+                <span class="text-lg"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
                 <span>Active</span>
             </button>
             <button type="button" onclick="applyStatus('Inactive')"
                     class="py-3 px-2 rounded-xl border-2 border-slate-300 bg-slate-50 text-slate-700 font-bold text-xs hover:bg-slate-100 transition flex flex-col items-center gap-1.5 shadow-2xs">
-                <span class="text-lg">⏸</span>
+                <span class="text-lg"><i class="fa-solid fa-circle-pause" aria-hidden="true"></i></span>
                 <span>Inactive</span>
             </button>
             <button type="button" onclick="applyStatus('Suspended')"
                     class="py-3 px-2 rounded-xl border-2 border-red-300 bg-red-50 text-red-800 font-bold text-xs hover:bg-red-100 transition flex flex-col items-center gap-1.5 shadow-2xs">
-                <span class="text-lg">🚫</span>
+                <span class="text-lg"><i class="fa-solid fa-ban" aria-hidden="true"></i></span>
                 <span>Suspended</span>
             </button>
         </div>
@@ -1902,7 +1902,7 @@ $title = 'User Management';
             if (data.success) {
                 closeModal('confirmDangerousPermissionModal');
                 closeModal('manageUserPermissionsModal');
-                showToast(`🔑 Permissions for ${currentModalRoleName || 'role'} saved successfully!`, 'success', 'Permissions Updated');
+                showToast(`Permissions for ${currentModalRoleName || 'role'} saved successfully!`, 'success', 'Permissions Updated');
                 closeModal('manageUserPermissionsModal');
                 addActivityLogJS(`Updated permissions for role: ${currentModalRoleName || currentModalRoleId}`);
             } else {
@@ -2339,7 +2339,7 @@ $title = 'User Management';
         if (roleSelect) {
             roleSelect.value = roleId;
             loadRolePermissions(roleId);
-            showToast('✏️ Loaded permissions for role ID: ' + roleId, 'info');
+            showToast('Loaded permissions for role ID: ' + roleId, 'info');
             const grid = document.getElementById('permissionGrid');
             if (grid) grid.scrollIntoView({ behavior: 'smooth' });
         }
@@ -2402,7 +2402,7 @@ $title = 'User Management';
                         </tr>
                     `;
                 }
-                showToast('🧹 ' + data.message, 'success');
+                showToast(data.message, 'success');
             } else {
                 showToast(data.message || 'Failed to clear logs', 'danger');
             }
@@ -2417,7 +2417,7 @@ $title = 'User Management';
     // REFRESH DATA
     // ============================================================
     function refreshData() {
-        showToast('🔄 Refreshing data...', 'info');
+        showToast('Refreshing data...', 'info');
         const tbody = document.getElementById('usersTableBody');
         if (tbody) {
             tbody.querySelectorAll('tr').forEach(row => {
@@ -2425,7 +2425,7 @@ $title = 'User Management';
             });
         }
         setTimeout(() => {
-            showToast('✅ Data refreshed successfully!', 'success');
+            showToast('Data refreshed successfully!', 'success');
             window.location.reload();
         }, 400);
     }

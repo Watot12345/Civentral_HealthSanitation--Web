@@ -780,13 +780,13 @@ function applyCustomDateRange() {
             const sbClient = supabase.createClient(url, key);
             sbClient.channel('dashboard_updates')
                 .on('postgres_changes', { event: '*', schema: 'public' }, function(payload) {
-                    console.log('⚡ Supabase Realtime Push [Dashboard]:', payload);
+                    console.log('Supabase Realtime Push [Dashboard]:', payload);
                     if (typeof refreshDashboard === 'function') {
                         refreshDashboard();
                     }
                 })
                 .subscribe();
-            console.log('⚡ Supabase Realtime Push listener active on System Overview');
+            console.log('Supabase Realtime Push listener active on System Overview');
         } catch (err) {
             console.warn('Supabase Realtime setup warning:', err);
         }

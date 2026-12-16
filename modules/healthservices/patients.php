@@ -298,19 +298,19 @@ $title = 'Patient Management';
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
             <div class="absolute -top-12 -right-12 w-24 h-24 bg-blue-100 rounded-full opacity-50 group-hover:scale-110 transition"></div>
-            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200"><i class="fa-solid fa-users text-lg"></i></div><div><p class="text-2xl font-black text-slate-900" id="statTotal"><?php echo $totalPatients; ?></p><p class="text-xs font-medium text-slate-500">Total Patients</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">👥 All patients</span><span class="text-[10px] text-slate-400"><?php echo count(array_filter($patients, fn($p) => $p['status'] === 'active')); ?> active</span></div></div>
+            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-200"><i class="fa-solid fa-users text-lg"></i></div><div><p class="text-2xl font-black text-slate-900" id="statTotal"><?php echo $totalPatients; ?></p><p class="text-xs font-medium text-slate-500">Total Patients</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-users mr-1" aria-hidden="true"></i>All patients</span><span class="text-[10px] text-slate-400"><?php echo count(array_filter($patients, fn($p) => $p['status'] === 'active')); ?> active</span></div></div>
         </div>
         <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
             <div class="absolute -top-12 -right-12 w-24 h-24 bg-emerald-100 rounded-full opacity-50 group-hover:scale-110 transition"></div>
-            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-emerald-200"><i class="fa-solid fa-user-check text-lg"></i></div><div><p class="text-2xl font-black text-emerald-600" id="statActive"><?php echo count(array_filter($patients, fn($p) => $p['status'] === 'active')); ?></p><p class="text-xs font-medium text-slate-500">Active</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Verified</span><span class="text-[10px] text-slate-400">Currently active</span></div></div>
+            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-emerald-200"><i class="fa-solid fa-user-check text-lg"></i></div><div><p class="text-2xl font-black text-emerald-600" id="statActive"><?php echo count(array_filter($patients, fn($p) => $p['status'] === 'active')); ?></p><p class="text-xs font-medium text-slate-500">Active</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Verified</span><span class="text-[10px] text-slate-400">Currently active</span></div></div>
         </div>
         <div onclick="window.location.href='appointments.php'" class="cursor-pointer relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group" title="View Today's Appointments">
             <div class="absolute -top-12 -right-12 w-24 h-24 bg-sky-100 rounded-full opacity-50 group-hover:scale-110 transition"></div>
-            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-sky-500 to-sky-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-sky-200"><i class="fa-solid fa-calendar-check text-lg"></i></div><div><p class="text-2xl font-black text-sky-600"><?php echo $todaysAppointments; ?></p><p class="text-xs font-medium text-slate-500">Today's Appointments</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold">📅 Today</span><span class="text-[10px] text-slate-400"><?php echo date('F d, Y'); ?></span></div></div>
+            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-sky-500 to-sky-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-sky-200"><i class="fa-solid fa-calendar-check text-lg"></i></div><div><p class="text-2xl font-black text-sky-600"><?php echo $todaysAppointments; ?></p><p class="text-xs font-medium text-slate-500">Today's Appointments</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-day mr-1" aria-hidden="true"></i>Today</span><span class="text-[10px] text-slate-400"><?php echo date('F d, Y'); ?></span></div></div>
         </div>
         <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
             <div class="absolute -top-12 -right-12 w-24 h-24 bg-rose-100 rounded-full opacity-50 group-hover:scale-110 transition"></div>
-            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-rose-500 to-rose-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-rose-200"><i class="fa-solid fa-heart-pulse text-lg"></i></div><div><p class="text-2xl font-black text-rose-600"><?php echo $criticalCount; ?></p><p class="text-xs font-medium text-slate-500">Critical Patients</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Urgent</span><span class="text-[10px] text-slate-400">Needs attention</span></div></div>
+            <div class="relative"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-gradient-to-br from-rose-500 to-rose-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-rose-200"><i class="fa-solid fa-heart-pulse text-lg"></i></div><div><p class="text-2xl font-black text-rose-600"><?php echo $criticalCount; ?></p><p class="text-xs font-medium text-slate-500">Critical Patients</p></div></div><div class="mt-3 flex items-center gap-2"><span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Urgent</span><span class="text-[10px] text-slate-400">Needs attention</span></div></div>
         </div>
     </div>
 
@@ -1149,7 +1149,7 @@ td .text-slate-600.maskable.masked::after {
             }
 
             if (response.ok && data?.success) {
-                ModalSystem.toast.success(`✅ Patient checked in successfully for ${reasonForVisit}!`);
+                ModalSystem.toast.success(`Patient checked in successfully for ${reasonForVisit}!`);
                 ModalSystem.close('checkInModal');
                 return;
             }
@@ -1282,6 +1282,10 @@ td .text-slate-600.maskable.masked::after {
         const statusBadge = p.status === 'active' 
             ? '<span class="inline-block px-2.5 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs font-semibold mt-1">Active Record</span>' 
             : '<span class="inline-block px-2.5 py-0.5 bg-slate-100 text-slate-500 rounded-full text-xs font-semibold mt-1">Inactive</span>';
+        const isVerifiedCitizen = Boolean(p.is_verified_citizen) || (Number(p.citizen_user_id) > 0);
+        const verifiedCitizenBadge = isVerifiedCitizen
+            ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 bg-sky-100 text-sky-800 border border-sky-200 rounded-full text-xs font-semibold mt-1" title="Linked to Verified CIVentral Citizen Account"><i class="fa-solid fa-circle-check text-sky-600"></i> Verified Citizen</span>'
+            : '';
 
         content.innerHTML = `
             <div class="space-y-6 animate-in fade-in duration-200">
@@ -1297,6 +1301,7 @@ td .text-slate-600.maskable.masked::after {
                                     ${maskPatientName(p.first_name)} ${maskPatientName(p.last_name)}
                                 </h4>
                                 ${statusBadge}
+                                ${verifiedCitizenBadge}
                             </div>
                             <p class="text-xs font-mono text-slate-500 mt-1 maskable" data-real="${p.patient_id}" data-masked="${maskPatientCode(p.patient_id)}">
                                 ${maskPatientCode(p.patient_id)} &bull; ${p.gender} &bull; ${p.age} years old &bull; Blood Type: <span class="font-bold text-rose-600">${p.blood_type || 'N/A'}</span>
@@ -1705,7 +1710,7 @@ td .text-slate-600.maskable.masked::after {
         const shouldMask = isMasked === null ? true : isMasked === 'true';
         
         // DEBUG: Log the patient data
-        console.log('📝 Editing patient:', p);
+        console.log('Editing patient:', p);
         
         let cleanContactForEdit = (p.contact || '').replace(/^\+?63/, '').replace(/^0/, '');
         const fields = {
@@ -1735,7 +1740,7 @@ td .text-slate-600.maskable.masked::after {
                 }
                 
                 // DEBUG: Log what's being set
-                console.log(`📝 Set ${fid}: real="${strValue}", masked="${maskPatientName(strValue)}", value="${input.value}"`);
+                console.log(`Set ${fid}: real="${strValue}", masked="${maskPatientName(strValue)}", value="${input.value}"`);
             }
         }
         
@@ -1764,12 +1769,12 @@ td .text-slate-600.maskable.masked::after {
     function getRealVal(id) {
         const el = document.getElementById(id);
         if (!el) {
-            console.warn('⚠️ Element not found:', id);
+            console.warn('Element not found:', id);
             return '';
         }
         
         // DEBUG: Log what's being retrieved
-        console.log(`🔍 getRealVal("${id}"):`, {
+        console.log(`getRealVal("${id}"):`, {
             datasetReal: el.dataset.real,
             value: el.value,
             datasetMasked: el.dataset.masked
@@ -1785,7 +1790,7 @@ td .text-slate-600.maskable.masked::after {
         if (el.dataset.masked && el.value === el.dataset.masked) {
             // The input is showing masked value, but we need real
             // Try to find the patient and get real value
-            console.warn(`⚠️ ${id} is showing masked value but dataset.real is empty`);
+            console.warn(`${id} is showing masked value but dataset.real is empty`);
             return el.value; // Fallback to value
         }
         
@@ -1831,7 +1836,7 @@ td .text-slate-600.maskable.masked::after {
     }
     const contact = '+63' + cleanContact;
     
-    console.log('📝 Add Patient Data:', {
+    console.log('Add Patient Data:', {
         firstName,
         lastName,
         email,
@@ -1868,7 +1873,7 @@ td .text-slate-600.maskable.masked::after {
         conditions: conditions || 'None'
     };
     
-    console.log('📤 Sending payload:', payload);
+    console.log('Sending payload:', payload);
     
     try {
         const csrfToken = CrudAjax.getCsrfToken();
@@ -1884,13 +1889,13 @@ td .text-slate-600.maskable.masked::after {
         });
         
         const text = await res.text();
-        console.log('📥 Response text:', text);
+        console.log('Response text:', text);
         
         let data;
         try {
             data = JSON.parse(text);
         } catch (e) {
-            console.error('❌ Failed to parse JSON:', e);
+            console.error('Failed to parse JSON:', e);
             ModalSystem.toast.error('Server returned invalid response. Check console for details.');
             return;
         }
@@ -1908,7 +1913,7 @@ td .text-slate-600.maskable.masked::after {
         } else if (data.is_duplicate || res.status === 409) {
             ModalSystem.close('addPatientModal');
             const searchVal = (firstName + ' ' + lastName).trim();
-            const message = data.message || `⚠️ Patient record already exists! Please search and filter existing records instead of registering duplicates.`;
+            const message = data.message || `Patient record already exists! Please search and filter existing records instead of registering duplicates.`;
             
             ModalSystem.confirm(
                 `${message}\n\nWould you like to search and filter for existing patient "${searchVal}" now?`,
@@ -1920,15 +1925,15 @@ td .text-slate-600.maskable.masked::after {
                         searchInput.focus();
                     }
                 },
-                { title: '⚠️ Duplicate Patient Record', confirmText: 'Search & Filter Patient', type: 'warning' }
+                { title: 'Duplicate Patient Record', confirmText: 'Search & Filter Patient', type: 'warning' }
             );
         } else {
             const errorMsg = data.message || data.error || 'Failed to add patient';
-            console.error('❌ Server error:', errorMsg);
+            console.error('Server error:', errorMsg);
             ModalSystem.toast.error(errorMsg);
         }
     } catch (err) {
-        console.error('❌ Network error:', err);
+        console.error('Network error:', err);
         ModalSystem.toast.error('Network error: ' + err.message);
     } finally {
         submitBtn.disabled = false;
@@ -1974,7 +1979,7 @@ td .text-slate-600.maskable.masked::after {
         const age = parseInt(document.getElementById('edit_age').value) || 0;
         
         // DEBUG: Log the real values being retrieved
-        console.log('📝 Real values retrieved:', {
+        console.log('Real values retrieved:', {
             firstName,
             lastName,
             email,
@@ -1991,7 +1996,7 @@ td .text-slate-600.maskable.masked::after {
             const now = new Date();
             const birthYear = now.getFullYear() - age;
             birthDate = birthYear + '-01-01';
-            console.log('📅 Calculated birth_date from edited age:', birthDate);
+            console.log('Calculated birth_date from edited age:', birthDate);
         }
         
         const payload = {
@@ -2010,7 +2015,7 @@ td .text-slate-600.maskable.masked::after {
             conditions: conditions
         };
 
-        console.log('📤 Sending payload:', payload);
+        console.log('Sending payload:', payload);
 
         try {
             const csrfToken = CrudAjax.getCsrfToken();
@@ -2025,13 +2030,13 @@ td .text-slate-600.maskable.masked::after {
             });
             
             const text = await res.text();
-            console.log('📥 Response text:', text);
+            console.log('Response text:', text);
             
             let data;
             try {
                 data = JSON.parse(text);
             } catch (e) {
-                console.error('❌ Failed to parse JSON:', e);
+                console.error('Failed to parse JSON:', e);
                 ModalSystem.toast.error('Invalid response from server');
                 return;
             }
@@ -2066,7 +2071,7 @@ td .text-slate-600.maskable.masked::after {
                 ModalSystem.toast.error(data.message || 'Failed to update patient');
             }
         } catch (err) {
-            console.error('❌ Network error:', err);
+            console.error('Network error:', err);
             ModalSystem.toast.error('Network error: ' + err.message);
         } finally {
             submitBtn.disabled = false;
@@ -2598,7 +2603,7 @@ document.addEventListener('DOMContentLoaded', function() {
         };
         ModalSystem.validateForm('addPatientModal',{ fields:{ 'add_first_name':{label:'First Name'}, 'add_last_name':{label:'Last Name'}, 'add_email':{label:'Email'}, 'add_contact':{label:'Contact', validator:contactValidator}, 'add_age':{label:'Age'}, 'add_address':{label:'Address'} }, onSubmit:saveNewPatient });
         ModalSystem.validateForm('editPatientModal',{ fields:{ 'edit_first_name':{label:'First Name'}, 'edit_last_name':{label:'Last Name'}, 'edit_email':{label:'Email'}, 'edit_contact':{label:'Contact', validator:contactValidator}, 'edit_age':{label:'Age'} }, onSubmit:saveEditedPatient });
-        console.log('✅ Patient form validation initialized');
+        console.log('Patient form validation initialized');
     }
     if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',initPatientValidation); }else{ initPatientValidation(); }
 
@@ -2676,7 +2681,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const patientId = urlParams.get('patient') || urlParams.get('id');
     
     if (patientId) {
-        console.log('🔍 Looking for patient:', patientId);
+        console.log('Looking for patient:', patientId);
         
         // Find the patient row with matching ID
         let found = false;
@@ -2686,7 +2691,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             if (rowId == patientId || patientCode == patientId) {
                 found = true;
-                console.log('✅ Found patient:', patientId);
+                console.log('Found patient:', patientId);
                 
                 // Add highlight class
                 row.classList.add('patient-row-highlight');
@@ -2733,7 +2738,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (!found) {
-            console.warn('⚠️ Patient not found on current page:', patientId);
+            console.warn('Patient not found on current page:', patientId);
         }
     }
 });

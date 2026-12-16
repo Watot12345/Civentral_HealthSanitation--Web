@@ -115,7 +115,7 @@
         const facility = document.getElementById('facility').value;
         const inspector = document.getElementById('inspector').value;
 
-        showToast('📊 Report generated successfully!');
+        showToast('Report generated successfully!');
 
         const statCards = document.querySelectorAll('.stat-card .text-2xl');
         if (statCards.length >= 4) {
@@ -185,7 +185,7 @@
             const res = await resp.json();
             closeScheduleModal();
             if (res && res.success) {
-                showToast('⏰ Report scheduled successfully! Next run: ' + (res.data?.next_run_at || 'scheduled'));
+                showToast('Report scheduled successfully! Next run: ' + (res.data?.next_run_at || 'scheduled'));
                 if (typeof loadScheduledReports === 'function') {
                     loadScheduledReports();
                 }

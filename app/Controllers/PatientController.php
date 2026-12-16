@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../../Core/BaseController.php';
 require_once __DIR__ . '/../Models/Patient.php';
 require_once __DIR__ . '/../Constants/Permissions.php';
+require_once __DIR__ . '/../Helpers/CitizenOwnershipHelper.php';
 
 use App\Constants\Permissions;
 
@@ -96,7 +97,7 @@ class PatientController extends BaseController
         $data = $this->input();
         
         // DEBUG
-        error_log('📝 Store patient data: ' . json_encode($data));
+        error_log('Store patient data: ' . json_encode($data));
         
         $this->handle(function() use ($data) {
             if (!empty($data['patient_id']) && $this->patientModel->findByPatientId($data['patient_id'])) {
@@ -170,7 +171,7 @@ class PatientController extends BaseController
                 }
             }
             
-            error_log('📝 Store dbData: ' . json_encode($dbData));
+            error_log('Store dbData: ' . json_encode($dbData));
             
             $result = $this->patientModel->create($dbData);
             if (is_array($result) && isset($result[0]) && is_array($result[0])) {
@@ -332,7 +333,7 @@ class PatientController extends BaseController
                 : date('Y-m-d');
         }
         
-        return $patient;
+        return CitizenOwnershipHelper::attachVerifiedCitizenFlags($patient, $patient);
     }
 
     private function mapToDb(array $data, bool $isNew = false): array

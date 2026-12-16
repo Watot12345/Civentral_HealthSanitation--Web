@@ -441,7 +441,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">🩺 All records</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-stethoscope mr-1" aria-hidden="true"></i>All records</span>
                     <span class="text-[10px] text-slate-400"><?php echo $completedCount; ?> completed</span>
                 </div>
             </div>
@@ -461,7 +461,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Completed</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Completed</span>
                     <span class="text-[10px] text-slate-400">Finished cases</span>
                 </div>
             </div>
@@ -481,7 +481,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">↗️ Referred</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square mr-1" aria-hidden="true"></i>Referred</span>
                     <span class="text-[10px] text-slate-400">Transferred care</span>
                 </div>
             </div>
@@ -501,7 +501,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold">📅 Today</span>
+                    <span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-day mr-1" aria-hidden="true"></i>Today</span>
                     <span class="text-[10px] text-slate-400"><?php echo date('F d, Y'); ?></span>
                 </div>
             </div>
@@ -1366,7 +1366,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
 
         ModalSystem.open('addConsultationModal');
         if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-            ModalSystem.toast.info('Patient vitals and assessment pre-loaded for consultation', { title: '🩺 Patient Ready', duration: 3000 });
+            ModalSystem.toast.info('Patient vitals and assessment pre-loaded for consultation', { title: 'Patient Ready', duration: 3000 });
         }
     }
 
@@ -1563,7 +1563,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
         if (!symptoms) {
             if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
                 ModalSystem.toast.warning('Please enter Chief Complaints / Symptoms first before requesting an AI ICD-10 suggestion.', {
-                    title: '⚠️ Symptoms Required',
+                    title: 'Symptoms Required',
                     duration: 4000
                 });
             } else {
@@ -1620,7 +1620,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
             }
             if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
                 ModalSystem.toast.success(`Suggested ICD-10: ${bestMatch.code} (${bestMatch.label})`, { 
-                    title: '🪄 AI ICD-10 Match', 
+                    title: 'AI ICD-10 Match', 
                     duration: 4000 
                 });
             }
@@ -1631,7 +1631,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
             }
             if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
                 ModalSystem.toast.info(`No specific code matched "${symptoms}". Assigned R69 (Illness, unspecified). Please refine diagnosis if needed.`, { 
-                    title: 'ℹ️ General Clinical Code', 
+                    title: 'General Clinical Code', 
                     duration: 5000 
                 });
             }
@@ -2004,7 +2004,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                 const _safeOpen = ModalSystem.open.bind(ModalSystem);
                 ModalSystem.open = function(id) {
                     if (id === 'addConsultationModal') {
-                        ModalSystem.toast.warning('Nurses can only perform patient assessments. Consultations are for doctors only.', {title: '⚕️ Access Restricted', duration: 4000});
+                        ModalSystem.toast.warning('Nurses can only perform patient assessments. Consultations are for doctors only.', {title: 'Access Restricted', duration: 4000});
                         return;
                     }
                     _safeOpen(id);
@@ -2109,7 +2109,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                 const ai=document.getElementById('add_appointment_id');if(ai&&aid)ai.value=aid;
                 const tri=document.getElementById('add_triage_id');if(tri&&tid)tri.value=tid;
                 checkDuplicateConsultation(pid, aid);
-                ModalSystem.toast.info('Patient and assigned doctor auto-selected and locked for security',{title:'📋 Auto-filled',duration:3000});
+                ModalSystem.toast.info('Patient and assigned doctor auto-selected and locked for security',{title:'Auto-filled',duration:3000});
             },500);
         }
 
@@ -2181,7 +2181,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
                         </div>
                         <div class="flex-1">
                             <div class="font-bold flex items-center gap-2">
-                                <span>📍 ${p.barangay} — Active Disease Surveillance Notice</span>
+                                <span><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>${p.barangay} — Active Disease Surveillance Notice</span>
                                 <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isHigh ? 'bg-red-200 text-red-800' : 'bg-amber-200 text-amber-800'}">${info.risk_level}</span>
                             </div>
                             <p class="mt-0.5 text-[11px] leading-relaxed">
@@ -2245,7 +2245,7 @@ $todayCount = count(array_filter($consultations, fn($c) => $c['date'] === date('
         if(typeof ModalSystem==='undefined'||!ModalSystem.validateForm){setTimeout(initConsultationValidation,100);return;}
         ModalSystem.validateForm('addConsultationModal',{fields:{'add_patient_id':{label:'Patient'},'add_employee_id':{label:'Doctor / Staff'},'add_date':{label:'Date'},'add_time':{label:'Time'},'add_diagnosis':{label:'Diagnosis'}},onSubmit:saveNewConsultation});
         ModalSystem.validateForm('editConsultationModal',{fields:{'edit_employee_id':{label:'Doctor / Staff'},'edit_date':{label:'Date'},'edit_time':{label:'Time'},'edit_diagnosis':{label:'Diagnosis'}},onSubmit:saveEditedConsultation});
-        console.log('✅ Consultation form validation initialized');
+        console.log('Consultation form validation initialized');
     }
     if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',initConsultationValidation);}else{initConsultationValidation();}
 </script>

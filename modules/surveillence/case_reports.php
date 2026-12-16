@@ -19,7 +19,7 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// 🛡️ Enforce Health Surveillance department access guard before any action or render
+// Enforce Health Surveillance department access guard before any action or render
 requireDepartmentAccess('health surveillance');
 
 // ============================================================
@@ -398,7 +398,7 @@ $title = 'Case Reports';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All cases</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All cases</span>
                     <span id="kpiResolvedSubtitle" class="text-[10px] text-slate-400">Including <?php echo $resolvedCount; ?> resolved</span>
                 </div>
             </div>
@@ -418,7 +418,7 @@ $title = 'Case Reports';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">📢 New</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-bullhorn mr-1" aria-hidden="true"></i>New</span>
                     <span class="text-[10px] text-slate-400">Awaiting review</span>
                 </div>
             </div>
@@ -438,7 +438,7 @@ $title = 'Case Reports';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Verified</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Verified</span>
                     <span class="text-[10px] text-slate-400">Laboratory confirmed</span>
                 </div>
             </div>
@@ -458,7 +458,7 @@ $title = 'Case Reports';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Urgent</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Urgent</span>
                     <span class="text-[10px] text-slate-400">Immediate attention</span>
                 </div>
             </div>
@@ -478,7 +478,7 @@ $title = 'Case Reports';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-[10px] font-bold">✅ Done</span>
+                    <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Done</span>
                     <span class="text-[10px] text-slate-400">Case closed</span>
                 </div>
             </div>
@@ -1481,8 +1481,8 @@ $title = 'Case Reports';
                         <h5 class="text-sm font-bold text-slate-700 mb-2">Symptoms</h5>
                         <div class="flex flex-wrap gap-2">${symptomsHtml}</div>
                     </div>
-                    ${c.investigation_notes ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2">🔍 Investigation Notes</h5><p class="text-sm text-slate-800">${c.investigation_notes}</p></div>` : ''}
-                    ${c.contact_tracing_done ? `<div class="bg-emerald-50 rounded-xl p-4 border border-emerald-200"><h5 class="text-sm font-bold text-emerald-700 mb-2">✅ Contact Tracing</h5><p class="text-sm text-slate-800">Contact tracing has been completed for this case.</p></div>` : ''}
+                    ${c.investigation_notes ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-magnifying-glass mr-1" aria-hidden="true"></i>Investigation Notes</h5><p class="text-sm text-slate-800">${c.investigation_notes}</p></div>` : ''}
+                    ${c.contact_tracing_done ? `<div class="bg-emerald-50 rounded-xl p-4 border border-emerald-200"><h5 class="text-sm font-bold text-emerald-700 mb-2"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Contact Tracing</h5><p class="text-sm text-slate-800">Contact tracing has been completed for this case.</p></div>` : ''}
                     <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
                         <button onclick="closeModal('viewCaseModal')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">Close</button>
                         ${c.status === 'reported' || c.status === 'investigating' ? `<button onclick="closeModal('viewCaseModal'); investigateCase(${c.id})" class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition text-sm font-semibold"><i class="fa-solid fa-magnifying-glass mr-1.5"></i> Investigate</button>` : ''}

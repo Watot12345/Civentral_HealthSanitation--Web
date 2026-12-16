@@ -843,7 +843,7 @@ const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
                 title: r,
                 checked: defaultChecked,
                 ref_id: `${permit.permit_id || 'SAN'}-DOC-${idx + 1}`,
-                sub_type: defaultChecked ? '📄 Physical Copy / On-File' : '⏳ To Follow'
+                sub_type: defaultChecked ? 'Physical Copy / On-File' : 'To Follow'
             }));
         }
         return reqState;
@@ -1139,7 +1139,7 @@ const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
                                     ${categoryReqs.map((r, idx) => {
                                         const isChecked = reqState[idx] ? reqState[idx].checked : (p.status === 'approved' || p.status === 'active');
                                         const refId = (reqState[idx] && reqState[idx].ref_id) ? reqState[idx].ref_id : `${p.permit_id || 'SAN'}-DOC-${idx + 1}`;
-                                        const subType = (reqState[idx] && reqState[idx].sub_type) ? reqState[idx].sub_type : '📄 Physical Copy / On-File';
+                                        const subType = (reqState[idx] && reqState[idx].sub_type) ? reqState[idx].sub_type : 'Physical Copy / On-File';
                                         return `
                                             <tr>
                                                 <td class="px-2.5 py-2">
@@ -1148,9 +1148,9 @@ const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
                                                 <td class="px-2.5 py-2 font-medium text-slate-800" id="modal_req_title_${idx}">${escapeHtml(r)}</td>
                                                 <td class="px-2.5 py-2">
                                                     <select id="modal_req_type_${idx}" class="text-[11px] px-2 py-1 border border-slate-200 rounded-md bg-white font-medium text-slate-700 outline-none">
-                                                        <option value="📄 Physical Copy / On-File" ${subType.includes('Physical') ? 'selected' : ''}>📄 Physical Copy</option>
-                                                        <option value="💻 Digital Upload" ${subType.includes('Digital') ? 'selected' : ''}>💻 Digital Upload</option>
-                                                        <option value="⏳ To Follow" ${subType.includes('Follow') ? 'selected' : ''}>⏳ To Follow</option>
+                                                        <option value="Physical Copy / On-File" ${subType.includes('Physical') ? 'selected' : ''}>Physical Copy</option>
+                                                        <option value="Digital Upload" ${subType.includes('Digital') ? 'selected' : ''}>Digital Upload</option>
+                                                        <option value="To Follow" ${subType.includes('Follow') ? 'selected' : ''}>To Follow</option>
                                                     </select>
                                                 </td>
                                                 <td class="px-2.5 py-2 font-mono text-slate-700">
@@ -1316,7 +1316,7 @@ const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
 
                 ${reqsTableHtml}
 
-                ${p.notes ? `<div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200"><h5 class="text-xs font-bold text-slate-700 mb-1">📝 Notes & Audit Summary</h5><p class="text-xs text-slate-800 whitespace-pre-wrap">${escapeHtml(p.notes)}</p></div>` : ''}
+                ${p.notes ? `<div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200"><h5 class="text-xs font-bold text-slate-700 mb-1"><i class="fa-solid fa-note-sticky mr-1" aria-hidden="true"></i>Notes & Audit Summary</h5><p class="text-xs text-slate-800 whitespace-pre-wrap">${escapeHtml(p.notes)}</p></div>` : ''}
 
                 <!-- Workflow Actions Footer -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
@@ -1439,7 +1439,7 @@ const INSPECTION_TIMING = <?php echo json_encode($inspectionTiming); ?>;
                 reqs.push({
                     title: chk.dataset.reqTitle || '',
                     checked: chk.checked,
-                    sub_type: typeSel ? typeSel.value : '📄 Physical Copy',
+                    sub_type: typeSel ? typeSel.value : 'Physical Copy',
                     ref_id: refInp ? refInp.value : ''
                 });
             }

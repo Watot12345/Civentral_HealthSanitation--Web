@@ -231,7 +231,7 @@ $title = 'Service Providers';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">👥 All providers</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-users mr-1" aria-hidden="true"></i>All providers</span>
                     <span class="text-[10px] text-slate-400"><?php echo $inactiveProviders; ?> inactive</span>
                 </div>
             </div>
@@ -251,7 +251,7 @@ $title = 'Service Providers';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Available</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Available</span>
                     <span class="text-[10px] text-slate-400">Ready for assignments</span>
                 </div>
             </div>
@@ -271,7 +271,7 @@ $title = 'Service Providers';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">🔧 Inventory</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-wrench mr-1" aria-hidden="true"></i>Inventory</span>
                     <span class="text-[10px] text-slate-400">Across all providers</span>
                 </div>
             </div>
@@ -291,7 +291,7 @@ $title = 'Service Providers';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold">⭐ Quality</span>
+                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-star mr-1" aria-hidden="true"></i>Quality</span>
                     <span class="text-[10px] text-slate-400"><?php echo $avgRating >= 4.5 ? 'Excellent' : 'Good'; ?></span>
                 </div>
             </div>
@@ -311,7 +311,7 @@ $title = 'Service Providers';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">📊 Completed</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-chart-column mr-1" aria-hidden="true"></i>Completed</span>
                     <span class="text-[10px] text-slate-400">All time</span>
                 </div>
             </div>
@@ -345,9 +345,9 @@ $title = 'Service Providers';
                 </select>
                 <select id="filterRating" class="px-3.5 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none text-sm bg-white text-slate-700">
                     <option value="">All Ratings</option>
-                    <option value="4.5">4.5+ ⭐</option>
-                    <option value="4.0">4.0+ ⭐</option>
-                    <option value="3.5">3.5+ ⭐</option>
+                    <option value="4.5">4.5+ Stars</option>
+                    <option value="4.0">4.0+ Stars</option>
+                    <option value="3.5">3.5+ Stars</option>
                 </select>
                 <button type="button" onclick="openSpecificDateModal()" id="specificDateBtn"
                         class="px-3.5 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-700 hover:bg-slate-50 transition flex items-center gap-2 whitespace-nowrap shadow-2xs">
@@ -522,7 +522,7 @@ $title = 'Service Providers';
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Rating</span>
-                    <span class="text-amber-500 text-xs font-semibold"><?php echo $provider['rating']; ?> ⭐</span>
+                    <span class="text-amber-500 text-xs font-semibold"><?php echo $provider['rating']; ?> <i class="fa-solid fa-star" aria-hidden="true"></i></span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Equipment</span>
@@ -1202,7 +1202,7 @@ $title = 'Service Providers';
                 </div>
                 <div class="space-y-2 text-sm">
                     <div class="flex justify-between"><span class="text-slate-500">Specialization</span><span class="text-slate-800 text-xs capitalize">${providerSpec}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">Rating</span><span class="text-amber-500 text-xs font-semibold">${providerRating.toFixed(1)} ⭐</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Rating</span><span class="text-amber-500 text-xs font-semibold">${providerRating.toFixed(1)} <i class="fa-solid fa-star" aria-hidden="true"></i></span></div>
                     <div class="flex justify-between"><span class="text-slate-500">Equipment</span><span class="text-slate-800 text-xs">${providerEquipment} units</span></div>
                     <div class="flex justify-between"><span class="text-slate-500">Completed Jobs</span><span class="text-slate-800 text-xs font-semibold">${completedJobs}</span></div>
                     <div class="flex justify-between"><span class="text-slate-500">Response Time</span><span class="text-slate-800 text-xs">${responseTime}</span></div>
@@ -1832,7 +1832,7 @@ $title = 'Service Providers';
                                     <p class="text-[11px] text-slate-400 mt-1">${sanitizeHTML(item.preferred_date || item.created_at || '')}</p>
                                 </div>
                             </div>
-                            ${item.rating ? `<div class="mt-2 text-xs font-semibold text-amber-500 flex items-center gap-1">Rating: ${item.rating} ⭐</div>` : ''}
+                            ${item.rating ? `<div class="mt-2 text-xs font-semibold text-amber-500 flex items-center gap-1">Rating: ${item.rating} <i class="fa-solid fa-star" aria-hidden="true"></i></div>` : ''}
                             ${item.notes ? `<p class="mt-2 text-xs text-slate-600 bg-white p-2 rounded-lg border border-slate-100">${sanitizeHTML(item.notes)}</p>` : ''}
                         </div>
                     `).join('')}

@@ -287,11 +287,11 @@ const CiventralOfflineSync = (function() {
         isOnlineStatus = online;
 
         if (!wasOnline && online) {
-            console.log('🌐 Connection restored! Initiating automatic sync...');
+            console.log('Connection restored! Initiating automatic sync...');
             showOnlineToast();
             triggerSync();
         } else if (wasOnline && !online) {
-            console.warn('⚠️ Network connection lost. Offline queueing engaged.');
+            console.warn('Network connection lost. Offline queueing engaged.');
             showOfflineToast();
         }
         notifyStateChange();

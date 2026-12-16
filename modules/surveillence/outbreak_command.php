@@ -30,9 +30,9 @@ $watchCount = 0;
 $totalSpikeCases = 0;
 
 foreach ($activeAlerts as $a) {
-    if ($a['plain_status'] === '🔴 Outbreak Alert' || $a['severity'] === 'Critical') {
+    if ($a['plain_status'] === 'Outbreak Alert' || $a['severity'] === 'Critical') {
         $criticalAlertsCount++;
-    } elseif ($a['plain_status'] === '🟡 Watch') {
+    } elseif ($a['plain_status'] === 'Watch') {
         $watchCount++;
     }
     $totalSpikeCases += (int)$a['cases'];
@@ -90,7 +90,7 @@ $trendsJson = json_encode($trendData);
             </div>
             <div class="mt-3 flex items-center gap-2">
                 <span class="px-2 py-0.5 <?= $criticalAlertsCount > 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'; ?> rounded-full text-[10px] font-bold">
-                    <?= $criticalAlertsCount > 0 ? '🚨 Exceeds 2-SD Baseline' : '✅ Baseline Clear'; ?>
+                    <?= $criticalAlertsCount > 0 ? '<i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Exceeds 2-SD Baseline' : '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Baseline Clear'; ?>
                 </span>
             </div>
         </div>
@@ -109,7 +109,7 @@ $trendsJson = json_encode($trendData);
             </div>
             <div class="mt-3 flex items-center gap-2">
                 <span class="px-2 py-0.5 <?= $watchCount > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-50 text-slate-600 border border-slate-200'; ?> rounded-full text-[10px] font-bold">
-                    <?= $watchCount > 0 ? '🟡 Elevated Cluster Activity' : '✅ No Active Watch'; ?>
+                    <?= $watchCount > 0 ? '<i class="fa-solid fa-circle-exclamation mr-1" aria-hidden="true"></i>Elevated Cluster Activity' : '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>No Active Watch'; ?>
                 </span>
             </div>
         </div>
@@ -375,8 +375,8 @@ $trendsJson = json_encode($trendData);
         
         const isOutbreak = alert.plain_status.includes('Outbreak') || alert.severity === 'Critical';
         const protocolText = isOutbreak 
-            ? '🚨 <strong>Outbreak Escalation Protocol</strong>: Case volume has crossed the +2 Standard Deviation upper epidemic threshold. Recommended action: Active field contact investigation, water/vector sampling in ' + escapeHtml(alert.zone) + ', and heightened syndromic monitoring.'
-            : '🟡 <strong>Active Surveillance Watch Protocol</strong>: Early cluster signal (+1 Standard Deviation above baseline). Recommended action: Intensify sentinel surveillance, verify triage entries, and monitor for additional cases in ' + escapeHtml(alert.zone) + '.';
+            ? '<i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i><strong>Outbreak Escalation Protocol</strong>: Case volume has crossed the +2 Standard Deviation upper epidemic threshold. Recommended action: Active field contact investigation, water/vector sampling in ' + escapeHtml(alert.zone) + ', and heightened syndromic monitoring.'
+            : '<i class="fa-solid fa-circle-exclamation mr-1" aria-hidden="true"></i><strong>Active Surveillance Watch Protocol</strong>: Early cluster signal (+1 Standard Deviation above baseline). Recommended action: Intensify sentinel surveillance, verify triage entries, and monitor for additional cases in ' + escapeHtml(alert.zone) + '.';
 
         const mean12 = Number(alert.mean_12wk ?? 0).toFixed(2);
         const sd12 = Number(alert.sd_12wk ?? 0).toFixed(2);

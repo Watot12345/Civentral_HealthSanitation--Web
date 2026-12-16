@@ -4,7 +4,7 @@
 // UPDATED
 const reportData = {
   executive: {
-    icon: '📊',
+    icon: 'fa-chart-bar',
     label: 'AI Executive Reports',
     items: [
       { name: 'AI Executive Summary', formats: ['PDF'], date: '2026-07-10' },
@@ -14,7 +14,7 @@ const reportData = {
     ]
   },
   sanitation: {
-    icon: '🧹',
+    icon: 'fa-broom',
     label: 'Sanitation Reports',
     items: [
       { name: 'Monthly Permit Statistics', formats: ['PDF'], date: '2026-07-09' },
@@ -23,7 +23,7 @@ const reportData = {
     ]
   },
   wastewater: {
-    icon: '💧',
+    icon: 'fa-droplet',
     label: 'Wastewater Reports',
     items: [
       { name: 'Monthly Sanitation Report', formats: ['PDF'], date: '2026-07-08' },
@@ -33,7 +33,7 @@ const reportData = {
     ]
   },
   healthcenter: {
-    icon: '🏥',
+    icon: 'fa-hospital',
     label: 'Health Center Reports',
     items: [
       { name: 'Daily Patient Report', formats: ['PDF', 'Excel'], date: '2026-07-12' },
@@ -42,28 +42,28 @@ const reportData = {
     ]
   },
   immunization: {
-    icon: '💉',
+    icon: 'fa-syringe',
     label: 'Immunization Reports',
     items: [
       { name: 'Monthly Immunization Report', formats: ['PDF'], date: '2026-07-11' },
     ]
   },
   nutrition: {
-    icon: '🥗',
+    icon: 'fa-apple-whole',
     label: 'Nutrition Status Report',
     items: [
       { name: 'Nutrition Status Report', formats: ['PDF', 'Excel'], date: '2026-07-13' },
     ]
   },
   vaccination: {
-    icon: '🛡️',
+    icon: 'fa-shield-halved',
     label: 'Vaccination Coverage Rate',
     items: [
       { name: 'Vaccination Coverage Rate', formats: ['PDF', 'Excel'], date: '2026-07-15' },
     ]
   },
   surveillance: {
-    icon: '🔬',
+    icon: 'fa-microscope',
     label: 'Surveillance Reports',
     items: [
       { name: 'Weekly Disease Report', formats: ['PDF'], date: '2026-07-09' },
@@ -107,7 +107,7 @@ function renderTabs() {
     const active = key === currentCategory ? 'active' : '';
     html += `
                     <button class="category-tab ${active}" data-category="${key}">
-                        <span class="icon">${data.icon}</span>
+                        <span class="icon"><i class="fa-solid ${data.icon}" aria-hidden="true"></i></span>
                         ${data.label}
                     </button>
                 `;
@@ -129,7 +129,7 @@ function renderReports() {
   if (!data) return;
 
   // Update header
-  categoryIcon.textContent = data.icon;
+  categoryIcon.innerHTML = `<i class="fa-solid ${data.icon}" aria-hidden="true"></i>`;
   categoryLabel.textContent = data.label;
 
   // ── Filter items ──
@@ -192,9 +192,9 @@ function renderReports() {
     html += `
                     <div class="report-card" data-key="${key}">
                         <div class="report-name">
-                            <span class="doc-icon">📄</span>
+                            <span class="doc-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
                             ${item.name}
-                            <span class="report-meta">📅 ${item.date}</span>
+                            <span class="report-meta"><i class="fa-solid fa-calendar-days mr-1" aria-hidden="true"></i>${item.date}</span>
                         </div>
                         <div class="flex items-center gap-3 flex-wrap">
                             <div class="format-group">
@@ -202,7 +202,7 @@ function renderReports() {
                                 ${excelBtn}
                             </div>
                             <button class="download-btn" data-key="${key}" ${downloadEnabled}>
-                                <span>⬇</span> Download
+                                <i class="fa-solid fa-download mr-1" aria-hidden="true"></i> Download
                             </button>
                         </div>
                     </div>

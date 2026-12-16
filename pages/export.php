@@ -14,7 +14,7 @@
         <div class="flex items-center justify-between mb-3 flex-wrap gap-3">
             <div>
                 <h2 id="categoryTitle" class="text-xl font-semibold text-[#176B87] flex items-center gap-2">
-                    <span id="categoryIcon">📊</span>
+                    <span id="categoryIcon"><i class="fa-solid fa-chart-bar" aria-hidden="true"></i></span>
                     <span id="categoryLabel">AI Executive Reports</span>
                 </h2>
                 <p class="text-sm text-slate-500 mt-0.5">
@@ -22,26 +22,26 @@
                 </p>
             </div>
             <button id="selectAllBtn" class="text-xs font-medium px-4 py-2 rounded-full bg-white/70 backdrop-blur-sm border border-[#B4D4FF] text-[#176B87] hover:bg-[#B4D4FF]/20 transition shadow-sm flex items-center gap-1.5">
-                <span>⤵</span> Select All (first format)
+                <i class="fa-solid fa-check-double mr-1" aria-hidden="true"></i> Select All (first format)
             </button>
         </div>
 
         <!-- ─── Filter toolbar ─── -->
         <div class="filter-toolbar">
             <div class="flex items-center gap-2 flex-1 min-w-[160px]">
-                <span class="text-slate-400 text-sm">🔍</span>
+                <span class="text-slate-400 text-sm"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
                 <input type="text" id="searchInput" placeholder="Search reports..." class="flex-1" />
             </div>
             <div class="flex items-center gap-2 flex-wrap">
                 <label>
-                    📅 From
+                    <i class="fa-solid fa-calendar-days mr-1" aria-hidden="true"></i>From
                     <input type="date" id="dateFrom" class="date-input" />
                 </label>
                 <label>
                     To
                     <input type="date" id="dateTo" class="date-input" />
                 </label>
-                <button id="clearFiltersBtn" class="clear-btn">✕ Clear filters</button>
+                <button id="clearFiltersBtn" class="clear-btn"><i class="fa-solid fa-xmark mr-1" aria-hidden="true"></i>Clear filters</button>
             </div>
         </div>
 

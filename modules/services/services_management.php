@@ -226,11 +226,11 @@ $title = 'Service Requests & Maintenance';
         <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-5">
             <?php
             $srCards = [
-                ['icon'=>'fa-clipboard-list','from'=>'from-blue-500','to'=>'to-blue-600','shadow'=>'shadow-blue-200','bg'=>'bg-blue-100','value'=>$totalRequests,    'label'=>'Total Requests',  'tag'=>'📋 All requests','sub'=>"Incl. {$cancelledReqs} cancelled"],
-                ['icon'=>'fa-clock',         'from'=>'from-amber-500','to'=>'to-amber-600','shadow'=>'shadow-amber-200','bg'=>'bg-amber-100','value'=>$pendingRequests, 'label'=>'Pending',         'tag'=>'⏳ Awaiting',     'sub'=>'Needs attention'],
-                ['icon'=>'fa-play',          'from'=>'from-blue-500','to'=>'to-blue-600','shadow'=>'shadow-blue-200','bg'=>'bg-blue-100','value'=>$inProgressReqs,  'label'=>'In Progress',     'tag'=>'🔄 Active',       'sub'=>'Being worked on'],
-                ['icon'=>'fa-check-circle',  'from'=>'from-emerald-500','to'=>'to-emerald-600','shadow'=>'shadow-emerald-200','bg'=>'bg-emerald-100','value'=>$completedReqs, 'label'=>'Completed', 'tag'=>'✅ Done',        'sub'=>'Successfully finished'],
-                ['icon'=>'fa-stopwatch',     'from'=>'from-violet-500','to'=>'to-violet-600','shadow'=>'shadow-violet-200','bg'=>'bg-violet-100','value'=>($avgCompletionDays !== null ? $avgCompletionDays.'d' : '—'), 'label'=>'Avg Completion','tag'=>'⏱ Speed','sub'=>($avgCompletionDays !== null ? ($avgCompletionDays<=3?'Fast response':'Track turnaround') : 'No data yet')],
+                ['icon'=>'fa-clipboard-list','from'=>'from-blue-500','to'=>'to-blue-600','shadow'=>'shadow-blue-200','bg'=>'bg-blue-100','value'=>$totalRequests,    'label'=>'Total Requests',  'tag'=>'<i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All requests','sub'=>"Incl. {$cancelledReqs} cancelled"],
+                ['icon'=>'fa-clock',         'from'=>'from-amber-500','to'=>'to-amber-600','shadow'=>'shadow-amber-200','bg'=>'bg-amber-100','value'=>$pendingRequests, 'label'=>'Pending',         'tag'=>'<i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting',     'sub'=>'Needs attention'],
+                ['icon'=>'fa-play',          'from'=>'from-blue-500','to'=>'to-blue-600','shadow'=>'shadow-blue-200','bg'=>'bg-blue-100','value'=>$inProgressReqs,  'label'=>'In Progress',     'tag'=>'<i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>Active',       'sub'=>'Being worked on'],
+                ['icon'=>'fa-check-circle',  'from'=>'from-emerald-500','to'=>'to-emerald-600','shadow'=>'shadow-emerald-200','bg'=>'bg-emerald-100','value'=>$completedReqs, 'label'=>'Completed', 'tag'=>'<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Done',        'sub'=>'Successfully finished'],
+                ['icon'=>'fa-stopwatch',     'from'=>'from-violet-500','to'=>'to-violet-600','shadow'=>'shadow-violet-200','bg'=>'bg-violet-100','value'=>($avgCompletionDays !== null ? $avgCompletionDays.'d' : '—'), 'label'=>'Avg Completion','tag'=>'<i class="fa-solid fa-stopwatch mr-1" aria-hidden="true"></i>Speed','sub'=>($avgCompletionDays !== null ? ($avgCompletionDays<=3?'Fast response':'Track turnaround') : 'No data yet')],
             ];
             foreach ($srCards as $card): ?>
             <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
@@ -436,11 +436,11 @@ $title = 'Service Requests & Maintenance';
         <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-5">
             <?php
             $mCards = [
-                ['icon'=>'fa-tools',        'from'=>'from-blue-500',   'to'=>'to-blue-600',    'shadow'=>'shadow-blue-200',    'bg'=>'bg-blue-100',    'value'=>$totalServices,    'label'=>'Total Services','tag'=>'🔧 All services','sub'=>"Incl. {$completedServices} completed"],
-                ['icon'=>'fa-calendar-check','from'=>'from-blue-500',   'to'=>'to-blue-600',    'shadow'=>'shadow-blue-200',    'bg'=>'bg-blue-100',    'value'=>$scheduledServices, 'label'=>'Scheduled',     'tag'=>'📅 Upcoming',     'sub'=>'Awaiting execution'],
-                ['icon'=>'fa-spinner',       'from'=>'from-amber-500',  'to'=>'to-amber-600',   'shadow'=>'shadow-amber-200',   'bg'=>'bg-amber-100',   'value'=>$inProgressSvcs,   'label'=>'In Progress',   'tag'=>'🔄 Active',       'sub'=>'Being worked on'],
-                ['icon'=>'fa-check-circle',  'from'=>'from-emerald-500','to'=>'to-emerald-600', 'shadow'=>'shadow-emerald-200', 'bg'=>'bg-emerald-100', 'value'=>$completedServices, 'label'=>'Completed',     'tag'=>'✅ Done',         'sub'=>'Successfully finished'],
-                ['icon'=>'fa-peso-sign',     'from'=>'from-teal-500',   'to'=>'to-teal-600',    'shadow'=>'shadow-teal-200',    'bg'=>'bg-teal-100',    'value'=>'₱'.number_format($totalRevenue,0), 'label'=>'Total Revenue','tag'=>'💰 Collected','sub'=>"From {$completedServices} services"],
+                ['icon'=>'fa-tools',        'from'=>'from-blue-500',   'to'=>'to-blue-600',    'shadow'=>'shadow-blue-200',    'bg'=>'bg-blue-100',    'value'=>$totalServices,    'label'=>'Total Services','tag'=>'<i class="fa-solid fa-wrench mr-1" aria-hidden="true"></i>All services','sub'=>"Incl. {$completedServices} completed"],
+                ['icon'=>'fa-calendar-check','from'=>'from-blue-500',   'to'=>'to-blue-600',    'shadow'=>'shadow-blue-200',    'bg'=>'bg-blue-100',    'value'=>$scheduledServices, 'label'=>'Scheduled',     'tag'=>'<i class="fa-solid fa-calendar-days mr-1" aria-hidden="true"></i>Upcoming',     'sub'=>'Awaiting execution'],
+                ['icon'=>'fa-spinner',       'from'=>'from-amber-500',  'to'=>'to-amber-600',   'shadow'=>'shadow-amber-200',   'bg'=>'bg-amber-100',   'value'=>$inProgressSvcs,   'label'=>'In Progress',   'tag'=>'<i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>Active',       'sub'=>'Being worked on'],
+                ['icon'=>'fa-check-circle',  'from'=>'from-emerald-500','to'=>'to-emerald-600', 'shadow'=>'shadow-emerald-200', 'bg'=>'bg-emerald-100', 'value'=>$completedServices, 'label'=>'Completed',     'tag'=>'<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Done',         'sub'=>'Successfully finished'],
+                ['icon'=>'fa-peso-sign',     'from'=>'from-teal-500',   'to'=>'to-teal-600',    'shadow'=>'shadow-teal-200',    'bg'=>'bg-teal-100',    'value'=>'₱'.number_format($totalRevenue,0), 'label'=>'Total Revenue','tag'=>'<i class="fa-solid fa-coins mr-1" aria-hidden="true"></i>Collected','sub'=>"From {$completedServices} services"],
             ];
             foreach ($mCards as $card): ?>
             <div class="relative overflow-hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-lg transition group">
@@ -480,7 +480,7 @@ $title = 'Service Requests & Maintenance';
                     <span class="w-2 h-2 rounded-full <?php echo $dot; ?>"></span>
                     <span class="text-xs font-medium text-slate-700"><?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?></span>
                     <span class="text-[10px] px-2 py-0.5 rounded-full <?php echo $badge; ?>">
-                        <?php echo ucfirst($sp['specialization'] ?? 'General'); ?> &bull; ★<?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>
+                        <?php echo ucfirst($sp['specialization'] ?? 'General'); ?> &bull; <i class="fa-solid fa-star mr-0.5 text-amber-500" aria-hidden="true"></i><?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>
                     </span>
                 </div>
                 <?php endforeach; ?>
@@ -781,7 +781,7 @@ $title = 'Service Requests & Maintenance';
                             <option value="<?php echo htmlspecialchars($sp['provider_id'], ENT_QUOTES, 'UTF-8'); ?>"
                                     data-name="<?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?>">
                                 <?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?>
-                                (<?php echo ucfirst($sp['specialization']); ?> &bull; ★<?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>)
+                                (<?php echo ucfirst($sp['specialization']); ?> &bull; Rating <?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>

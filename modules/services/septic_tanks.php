@@ -101,7 +101,7 @@ $title = 'Septic Tank Registry';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">🪣 All tanks</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-database mr-1" aria-hidden="true"></i>All tanks</span>
                     <span class="text-[10px] text-slate-400"><?php echo $goodStatus; ?> in good condition</span>
                 </div>
             </div>
@@ -121,7 +121,7 @@ $title = 'Septic Tank Registry';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Healthy</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Healthy</span>
                     <span class="text-[10px] text-slate-400">No issues detected</span>
                 </div>
             </div>
@@ -141,7 +141,7 @@ $title = 'Septic Tank Registry';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">🔧 Attention</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-wrench mr-1" aria-hidden="true"></i>Attention</span>
                     <span class="text-[10px] text-slate-400">Action required</span>
                 </div>
             </div>
@@ -161,7 +161,7 @@ $title = 'Septic Tank Registry';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Urgent</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Urgent</span>
                     <span class="text-[10px] text-slate-400">Immediate response</span>
                 </div>
             </div>
@@ -1143,7 +1143,7 @@ $title = 'Septic Tank Registry';
                         </p>
                     </div>
                     <div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border">
-                        <h5 class="text-sm font-bold text-slate-700 mb-2">🔄 Maintenance History</h5>
+                        <h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>Maintenance History</h5>
                         <div class="space-y-2">${historyHtml || '<p class="text-xs text-slate-400">No history available</p>'}</div>
                     </div>
                     <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">

@@ -166,8 +166,8 @@ document.addEventListener('keydown', function(e) {
 // ============================================================
 // Add visual shortcut indicator in console
 // ============================================================
-console.log('✅ Data Masking System loaded.');
-console.log('📌 Press Ctrl+Shift+D to toggle data masking');
+console.log('Data Masking System loaded.');
+console.log('Press Ctrl+Shift+D to toggle data masking');
 
 document.addEventListener('DOMContentLoaded',function(){
     applyMasking();

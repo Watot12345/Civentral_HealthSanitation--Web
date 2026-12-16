@@ -133,7 +133,7 @@ $title = 'System Logs';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📊 All records</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-chart-column mr-1" aria-hidden="true"></i>All records</span>
                     <span class="text-[10px] text-slate-400">Last 30 days</span>
                 </div>
             </div>
@@ -153,7 +153,7 @@ $title = 'System Logs';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-bold">⚠️ Urgent</span>
+                    <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Urgent</span>
                     <span class="text-[10px] text-slate-400"><?php echo $openErrors; ?> Open</span>
                 </div>
             </div>
@@ -173,7 +173,7 @@ $title = 'System Logs';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">🔧 Needs Fix</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-wrench mr-1" aria-hidden="true"></i>Needs Fix</span>
                     <span class="text-[10px] text-slate-400">Unresolved</span>
                 </div>
             </div>
@@ -193,7 +193,7 @@ $title = 'System Logs';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold">🔍 Tracked</span>
+                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-magnifying-glass mr-1" aria-hidden="true"></i>Tracked</span>
                     <span class="text-[10px] text-slate-400">System changes</span>
                 </div>
             </div>
@@ -751,7 +751,7 @@ $title = 'System Logs';
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Running...';
         }
-        showToast('⚡ Executing background job: ' + jobKey + '...', 'info');
+        showToast('Executing background job: ' + jobKey + '...', 'info');
 
         fetch('../api/scheduler/run.php?job=' + encodeURIComponent(jobKey), {
             method: 'POST',
@@ -763,17 +763,17 @@ $title = 'System Logs';
         .then(res => res.json())
         .then(data => {
             if (data.success || data.status === 'success') {
-                showToast('✅ Background processing finished (' + (data.duration_ms || 0) + 'ms)', 'success');
+                showToast('Background processing finished (' + (data.duration_ms || 0) + 'ms)', 'success');
                 setTimeout(() => {
                     window.location.href = window.location.pathname + '?tab=scheduler';
                 }, 800);
             } else {
-                showToast('⚠️ Scheduler issue: ' + (data.message || data.error_message || 'Check logs'), 'warning');
+                showToast('Scheduler issue: ' + (data.message || data.error_message || 'Check logs'), 'warning');
             }
         })
         .catch(err => {
             console.error(err);
-            showToast('❌ Failed to trigger scheduler endpoint', 'danger');
+            showToast('Failed to trigger scheduler endpoint', 'danger');
         })
         .finally(() => {
             if (btn) {
@@ -797,16 +797,16 @@ $title = 'System Logs';
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                showToast('🧹 ' + data.message, 'info');
+                showToast(data.message, 'info');
                 setTimeout(() => {
                     window.location.href = window.location.pathname + '?tab=scheduler';
                 }, 600);
             } else {
-                showToast('⚠️ ' + data.message, 'danger');
+                showToast(data.message, 'danger');
             }
         })
         .catch(err => {
-            showToast('❌ Error clearing scheduler logs', 'danger');
+            showToast('Error clearing scheduler logs', 'danger');
             console.error(err);
         });
     }
@@ -1021,7 +1021,7 @@ $title = 'System Logs';
     // ============================================================
     function resolveError(errorId) {
         if (confirm('Mark error ' + errorId + ' as resolved?')) {
-            showToast('✅ Error ' + errorId + ' resolved!', 'success');
+            showToast('Error ' + errorId + ' resolved!', 'success');
         }
     }
 
@@ -1029,9 +1029,9 @@ $title = 'System Logs';
     // EXPORT LOGS
     // ============================================================
     function exportLogs() {
-        showToast('📄 Exporting logs...', 'info');
+        showToast('Exporting logs...', 'info');
         setTimeout(() => {
-            showToast('✅ Logs exported successfully!', 'success');
+            showToast('Logs exported successfully!', 'success');
         }, 1500);
     }
 
@@ -1039,9 +1039,9 @@ $title = 'System Logs';
     // REFRESH DATA
     // ============================================================
     function refreshData() {
-        showToast('🔄 Refreshing logs...', 'info');
+        showToast('Refreshing logs...', 'info');
         setTimeout(() => {
-            showToast('✅ Logs refreshed!', 'success');
+            showToast('Logs refreshed!', 'success');
         }, 1000);
     }
 
@@ -1145,13 +1145,13 @@ $title = 'System Logs';
                         </tr>
                     `;
                 }
-                showToast('🧹 ' + data.message, 'success');
+                showToast(data.message, 'success');
             } else {
-                showToast('⚠️ ' + data.message, 'danger');
+                showToast(data.message, 'danger');
             }
         })
         .catch(err => {
-            showToast('❌ Error clearing logs', 'danger');
+            showToast('Error clearing logs', 'danger');
             console.error(err);
         });
     }

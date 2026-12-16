@@ -436,7 +436,7 @@
 
         /* Add section labels before each tab for print clarity */
         #tabChart::before {
-            content: '📊 Chart View';
+            content: 'Chart View';
             display: block;
             font-size: 14pt;
             font-weight: bold;
@@ -446,7 +446,7 @@
             padding-bottom: 6px;
         }
         #tabTable::before {
-            content: '📋 Table View';
+            content: 'Table View';
             display: block;
             font-size: 14pt;
             font-weight: bold;
@@ -456,7 +456,7 @@
             padding-bottom: 6px;
         }
         #tabSummary::before {
-            content: '🤖 AI Summary';
+            content: 'AI Summary';
             display: block;
             font-size: 14pt;
             font-weight: bold;

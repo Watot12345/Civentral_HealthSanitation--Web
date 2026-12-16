@@ -1083,7 +1083,7 @@ $title = 'Vaccination Tracking';
                                 <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Advisory DSS</span>
                             </h4>
                             <span id="assessResultBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                ✓ Eligible for Vaccination
+                                <i class="fa-solid fa-check mr-1" aria-hidden="true"></i>Eligible for Vaccination
                             </span>
                         </div>
                         <p id="aiAdvisoryText" class="text-xs text-teal-800 mt-1.5 leading-relaxed font-medium">

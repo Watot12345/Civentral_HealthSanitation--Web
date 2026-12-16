@@ -245,7 +245,7 @@ requireDepartmentAccess('health center services');
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span id="kpiBadge1" class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">💊 All prescriptions</span>
+                    <span id="kpiBadge1" class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-pills mr-1" aria-hidden="true"></i>All prescriptions</span>
                     <span class="text-[10px] text-slate-400" id="totalDispensed">- dispensed</span>
                 </div>
             </div>
@@ -265,7 +265,7 @@ requireDepartmentAccess('health center services');
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span id="kpiBadge2" class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Filled</span>
+                    <span id="kpiBadge2" class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Filled</span>
                     <span class="text-[10px] text-slate-400" id="kpiSubtext2">Successfully dispensed</span>
                 </div>
             </div>
@@ -285,7 +285,7 @@ requireDepartmentAccess('health center services');
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span id="kpiBadge3" class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                    <span id="kpiBadge3" class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                     <span class="text-[10px] text-slate-400" id="kpiSubtext3">Ready for dispensing</span>
                 </div>
             </div>
@@ -305,7 +305,7 @@ requireDepartmentAccess('health center services');
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span id="kpiBadge4" class="px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full text-[10px] font-bold">🧪 Items</span>
+                    <span id="kpiBadge4" class="px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-flask mr-1" aria-hidden="true"></i>Items</span>
                     <span class="text-[10px] text-slate-400" id="kpiSubtext4">Across all prescriptions</span>
                 </div>
             </div>
@@ -930,7 +930,7 @@ requireDepartmentAccess('health center services');
             }
 
             if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                ModalSystem.toast.info('New prescription form pre-filled for patient.', { title: '💊 Electronic Prescription' });
+                ModalSystem.toast.info('New prescription form pre-filled for patient.', { title: 'Electronic Prescription' });
             }
         }, 350);
     }
@@ -1661,7 +1661,7 @@ requireDepartmentAccess('health center services');
             if (totalPrescriptionsEl) totalPrescriptionsEl.textContent = total;
             if (kpiLabel1El) kpiLabel1El.textContent = 'Total Prescriptions';
             if (kpiBadge1El) {
-                kpiBadge1El.textContent = '💊 All prescriptions';
+                kpiBadge1El.innerHTML = '<i class="fa-solid fa-pills mr-1" aria-hidden="true"></i>All prescriptions';
                 kpiBadge1El.className = 'px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold';
             }
             if (totalDispensedEl) totalDispensedEl.textContent = `${dispensed} dispensed`;
@@ -1677,7 +1677,7 @@ requireDepartmentAccess('health center services');
             if (dispensedCountEl) dispensedCountEl.textContent = dispensed;
             if (kpiLabel2El) kpiLabel2El.textContent = 'Dispensed';
             if (kpiBadge2El) {
-                kpiBadge2El.textContent = '✅ Filled';
+                kpiBadge2El.innerHTML = '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Filled';
                 kpiBadge2El.className = 'px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold';
             }
             if (kpiSubtext2El) kpiSubtext2El.textContent = 'Successfully dispensed';
@@ -1693,7 +1693,7 @@ requireDepartmentAccess('health center services');
             if (pendingCountEl) pendingCountEl.textContent = pending;
             if (kpiLabel3El) kpiLabel3El.textContent = 'Pending';
             if (kpiBadge3El) {
-                kpiBadge3El.textContent = '⏳ Awaiting';
+                kpiBadge3El.innerHTML = '<i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting';
                 kpiBadge3El.className = 'px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold';
             }
             if (kpiSubtext3El) kpiSubtext3El.textContent = 'Ready for dispensing';
@@ -1709,7 +1709,7 @@ requireDepartmentAccess('health center services');
             if (totalMedicationsEl) totalMedicationsEl.textContent = totalMeds;
             if (kpiLabel4El) kpiLabel4El.textContent = 'Total Medications';
             if (kpiBadge4El) {
-                kpiBadge4El.textContent = '🧪 Items';
+                kpiBadge4El.innerHTML = '<i class="fa-solid fa-flask mr-1" aria-hidden="true"></i>Items';
                 kpiBadge4El.className = 'px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full text-[10px] font-bold';
             }
             if (kpiSubtext4El) kpiSubtext4El.textContent = 'Across all prescriptions';
@@ -2189,7 +2189,7 @@ requireDepartmentAccess('health center services');
             if (totalPrescriptionsEl) totalPrescriptionsEl.textContent = total;
             if (kpiLabel1El) kpiLabel1El.textContent = 'Total Medicines';
             if (kpiBadge1El) {
-                kpiBadge1El.textContent = '📦 Formulary';
+                kpiBadge1El.innerHTML = '<i class="fa-solid fa-box mr-1" aria-hidden="true"></i>Formulary';
                 kpiBadge1El.className = 'px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold';
             }
             if (totalDispensedEl) totalDispensedEl.textContent = `${inStock} in stock`;
@@ -2205,7 +2205,7 @@ requireDepartmentAccess('health center services');
             if (dispensedCountEl) dispensedCountEl.textContent = inStock;
             if (kpiLabel2El) kpiLabel2El.textContent = 'In Stock (>50)';
             if (kpiBadge2El) {
-                kpiBadge2El.textContent = '✅ Available';
+                kpiBadge2El.innerHTML = '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Available';
                 kpiBadge2El.className = 'px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold';
             }
             if (kpiSubtext2El) kpiSubtext2El.textContent = 'Adequate inventory';
@@ -2221,7 +2221,7 @@ requireDepartmentAccess('health center services');
             if (pendingCountEl) pendingCountEl.textContent = lowStock + (outOfStock > 0 ? ` (${outOfStock} out)` : '');
             if (kpiLabel3El) kpiLabel3El.textContent = 'Low Stock (≤50)';
             if (kpiBadge3El) {
-                kpiBadge3El.textContent = '⚠️ Reorder';
+                kpiBadge3El.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Reorder';
                 kpiBadge3El.className = 'px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold';
             }
             if (kpiSubtext3El) kpiSubtext3El.textContent = `${lowStock} low, ${outOfStock} out of stock`;
@@ -2237,7 +2237,7 @@ requireDepartmentAccess('health center services');
             if (totalMedicationsEl) totalMedicationsEl.textContent = totalExpiring;
             if (kpiLabel4El) kpiLabel4El.textContent = 'Expiring / Expired';
             if (kpiBadge4El) {
-                kpiBadge4El.textContent = '📅 Expiry Alert';
+                kpiBadge4El.innerHTML = '<i class="fa-solid fa-calendar-xmark mr-1" aria-hidden="true"></i>Expiry Alert';
                 kpiBadge4El.className = 'px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold';
             }
             if (kpiSubtext4El) kpiSubtext4El.textContent = `${expired} expired, ${expiringSoon} soon`;
@@ -2483,12 +2483,12 @@ requireDepartmentAccess('health center services');
                         </div>` : ''}
                     </div>
                     <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
-                        <h5 class="text-sm font-bold text-slate-700 mb-2">💊 Medications (${medications.length})</h5>
+                        <h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-pills mr-1" aria-hidden="true"></i>Medications (${medications.length})</h5>
                         <div class="space-y-2">${medsHtml}</div>
                     </div>
                     ${p.notes ? `
                     <div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border">
-                        <h5 class="text-sm font-bold text-slate-700 mb-2">📋 Notes</h5>
+                        <h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>Notes</h5>
                         <p class="text-sm text-slate-800">${escapeHtml(p.notes)}</p>
                     </div>` : ''}
                     <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">

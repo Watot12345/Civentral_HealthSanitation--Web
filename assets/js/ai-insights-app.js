@@ -449,13 +449,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const tooltip = document.getElementById('staffTooltip') || createStaffTooltip();
         if (!tooltip) return;
         const rect = event.currentTarget.getBoundingClientRect();
-        const status = score >= 85 ? '✅ Exceeds expectations' : score >= 80 ? '✅ Meets expectations' : '⚠️ Needs improvement';
+        const status = score >= 85
+            ? '<i class="fa-solid fa-circle-check text-emerald-600 mr-1" aria-hidden="true"></i>Exceeds expectations'
+            : score >= 80
+                ? '<i class="fa-solid fa-circle-check text-emerald-600 mr-1" aria-hidden="true"></i>Meets expectations'
+                : '<i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1" aria-hidden="true"></i>Needs improvement';
         const roleRow = role
             ? `<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:11px;border-bottom:1px solid #f4f4f5;"><span style="color:#71717a;">Role</span><span style="font-weight:700;color:#18181b;text-align:right;max-width:150px;">${role}${isLeadership ? ' · Head/Coordinator' : ''}</span></div>`
             : '';
 
         tooltip.innerHTML = `
-        <div style="font-weight:700;font-size:13px;color:#18181b;margin-bottom:10px;letter-spacing:-0.01em;">${name}${isLeadership ? ' <span style="color:#d97706;">★</span>' : ''}</div>
+        <div style="font-weight:700;font-size:13px;color:#18181b;margin-bottom:10px;letter-spacing:-0.01em;">${name}${isLeadership ? ' <span style="color:#d97706;"><i class="fa-solid fa-star" aria-hidden="true"></i></span>' : ''}</div>
         ${roleRow}
         <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:11px;border-bottom:1px solid #f4f4f5;"><span style="color:#71717a;">Overall Score</span><span style="font-weight:700;color:#18181b;">${score}%</span></div>
         <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:11px;border-bottom:1px solid #f4f4f5;"><span style="color:#71717a;">Cases Handled</span><span style="font-weight:700;color:#18181b;">${cases}</span></div>
@@ -595,7 +599,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var isBaseline = (dataPointIndex === 0);
                 var badgeTag = isBaseline
                     ? '<span class="ml-1.5 px-2 py-0.5 bg-zinc-100 text-zinc-700 text-[10px] font-bold rounded-full border border-zinc-200">Current Baseline</span>'
-                    : '<span class="ml-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full border border-emerald-200">★ AI PROJECTION</span>';
+                    : '<span class="ml-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded-full border border-emerald-200"><i class="fa-solid fa-star mr-1" aria-hidden="true"></i>AI PROJECTION</span>';
 
                 var html = '<div class="p-3 bg-white/95 backdrop-blur-md rounded-xl border border-zinc-200 shadow-xl min-w-[220px] text-xs font-sans">';
                 html += '<div class="font-bold text-zinc-900 border-b border-zinc-100 pb-2 mb-2 flex items-center justify-between"><span>' + category + '</span>' + badgeTag + '</div>';
@@ -981,7 +985,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var val = isProjected ? m.projected_share : m.share;
             var isLow = (m.confidence === 'low');
             var cardBorder = (isProjected && isLow) ? 'border-dashed border-amber-300 bg-amber-50/40 p-1.5 rounded-lg' : '';
-            var badgeHtml = (isProjected && isLow) ? '<span title="Limited historical data (<15 logs). Projection is estimated." class="ml-1 text-[9px] px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-200 rounded font-bold">⚠️ Low Data</span>' : '';
+            var badgeHtml = (isProjected && isLow) ? '<span title="Limited historical data (<15 logs). Projection is estimated." class="ml-1 text-[9px] px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-200 rounded font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Low Data</span>' : '';
 
             return '<div class="flex items-center justify-between text-xs font-semibold ' + cardBorder + '">' +
                 '<span class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full" style="background:' + m.color + '"></span> ' + m.label + badgeHtml + '</span>' +
@@ -1109,7 +1113,7 @@ document.addEventListener('DOMContentLoaded', function () {
             },
             grid: { borderColor: '#f4f4f5', strokeDashArray: 3 },
             xaxis: {
-                categories: data.map(function (d) { return (d.is_leadership ? '★ ' : '') + d.name; }),
+                categories: data.map(function (d) { return d.name; }),
                 labels: { style: { colors: '#a1a1aa', fontSize: '11px', fontWeight: '500' } },
                 max: 100,
                 axisBorder: { show: false },

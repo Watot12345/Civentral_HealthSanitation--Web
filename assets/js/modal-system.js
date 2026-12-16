@@ -387,7 +387,7 @@ const ModalSystem = (function() {
         // Override close to clean up
         const originalClose = close;
         
-        console.log('✅ Form validation initialized for modal:', modalId);
+        console.log('Form validation initialized for modal:', modalId);
         
         return validationInstances[modalId];
     }
@@ -810,4 +810,4 @@ const ModalSystem = (function() {
     };
 })();
 
-console.log('✅ ModalSystem loaded with validation support.');
+console.log('ModalSystem loaded with validation support.');

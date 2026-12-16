@@ -221,7 +221,7 @@ $title = 'Documents';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📄 All documents</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-file-lines mr-1" aria-hidden="true"></i>All documents</span>
                     <span class="text-[10px] text-slate-400"><?php echo $stats['verified']; ?> verified</span>
                 </div>
             </div>
@@ -241,7 +241,7 @@ $title = 'Documents';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Approved</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Approved</span>
                     <span class="text-[10px] text-slate-400">Authenticated</span>
                 </div>
             </div>
@@ -261,7 +261,7 @@ $title = 'Documents';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                     <span class="text-[10px] text-slate-400">Needs review</span>
                 </div>
             </div>
@@ -281,7 +281,7 @@ $title = 'Documents';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">📅 Overdue</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-xmark mr-1" aria-hidden="true"></i>Overdue</span>
                     <span class="text-[10px] text-slate-400">Needs renewal</span>
                 </div>
             </div>
@@ -301,7 +301,7 @@ $title = 'Documents';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-brand-light text-brand-dark rounded-full text-[10px] font-bold">📱 Generated</span>
+                    <span class="px-2 py-0.5 bg-brand-light text-brand-dark rounded-full text-[10px] font-bold"><i class="fa-solid fa-qrcode mr-1" aria-hidden="true"></i>Generated</span>
                     <span class="text-[10px] text-slate-400">Digital verification</span>
                 </div>
             </div>
@@ -318,7 +318,7 @@ $title = 'Documents';
                 </div>
                 <div>
                     <p class="text-sm font-semibold text-amber-700">
-                        ⏰ <span class="font-bold"><?php echo $expiringCount; ?></span> document(s) expiring within <?php echo EXPIRY_WARNING_DAYS; ?> days
+                        <i class="fa-solid fa-clock mr-1" aria-hidden="true"></i><span class="font-bold"><?php echo $expiringCount; ?></span> document(s) expiring within <?php echo EXPIRY_WARNING_DAYS; ?> days
                     </p>
                     <div class="flex flex-wrap gap-2 mt-1">
                         <?php foreach (array_slice($expiringDocuments, 0, 3) as $doc): ?>

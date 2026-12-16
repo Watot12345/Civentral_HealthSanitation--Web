@@ -356,7 +356,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
             </div>
             <div class="mt-3 flex items-center gap-2">
                 <span class="px-2 py-0.5 <?= count($clusterOverlays) > 0 ? 'bg-red-100 text-red-800' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'; ?> rounded-full text-[10px] font-bold">
-                    <?= count($clusterOverlays) > 0 ? '🚨 Active Outbreak Threshold' : '✅ Baseline Clear'; ?>
+                    <?= count($clusterOverlays) > 0 ? '<i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Active Outbreak Threshold' : '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Baseline Clear'; ?>
                 </span>
             </div>
         </div>
@@ -1162,8 +1162,13 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
             }
         });
 
-        // Setup Interactive Tooltips
-        const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: false, maxWidth: '290px' });
+        // Setup Interactive Hover-Only Tooltips (auto-dismiss on mouseleave, no close X button)
+        const popup = new maplibregl.Popup({
+            closeButton: false,
+            closeOnClick: false,
+            maxWidth: '290px',
+            className: 'pointer-events-none'
+        });
 
         // Tooltip for Outbreak Clusters
         map.on('mouseenter', 'layer-clusters-halo', (e) => {
@@ -1172,7 +1177,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
             popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`
                 <div class="p-3 bg-white space-y-1.5 border-l-4 border-red-500">
                     <div class="font-black text-red-600 text-xs flex items-center justify-between">
-                        <span>🚨 ${escapeHtml(c.disease)} Outbreak</span>
+                        <span><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>${escapeHtml(c.disease)} Outbreak</span>
                         <span class="text-[10px] bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-bold">${escapeHtml(c.risk_level || 'High')}</span>
                     </div>
                     <div class="text-[11px] text-slate-700 font-semibold">
@@ -1188,6 +1193,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
 
         map.on('mouseleave', 'layer-clusters-halo', () => {
             map.getCanvas().style.cursor = '';
+            popup.remove();
         });
 
         // Tooltip for Attack Rate Buffers
@@ -1214,6 +1220,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
 
         map.on('mouseleave', 'layer-buffers', () => {
             map.getCanvas().style.cursor = '';
+            popup.remove();
         });
 
         // Tooltip for Individual Cases
@@ -1240,6 +1247,7 @@ $title = 'Geospatial Disease Surveillance & Outbreak Clustering';
 
         map.on('mouseleave', 'layer-points', () => {
             map.getCanvas().style.cursor = '';
+            popup.remove();
         });
 
         map.on('click', 'layer-points', (e) => {

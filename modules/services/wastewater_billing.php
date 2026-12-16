@@ -278,7 +278,7 @@ $title = 'Wastewater Billing';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All invoices</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All invoices</span>
                     <span class="text-[10px] text-slate-400">Including <?php echo $totalPaid; ?> paid</span>
                 </div>
             </div>
@@ -298,7 +298,7 @@ $title = 'Wastewater Billing';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Completed</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Completed</span>
                     <span class="text-[10px] text-slate-400">Payment confirmed</span>
                 </div>
             </div>
@@ -318,7 +318,7 @@ $title = 'Wastewater Billing';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                     <span class="text-[10px] text-slate-400">Payment processing</span>
                 </div>
             </div>
@@ -338,7 +338,7 @@ $title = 'Wastewater Billing';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Urgent</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Urgent</span>
                     <span class="text-[10px] text-slate-400">Immediate action</span>
                 </div>
             </div>
@@ -358,7 +358,7 @@ $title = 'Wastewater Billing';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">💰 Collected</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-coins mr-1" aria-hidden="true"></i>Collected</span>
                     <span class="text-[10px] text-slate-400">From <?php echo $totalPaid; ?> invoices</span>
                 </div>
             </div>
@@ -1727,7 +1727,7 @@ $title = 'Wastewater Billing';
                 }
             };
 
-            // 🛡️ Duplication Guard Check
+            // Duplication Guard Check
             const duplicate = checkDuplicateInvoice();
             if (duplicate) {
                 ModalSystem.confirm(

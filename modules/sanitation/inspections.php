@@ -102,7 +102,7 @@ try {
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All inspections</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All inspections</span>
                     <span class="text-[10px] text-slate-400"><span id="statTotalCompletedInline">—</span> completed</span>
                 </div>
             </div>
@@ -121,7 +121,7 @@ try {
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📅 Upcoming</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-days mr-1" aria-hidden="true"></i>Upcoming</span>
                     <span class="text-[10px] text-slate-400">Awaiting conduct</span>
                 </div>
             </div>
@@ -140,7 +140,7 @@ try {
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Done</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Done</span>
                     <span class="text-[10px] text-slate-400">Successfully finished</span>
                 </div>
             </div>
@@ -159,7 +159,7 @@ try {
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">🔄 Pending</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>Pending</span>
                     <span class="text-[10px] text-slate-400">Needs re-inspection</span>
                 </div>
             </div>
@@ -178,7 +178,7 @@ try {
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">🚨 Violations</span>
+                    <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Violations</span>
                     <span class="text-[10px] text-slate-400">Immediate action</span>
                 </div>
             </div>
@@ -672,10 +672,10 @@ try {
                 <!-- Quick Suggestions Pills -->
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
                     <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mr-1">Quick pick:</span>
-                    <button type="button" onclick="applyCriterionSuggestion('Swimming Pool Hygiene & Chlorination', 'Water clarity, active chlorine levels, daily log compliance, filtration system.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition">🏊 Swimming Pool</button>
-                    <button type="button" onclick="applyCriterionSuggestion('Hazardous Chemical & Solvent Storage', 'Proper labeling, SDS binders, secondary containment, and restricted staff access.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition">⚠️ Chemical Storage</button>
-                    <button type="button" onclick="applyCriterionSuggestion('Grease Trap & Siphon Maintenance', 'Functional baffle filter, no fats/oil overflow into municipal sewage.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition">🛢️ Grease Trap</button>
-                    <button type="button" onclick="applyCriterionSuggestion('Vector & Rodent Control Proofing', 'Screened windows, pest bait stations, absence of rodent droppings or burrows.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition">🐀 Vector Control</button>
+                    <button type="button" onclick="applyCriterionSuggestion('Swimming Pool Hygiene & Chlorination', 'Water clarity, active chlorine levels, daily log compliance, filtration system.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition"><i class="fa-solid fa-water-ladder mr-1" aria-hidden="true"></i>Swimming Pool</button>
+                    <button type="button" onclick="applyCriterionSuggestion('Hazardous Chemical & Solvent Storage', 'Proper labeling, SDS binders, secondary containment, and restricted staff access.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Chemical Storage</button>
+                    <button type="button" onclick="applyCriterionSuggestion('Grease Trap & Siphon Maintenance', 'Functional baffle filter, no fats/oil overflow into municipal sewage.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition"><i class="fa-solid fa-oil-can mr-1" aria-hidden="true"></i>Grease Trap</button>
+                    <button type="button" onclick="applyCriterionSuggestion('Vector & Rodent Control Proofing', 'Screened windows, pest bait stations, absence of rodent droppings or burrows.')" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition"><i class="fa-solid fa-bug mr-1" aria-hidden="true"></i>Vector Control</button>
                 </div>
             </div>
 
@@ -1720,7 +1720,7 @@ function setupRealtimeInspectionSync() {
     let syncTimer = null;
     const onRealtimeUpdate = (e) => {
         const detail = e.detail || {};
-        console.log('⚡ Realtime Inspection sync triggered:', detail);
+        console.log('Realtime Inspection sync triggered:', detail);
         clearTimeout(syncTimer);
         syncTimer = setTimeout(() => {
             loadStats();

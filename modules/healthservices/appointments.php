@@ -201,6 +201,13 @@ try {
             $appStatus = 'completed';
         }
 
+        $resolvedCitizenUserId = null;
+        if (!empty($a['citizen_user_id']) && is_numeric($a['citizen_user_id']) && (int)$a['citizen_user_id'] > 0) {
+            $resolvedCitizenUserId = (int)$a['citizen_user_id'];
+        } elseif (isset($patient) && is_array($patient) && !empty($patient['citizen_user_id']) && is_numeric($patient['citizen_user_id']) && (int)$patient['citizen_user_id'] > 0) {
+            $resolvedCitizenUserId = (int)$patient['citizen_user_id'];
+        }
+
         $appointments[] = [
             'id' => (int)($a['id'] ?? 0),
             'appointment_id' => $a['appointment_id'] ?? '',
@@ -221,7 +228,9 @@ try {
             'notes' => $a['notes'] ?? '',
             'reminder_sent' => (bool)($a['reminder_sent'] ?? false),
             'created_at' => $a['created_at'] ?? '',
-            'source' => $a['source'] ?? 'patient_management'
+            'source' => $a['source'] ?? 'patient_management',
+            'citizen_user_id' => $resolvedCitizenUserId,
+            'is_verified_citizen' => $resolvedCitizenUserId !== null
         ];
     }
 } catch (Throwable $e) {
@@ -499,7 +508,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">🩺 Served & Consulted</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-stethoscope mr-1" aria-hidden="true"></i>Served & Consulted</span>
                     <span class="text-[10px] text-slate-400"><?php echo $doctorServedToday; ?> served today • <?php echo $doctorServedTotal; ?> total</span>
                 </div>
             </div>
@@ -519,7 +528,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ In Queue</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>In Queue</span>
                     <span class="text-[10px] text-slate-400">Awaiting consultation</span>
                 </div>
             </div>
@@ -539,7 +548,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold">📅 Today</span>
+                    <span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-day mr-1" aria-hidden="true"></i>Today</span>
                     <span class="text-[10px] text-slate-400"><?php echo date('M d, Y'); ?></span>
                 </div>
             </div>
@@ -559,7 +568,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold">📂 All Time</span>
+                    <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-folder-open mr-1" aria-hidden="true"></i>All Time</span>
                     <span class="text-[10px] text-slate-400">Total assigned bookings</span>
                 </div>
             </div>
@@ -581,7 +590,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All records</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All records</span>
                     <span class="text-[10px] text-slate-400"><?php echo $totalApproved; ?> approved</span>
                 </div>
             </div>
@@ -601,7 +610,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Ready</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Ready</span>
                     <span class="text-[10px] text-slate-400">Scheduled & confirmed</span>
                 </div>
             </div>
@@ -621,7 +630,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Action needed</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Action needed</span>
                     <span class="text-[10px] text-slate-400">Awaiting approval</span>
                 </div>
             </div>
@@ -641,7 +650,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold">📅 Today</span>
+                    <span class="px-2 py-0.5 bg-sky-100 text-sky-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-day mr-1" aria-hidden="true"></i>Today</span>
                     <span class="text-[10px] text-slate-400"><?php echo date('F d, Y'); ?></span>
                 </div>
             </div>
@@ -1438,6 +1447,11 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
         // Check if consultation exists using CONSULTATION_MAP
         const consultationId = CONSULTATION_MAP && CONSULTATION_MAP[a.id] ? CONSULTATION_MAP[a.id] : null;
 
+        const isVerifiedCitizen = Boolean(a.is_verified_citizen) || (Number(a.citizen_user_id) > 0);
+        const verifiedCitizenBadge = isVerifiedCitizen
+            ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold mt-1 bg-sky-100 text-sky-800 border border-sky-200" title="Linked to Verified CIVentral Citizen Account"><i class="fa-solid fa-circle-check text-sky-600"></i> Verified Citizen</span>'
+            : '';
+
         content.innerHTML = `
             <div class="space-y-5">
                 <div class="flex items-center gap-4 pb-4 border-b border-slate-200">
@@ -1445,7 +1459,10 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     <div>
                         <h4 class="text-lg font-bold text-slate-900 maskable" data-masked="${maskedName}" data-real="${a.patient_name}">${maskedName}</h4>
                         <p class="text-xs text-slate-500 font-mono">${a.appointment_id} • <span class="maskable" data-masked="${maskedCode}" data-real="${a.patient_code}">${maskedCode}</span></p>
-                        <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold mt-1 ${statusBadges[a.status] || 'bg-slate-100 text-slate-700'}">${a.status.toUpperCase()}</span>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold mt-1 ${statusBadges[a.status] || 'bg-slate-100 text-slate-700'}">${a.status.toUpperCase()}</span>
+                            ${verifiedCitizenBadge}
+                        </div>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
@@ -1668,7 +1685,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                 for (let option of patientSelect.options) {
                     if (String(option.value) === String(a.patient_id)) {
                         option.selected = true;
-                        console.log('✅ Patient selected:', option.text);
+                        console.log('Patient selected:', option.text);
                         break;
                     }
                 }
@@ -1683,18 +1700,18 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     if (String(employeeSelect.options[i].value) === targetId) {
                         employeeSelect.selectedIndex = i;
                         found = true;
-                        console.log('✅ Doctor selected:', employeeSelect.options[i].text);
+                        console.log('Doctor selected:', employeeSelect.options[i].text);
                         break;
                     }
                 }
                 if (!found) {
-                    console.warn('⚠️ Doctor ID not found in dropdown:', a.employee_id);
+                    console.warn('Doctor ID not found in dropdown:', a.employee_id);
                     // Try to find by name as fallback
                     const doctorName = a.doctor_name || '';
                     for (let i = 0; i < employeeSelect.options.length; i++) {
                         if (employeeSelect.options[i].text.toLowerCase().includes(doctorName.toLowerCase())) {
                             employeeSelect.selectedIndex = i;
-                            console.log('✅ Doctor found by name:', employeeSelect.options[i].text);
+                            console.log('Doctor found by name:', employeeSelect.options[i].text);
                             break;
                         }
                     }
@@ -1746,7 +1763,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
             
             // Show confirmation
             ModalSystem.toast.info('Patient and doctor pre-filled from appointment', {
-                title: '📋 Auto-filled',
+                title: 'Auto-filled',
                 duration: 3000
             });
         }, 500);
@@ -2138,7 +2155,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
             }
         });
 
-        console.log('✅ Form validation initialized');
+        console.log('Form validation initialized');
     }
 
     if (document.readyState === 'loading') {
@@ -2376,7 +2393,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     lastTriageCount = newCount;
                     if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
                         ModalSystem.toast.info('New patient assignment received in queue.', {
-                            title: '🔄 Queue Updated',
+                            title: 'Queue Updated',
                             duration: 3500
                         });
                     }
@@ -2437,7 +2454,7 @@ $doctorTodayTotal = count(array_filter($appointments, function($a) use ($todayDa
                     selectDoctor('add', LOGGED_IN_DOCTOR_ID, LOGGED_IN_DOCTOR_NAME);
                 }
                 if (typeof ModalSystem !== 'undefined' && ModalSystem.toast) {
-                    ModalSystem.toast.info('New follow-up appointment form pre-filled.', { title: '📅 Follow-up Appointment' });
+                    ModalSystem.toast.info('New follow-up appointment form pre-filled.', { title: 'Follow-up Appointment' });
                 }
             }, 350);
         }

@@ -96,7 +96,7 @@ class WastewaterInvoiceController extends BaseController
             if (empty($d['service_type'])) return ['success' => false, 'message' => 'Service type is required',  'code' => 422];
             if (!isset($d['amount']))      return ['success' => false, 'message' => 'Amount is required',         'code' => 422];
 
-            // 🛡️ Duplicate Invoice Check for Active/Unpaid Invoices
+            // Duplicate Invoice Check for Active/Unpaid Invoices
             $tankId = trim($d['tank_id'] ?? '');
             $serviceRequestId = trim($d['service_request_id'] ?? '');
             $allowDuplicate = !empty($d['allow_duplicate']);
@@ -202,7 +202,7 @@ class WastewaterInvoiceController extends BaseController
             $method = $d['payment_method'] ?? 'Over-the-Counter';
             $ref    = trim($d['payment_reference'] ?? '');
 
-            // ⚡ Auto-generate Official Receipt / OTC Reference for face-to-face over-the-counter payments
+            // Auto-generate Official Receipt / OTC Reference for face-to-face over-the-counter payments
             if (empty($ref) && ($method === 'Over-the-Counter' || $method === 'Cash')) {
                 $ref = 'OTC-' . date('ymd') . '-' . strtoupper(substr(uniqid(), -4));
             }

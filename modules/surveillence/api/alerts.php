@@ -20,7 +20,7 @@ switch ($action) {
         $alerts = $service->getActiveAlerts();
         $criticalCount = 0;
         foreach ($alerts as $a) {
-            if ($a['plain_status'] === '🔴 Outbreak Alert' || $a['severity'] === 'Critical') {
+            if ($a['plain_status'] === 'Outbreak Alert' || $a['severity'] === 'Critical') {
                 $criticalCount++;
             }
         }

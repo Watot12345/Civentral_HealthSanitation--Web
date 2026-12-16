@@ -82,7 +82,7 @@ class MaintenanceRecordController extends BaseController
             if (empty($d['owner_name']))   return ['success' => false, 'message' => 'Owner name is required',   'code' => 422];
             if (empty($d['service_type'])) return ['success' => false, 'message' => 'Service type is required', 'code' => 422];
 
-            // ⚡ DUPLICATE SCHEDULE PREVENTION: Block double-scheduling active services for the same tank
+            // DUPLICATE SCHEDULE PREVENTION: Block double-scheduling active services for the same tank
             if (!empty($d['tank_id'])) {
                 $active = $this->model->findActiveByTankId($d['tank_id'], $d['scheduled_date'] ?? null);
                 if ($active) {
@@ -121,7 +121,7 @@ class MaintenanceRecordController extends BaseController
 
             $result = $this->model->updateById($id, $data);
 
-            // ⚡ AUTOMATED WORKFLOW: When completed, update Septic Tank status & last_maintenance date in Supabase
+            // AUTOMATED WORKFLOW: When completed, update Septic Tank status & last_maintenance date in Supabase
             $newStatus = $data['status'] ?? ($existing['status'] ?? '');
             $tankId    = $data['tank_id'] ?? ($existing['tank_id'] ?? null);
 

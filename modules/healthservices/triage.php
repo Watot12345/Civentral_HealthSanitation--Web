@@ -1237,10 +1237,10 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Priority <span class="text-xs text-slate-400 font-normal">(Clinical DSS Suggested)</span></label>
                     <select id="triage_priority" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                        <option value="low">🟢 Low (Routine)</option>
-                        <option value="medium" selected>🟡 Medium (Standard)</option>
-                        <option value="high">🟠 High (Urgent)</option>
-                        <option value="critical">🔴 Critical (Emergency)</option>
+                        <option value="low">Low (Routine)</option>
+                        <option value="medium" selected>Medium (Standard)</option>
+                        <option value="high">High (Urgent)</option>
+                        <option value="critical">Critical (Emergency)</option>
                     </select>
                 </div>
                 <div>
@@ -1418,10 +1418,10 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Priority</label>
                     <select id="edit_triage_priority" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
-                        <option value="low">🟢 Low</option>
-                        <option value="medium">🟡 Medium</option>
-                        <option value="high">🟠 High</option>
-                        <option value="critical">🔴 Critical</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="critical">Critical</option>
                     </select>
                 </div>
                 <div>
@@ -1494,7 +1494,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
 
             <div id="symptomResult" class="hidden">
                 <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                    <h4 class="text-sm font-bold text-amber-700 mb-2">⚠️ Possible Conditions</h4>
+                    <h4 class="text-sm font-bold text-amber-700 mb-2"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Possible Conditions</h4>
                     <div class="space-y-2">
                         <div class="flex items-center gap-2 p-2 bg-white rounded-lg border border-amber-100">
                             <span class="text-amber-500">•</span>
@@ -2477,7 +2477,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
             display.innerHTML = selectedSymptoms.map(s => 
                 `<span class="px-2 py-1 bg-brand-light border border-brand-border rounded-full text-xs flex items-center gap-1">
                     ${s}
-                    <button onclick="removeSymptom('${s}')" class="text-slate-400 hover:text-rose-500">✕</button>
+                    <button onclick="removeSymptom('${s}')" class="text-slate-400 hover:text-rose-500" aria-label="Remove symptom"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                 </span>`
             ).join('');
         }
@@ -2506,7 +2506,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
         // Show different results based on symptoms
         if (selectedSymptoms.some(s => ['Chest pain', 'Shortness of breath'].includes(s))) {
             document.querySelector('#symptomResult .bg-amber-50').innerHTML = `
-                <h4 class="text-sm font-bold text-rose-700 mb-2">⚠️ URGENT - Possible Cardiac Issues</h4>
+                <h4 class="text-sm font-bold text-rose-700 mb-2"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>URGENT - Possible Cardiac Issues</h4>
                 <div class="space-y-2">
                     <div class="flex items-center gap-2 p-2 bg-white rounded-lg border border-rose-200">
                         <span class="text-rose-500">•</span>
@@ -2531,7 +2531,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
             `;
         } else if (selectedSymptoms.some(s => ['Fever', 'Cough', 'Body aches'].includes(s))) {
             document.querySelector('#symptomResult .bg-amber-50').innerHTML = `
-                <h4 class="text-sm font-bold text-amber-700 mb-2">⚠️ Possible Respiratory Infection</h4>
+                <h4 class="text-sm font-bold text-amber-700 mb-2"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>Possible Respiratory Infection</h4>
                 <div class="space-y-2">
                     <div class="flex items-center gap-2 p-2 bg-white rounded-lg border border-amber-100">
                         <span class="text-amber-500">•</span>
@@ -2556,7 +2556,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
             `;
         } else {
             document.querySelector('#symptomResult .bg-amber-50').innerHTML = `
-                <h4 class="text-sm font-bold text-slate-700 mb-2">📋 Possible Conditions</h4>
+                <h4 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>Possible Conditions</h4>
                 <div class="space-y-2">
                     <div class="flex items-center gap-2 p-2 bg-white rounded-lg border border-slate-200">
                         <span class="text-slate-500">•</span>
@@ -3096,7 +3096,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
 
         const textEl = document.getElementById('dss_recommendation_text');
         if (textEl) {
-            const labels = { critical: '🔴 Critical', high: '🟠 High', medium: '🟡 Medium', low: '🟢 Low' };
+            const labels = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
             textEl.textContent = `${labels[recommendedPriority]} (${reason})`;
         }
     }
@@ -3192,7 +3192,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                 if (typeof ModalSystem !== 'undefined') {
                     ModalSystem.close('reassignDoctorModal');
                 }
-                showAppToast('success', result.message || 'Patient successfully reassigned to new doctor!', '✅ Re-assigned');
+                showAppToast('success', result.message || 'Patient successfully reassigned to new doctor!', 'Re-assigned');
                 checkPendingReassignments();
                 if (typeof loadTriageQueue === 'function') {
                     loadTriageQueue();
@@ -3221,7 +3221,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                 const pendingList = data.data.filter(a => (a.status || '').toLowerCase() === 'reassignment_pending');
 
                 if (lastPendingReassignmentCount !== -1 && pendingList.length > lastPendingReassignmentCount) {
-                    showAppToast('warning', 'Doctor marked unavailable. Please select another doctor in the alert banner.', '⚠️ Doctor Unavailable Notification');
+                    showAppToast('warning', 'Doctor marked unavailable. Please select another doctor in the alert banner.', 'Doctor Unavailable Notification');
                 }
                 lastPendingReassignmentCount = pendingList.length;
 
@@ -3248,7 +3248,7 @@ $nextQueueNumber = 'Q-' . date('Ymd') . '-' . str_pad(count($todayCheckins) + 1,
                                         Doctor Not Available: <span class="text-slate-800">${safeDoctorName}</span>
                                     </p>
                                     <p class="text-xs text-amber-800 mt-0.5">
-                                        Patient: <strong>${safePatientName}</strong> • Check-In Status: <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Sent to Doctor</span> ➔ <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">Doctor Not Available</span>
+                                        Patient: <strong>${safePatientName}</strong> • Check-In Status: <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-semibold">Sent to Doctor</span> <i class="fa-solid fa-arrow-right mx-1" aria-hidden="true"></i> <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">Doctor Not Available</span>
                                     </p>
                                     <p class="text-xs font-semibold text-amber-900 mt-1">
                                         <i class="fa-solid fa-circle-info mr-1 text-amber-600"></i> Formal Reason: <span class="bg-white/80 px-2 py-0.5 rounded border border-amber-200 text-slate-800 font-bold">${safeReasonLabel}</span>

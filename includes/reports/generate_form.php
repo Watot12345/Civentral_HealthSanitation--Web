@@ -35,7 +35,7 @@
                         <i class="fa-solid fa-robot"></i> AI Quota Status:
                     </span>
                     <span id="aiQuotaBadge" class="px-2.5 py-1 <?= $badgeColor ?> border rounded-full text-xs font-bold shadow-sm">
-                        🤖 <?= $requestsLeft ?> requests left
+                        <i class="fa-solid fa-robot mr-1" aria-hidden="true"></i><?= $requestsLeft ?> requests left
                     </span>
                 </div>
 

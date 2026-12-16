@@ -2066,7 +2066,7 @@ $title = 'Nutrition & Growth Tracking';
             });
             const data = await res.json();
             if (data.success) {
-                showToast(`✓ ${ptName} successfully queued in Doctor Consultation Triage!`, 'success');
+                showToast(`${ptName} successfully queued in Doctor Consultation Triage!`, 'success');
             } else {
                 showToast(data.message || 'Could not queue patient in Triage.', 'danger');
             }

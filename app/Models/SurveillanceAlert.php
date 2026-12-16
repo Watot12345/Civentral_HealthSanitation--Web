@@ -113,7 +113,7 @@ class SurveillanceAlert
                             'escalation_level' => 3,
                             'assigned_to'      => 'Rapid Response Team Alpha',
                             'response_actions' => ['Emergency Containment', 'Fumigation / Disinfection', 'Field Triage'],
-                            'message'          => "🚨 EMERGENCY OUTBREAK: Critical {$disease} surge detected in {$brgy} ({$count} cases)",
+                            'message'          => "EMERGENCY OUTBREAK: Critical {$disease} surge detected in {$brgy} ({$count} cases)",
                         ];
                         $alertIndex++;
                     } elseif ($count >= 2) {
@@ -130,7 +130,7 @@ class SurveillanceAlert
                             'escalation_level' => 1,
                             'assigned_to'      => 'Field Surveillance Unit',
                             'response_actions' => ['Monitoring', 'Case Contact Tracing', 'Community Advisory'],
-                            'message'          => "⚠️ WARNING: {$brgy} exceeded threshold for {$disease} ({$count} active cases)",
+                            'message'          => "WARNING: {$brgy} exceeded threshold for {$disease} ({$count} active cases)",
                         ];
                         $alertIndex++;
                     }

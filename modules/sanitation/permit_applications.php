@@ -699,7 +699,7 @@ function renderRequirementsChecklist(businessType) {
                            onchange="toggleReqItemState(${idx})">
                     <span id="req_doc_title_${idx}" class="text-slate-800">${escapeHtml(req)}</span>
                 </label>
-                <span id="req_status_badge_${idx}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">☑ Submitted</span>
+                <span id="req_status_badge_${idx}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"><i class="fa-solid fa-square-check mr-1" aria-hidden="true"></i>Submitted</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                 <div>
@@ -715,9 +715,9 @@ function renderRequirementsChecklist(businessType) {
                             id="req_doc_type_${idx}"
                             onchange="toggleDropZone(${idx})"
                             class="req-doc-type-select w-full px-2.5 py-1.5 border border-slate-200 rounded-md text-xs bg-slate-50 focus:ring-1 focus:ring-brand-medium outline-none">
-                        <option value="Physical Copy (Photocopy On-File)">📄 Physical Copy (Photocopy On-File)</option>
-                        <option value="Digital Upload">💻 Digital Upload (Drag & Drop File)</option>
-                        <option value="To Follow / Pending">⏳ To Follow / Pending</option>
+                        <option value="Physical Copy (Photocopy On-File)">Physical Copy (Photocopy On-File)</option>
+                        <option value="Digital Upload">Digital Upload (Drag & Drop File)</option>
+                        <option value="To Follow / Pending">To Follow / Pending</option>
                     </select>
                 </div>
             </div>
@@ -769,7 +769,7 @@ function toggleReqItemState(idx) {
         if (title) title.classList.remove('line-through', 'text-slate-400');
         if (badge) {
             badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
-            badge.textContent = '☑ Submitted';
+            badge.innerHTML = '<i class="fa-solid fa-square-check mr-1" aria-hidden="true"></i>Submitted';
         }
         if (typeSelect && typeSelect.value === 'To Follow / Pending') {
             typeSelect.value = 'Physical Copy (Photocopy On-File)';
@@ -780,7 +780,7 @@ function toggleReqItemState(idx) {
         if (title) title.classList.add('line-through', 'text-slate-400');
         if (badge) {
             badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
-            badge.textContent = '☐ Pending / To Follow';
+            badge.innerHTML = '<i class="fa-regular fa-square mr-1" aria-hidden="true"></i>Pending / To Follow';
         }
         if (typeSelect) {
             typeSelect.value = 'To Follow / Pending';
@@ -922,7 +922,7 @@ async function loadStats() {
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All permits</span>
+                        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All permits</span>
                         <span class="text-[10px] text-slate-400">${stats.approved} approved</span>
                     </div>
                 </div>
@@ -942,7 +942,7 @@ async function loadStats() {
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                        <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                         <span class="text-[10px] text-slate-400">Initial review</span>
                     </div>
                 </div>
@@ -962,7 +962,7 @@ async function loadStats() {
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">🔍 In progress</span>
+                        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-magnifying-glass mr-1" aria-hidden="true"></i>In progress</span>
                         <span class="text-[10px] text-slate-400">Being evaluated</span>
                     </div>
                 </div>
@@ -982,7 +982,7 @@ async function loadStats() {
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Granted</span>
+                        <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Granted</span>
                         <span class="text-[10px] text-slate-400">Permits issued</span>
                     </div>
                 </div>
@@ -1002,7 +1002,7 @@ async function loadStats() {
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">❌ Denied</span>
+                        <span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-xmark mr-1" aria-hidden="true"></i>Denied</span>
                         <span class="text-[10px] text-slate-400">Non-compliant</span>
                     </div>
                 </div>
@@ -1022,7 +1022,7 @@ async function loadStats() {
                         </div>
                     </div>
                     <div class="mt-3 flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-[10px] font-bold">📅 Overdue</span>
+                        <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-full text-[10px] font-bold"><i class="fa-solid fa-calendar-xmark mr-1" aria-hidden="true"></i>Overdue</span>
                         <span class="text-[10px] text-slate-400">Needs renewal</span>
                     </div>
                 </div>
@@ -1131,8 +1131,8 @@ function renderTable(permits) {
         const statusLabel = STATUS_LABELS[p.status] || p.status;
         const dateApplied = p.created_at ? new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }) : 'N/A';
         const paidBadge = p.paid
-            ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200/60">✓ Paid</span>'
-            : '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200/60">✕ Unpaid</span>';
+            ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200/60"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i>Paid</span>'
+            : '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200/60"><i class="fa-solid fa-xmark mr-1" aria-hidden="true"></i>Unpaid</span>';
 
         const maskedApplicant = maskName(p.applicant);
         const maskedOwner = maskName(p.owner_name);
@@ -1464,7 +1464,7 @@ async function viewPermit(id) {
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 font-semibold">Payment</p>
-                        <p class="mt-0.5">${p.paid ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200/60">✓ Paid via ${escapeHtml(p.payment_method || 'N/A')}</span>` : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200/60">✕ Unpaid</span>`}</p>
+                        <p class="mt-0.5">${p.paid ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200/60"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i>Paid via ${escapeHtml(p.payment_method || 'N/A')}</span>` : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200/60"><i class="fa-solid fa-xmark mr-1" aria-hidden="true"></i>Unpaid</span>`}</p>
                     </div>
                     <div>
                         <p class="text-xs text-slate-400 font-semibold">Date Applied</p>
@@ -1513,7 +1513,7 @@ async function viewPermit(id) {
                                                 <td class="px-2.5 py-2 font-medium text-slate-800">${escapeHtml(r)}</td>
                                                 <td class="px-2.5 py-2 text-slate-600">
                                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-light/70 text-brand-dark border border-brand-border/60">
-                                                        📄 Physical / Recorded On-File
+                                                        <i class="fa-solid fa-file-lines mr-1" aria-hidden="true"></i>Physical / Recorded On-File
                                                     </span>
                                                 </td>
                                                 <td class="px-2.5 py-2 font-mono text-slate-700 font-bold">
@@ -1713,8 +1713,8 @@ let assignPermitId = null;
 
 function extractCleanInspectorNotes(notesStr) {
     if (!notesStr) return '';
-    if (notesStr.includes('📋 [DOCUMENT REQUIREMENTS RECORD]')) {
-        const parts = notesStr.split('📋 [DOCUMENT REQUIREMENTS RECORD]');
+    if (notesStr.includes('[DOCUMENT REQUIREMENTS RECORD]')) {
+        const parts = notesStr.split('[DOCUMENT REQUIREMENTS RECORD]');
         let afterPart = parts[1] || '';
         const cleanLines = afterPart.split('\n').filter(l => {
             const trimmed = l.trim();
@@ -1773,7 +1773,7 @@ function renderInspectorDropdown(selectedId) {
     if (!select) return;
 
     if (!cachedInspectorsList) {
-        select.innerHTML = '<option value="">⏳ Loading inspectors...</option>';
+        select.innerHTML = '<option value="">Loading inspectors...</option>';
         return;
     }
 
@@ -1819,7 +1819,7 @@ async function openAssignInspectorModal(id) {
     document.getElementById('assignApplicant').textContent = p.applicant || 'N/A';
     document.getElementById('assignPermitCode').textContent = p.permit_id || 'N/A';
     document.getElementById('assignBusinessType').textContent = p.business_type || 'General';
-    document.getElementById('assignAddress').textContent = p.address ? '📍 ' + p.address : '';
+    document.getElementById('assignAddress').innerHTML = p.address ? '<i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>' + escapeHtml(p.address) : '';
     document.getElementById('assign_notes').value = extractCleanInspectorNotes(p.notes);
 
     // Modal title and button based on status
@@ -1960,7 +1960,7 @@ document.getElementById('newPermitForm').addEventListener('submit', async functi
 
     let finalNotes = data.notes || '';
     if (docRecords.length > 0) {
-        const reqSummary = '📋 [DOCUMENT REQUIREMENTS RECORD]\n' + docRecords.map(r => `• [${r.is_submitted ? 'SUBMITTED' : 'PENDING'}] ${r.title}: Ref# ${r.ref_id} (${r.submission_type})`).join('\n');
+        const reqSummary = '[DOCUMENT REQUIREMENTS RECORD]\n' + docRecords.map(r => `• [${r.is_submitted ? 'SUBMITTED' : 'PENDING'}] ${r.title}: Ref# ${r.ref_id} (${r.submission_type})`).join('\n');
         finalNotes = finalNotes ? `${reqSummary}\n\n${finalNotes}` : reqSummary;
     }
     data.notes = finalNotes;

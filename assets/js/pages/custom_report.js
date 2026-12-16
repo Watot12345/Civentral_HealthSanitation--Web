@@ -440,7 +440,7 @@ async function fetchAiReportSummary(isManual = false) {
             if (res.requests_left !== undefined) {
                 const badge = document.getElementById('aiQuotaBadge');
                 if (badge) {
-                    badge.innerHTML = `🤖 ${res.requests_left} requests left`;
+                    badge.innerHTML = `<i class="fa-solid fa-robot mr-1" aria-hidden="true"></i>${res.requests_left} requests left`;
                     if (res.requests_left > 2) {
                         badge.className = 'px-2.5 py-1 bg-cyan-100 text-cyan-700 rounded-full text-xs font-bold shadow-sm';
                     } else {
@@ -2089,7 +2089,7 @@ function saveSchedule() {
             showToast(data.message || `Schedule created! Next automated run: ${nextRunTime}`, 'success');
             if (statusMsg) {
                 statusMsg.className = 'p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 font-medium';
-                statusMsg.textContent = `✓ Schedule active (Status: ACTIVE 🟢). Next automated run: ${nextRunTime}`;
+                statusMsg.textContent = `Schedule active (Status: ACTIVE). Next automated run: ${nextRunTime}`;
                 statusMsg.classList.remove('hidden');
             }
             if (downloadSection) {
@@ -2235,7 +2235,7 @@ function populateInspectorDropdown(employees, filterDepartment = 'all') {
     let html = '<option value="all">All Personnel (' + filteredEmployees.length + ' available)</option>';
     
     Object.keys(grouped).forEach(deptName => {
-        html += `<optgroup label="🏢 ${deptName}">`;
+        html += `<optgroup label="${deptName}">`;
         grouped[deptName].forEach(emp => {
             const roleDesc = emp.role_description || emp.role || 'Staff Member';
             html += `<option value="${escapeExportHtml(emp.name)}">${escapeExportHtml(emp.name)} — ${escapeExportHtml(roleDesc)}</option>`;
@@ -2649,7 +2649,7 @@ async function loadScheduledReports(silent = false) {
                     if (lastProcessedScheduleMap[s.id] && lastProcessedScheduleMap[s.id] !== s.last_run_at) {
                         const title = s.report_title || 'Scheduled Report';
                         const recips = Array.isArray(s.recipients) ? s.recipients.join(', ') : (s.recipients || 'Recipients');
-                        showToast(`🔔 Scheduled Task "${title}" has executed & sent to ${recips}!`, 'success');
+                        showToast(`Scheduled Task "${title}" has executed & sent to ${recips}!`, 'success');
                     }
                     lastProcessedScheduleMap[s.id] = s.last_run_at;
                 } else if (!lastProcessedScheduleMap[s.id]) {
@@ -2778,7 +2778,7 @@ function renderScheduledReports(schedules) {
 
     const now = new Date();
 
-    // ─── SORT: ACTIVE 🟢 FIRST, EXECUTED ⚪ LAST ───
+    // ─── SORT: ACTIVE FIRST, EXECUTED LAST ───
     const sorted = [...schedules].sort((a, b) => {
         const aRawStatus = (a.status || 'active').toLowerCase();
         const bRawStatus = (b.status || 'active').toLowerCase();
@@ -2829,14 +2829,14 @@ function renderScheduledReports(schedules) {
 
         let statusBadgeHtml = '';
         if (isExecuted || (rawStatus === 'active' && isPastDue)) {
-            // EXECUTED ⚪ / SENT State
+            // EXECUTED / SENT State
             statusBadgeHtml = `
                 <span class="status-badge-pill bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1.5 shadow-2xs" title="${s.last_run_at ? 'Executed at: ' + s.last_run_at : 'Task Executed'}">
                     <i class="fa-solid fa-circle text-slate-400 text-[8px]"></i> EXECUTED
                 </span>
             `;
         } else {
-            // ACTIVE 🟢 State
+            // ACTIVE State
             statusBadgeHtml = `
                 <span class="status-badge-pill bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-2.5 py-1 rounded-full text-[11px] inline-flex items-center gap-1.5 shadow-2xs" title="Awaiting next execution at: ${nextRun}">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ACTIVE
@@ -3756,7 +3756,7 @@ function downloadEmailReport() {
         .then(res => res.json())
         .then(data => {
             if (data && data.success && data.processed_count > 0) {
-                showToast(`⏰ Target schedule time reached! Delivered ${data.processed_count} report email(s).`, 'success');
+                showToast(`Target schedule time reached! Delivered ${data.processed_count} report email(s).`, 'success');
                 if (typeof loadScheduledReports === 'function') {
                     loadScheduledReports();
                 }

@@ -145,7 +145,7 @@ $title = 'Service Requests';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">📋 All requests</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-clipboard-list mr-1" aria-hidden="true"></i>All requests</span>
                     <span class="text-[10px] text-slate-400">Including <?php echo $cancelledRequests; ?> cancelled</span>
                 </div>
             </div>
@@ -165,7 +165,7 @@ $title = 'Service Requests';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold">⏳ Awaiting</span>
+                    <span class="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-hourglass-half mr-1" aria-hidden="true"></i>Awaiting</span>
                     <span class="text-[10px] text-slate-400">Needs attention</span>
                 </div>
             </div>
@@ -185,7 +185,7 @@ $title = 'Service Requests';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold">🔄 Active</span>
+                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-arrows-rotate mr-1" aria-hidden="true"></i>Active</span>
                     <span class="text-[10px] text-slate-400">Being worked on</span>
                 </div>
             </div>
@@ -205,7 +205,7 @@ $title = 'Service Requests';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Done</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Done</span>
                     <span class="text-[10px] text-slate-400">Successfully finished</span>
                 </div>
             </div>
@@ -225,7 +225,7 @@ $title = 'Service Requests';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full text-[10px] font-bold">⏱ Speed</span>
+                    <span class="px-2 py-0.5 bg-violet-100 text-violet-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-stopwatch mr-1" aria-hidden="true"></i>Speed</span>
                     <span class="text-[10px] text-slate-400"><?php echo $avgCompletionDays !== null ? ($avgCompletionDays <= 3 ? 'Fast response' : 'Track turnaround') : 'No data yet'; ?></span>
                 </div>
             </div>
@@ -533,7 +533,7 @@ $title = 'Service Requests';
                         <option value="<?php echo htmlspecialchars($sp['provider_id'], ENT_QUOTES, 'UTF-8'); ?>"
                                 data-name="<?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?>">
                             <?php echo htmlspecialchars($sp['name'], ENT_QUOTES, 'UTF-8'); ?>
-                            (<?php echo ucfirst($sp['specialization']); ?> &bull; ★<?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>)
+                            (<?php echo ucfirst($sp['specialization']); ?> &bull; Rating <?php echo number_format((float)($sp['rating'] ?? 5.0), 1); ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -805,10 +805,10 @@ $title = 'Service Requests';
                         <div><p class="text-xs text-slate-400 font-semibold">Preferred Date</p><p class="text-sm text-slate-800">${new Date(r.preferred_date).toLocaleDateString()} at ${rTimeStr}</p></div>
                         <div><p class="text-xs text-slate-400 font-semibold">Assigned Provider</p><p class="text-sm font-medium text-slate-800">${rAssigned}</p></div>
                         ${r.completed_at ? `<div><p class="text-xs text-slate-400 font-semibold">Completed</p><p class="text-sm text-slate-800">${new Date(r.completed_at).toLocaleDateString()}</p></div>` : ''}
-                        ${r.rating ? `<div><p class="text-xs text-slate-400 font-semibold">Rating</p><p class="text-sm text-amber-500">${'⭐'.repeat(r.rating)}</p></div>` : ''}
+                        ${r.rating ? `<div><p class="text-xs text-slate-400 font-semibold">Rating</p><p class="text-sm text-amber-500">${'<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(r.rating)}</p></div>` : ''}
                     </div>
                     ${rNotes ? `<div class="bg-slate-50 rounded-xl p-4 border border-slate-200"><h5 class="text-sm font-bold text-slate-700 mb-2">Notes</h5><p class="text-sm text-slate-800">${rNotes}</p></div>` : ''}
-                    ${rFeedback ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2">💬 Feedback</h5><p class="text-sm text-slate-800">${rFeedback}</p></div>` : ''}
+                    ${rFeedback ? `<div class="bg-brand-light/40 rounded-xl p-4 border border-brand-border"><h5 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-comment mr-1" aria-hidden="true"></i>Feedback</h5><p class="text-sm text-slate-800">${rFeedback}</p></div>` : ''}
                     <div class="flex flex-wrap justify-end items-center gap-2 pt-2 border-t border-slate-200">
                         <button onclick="closeModal('viewRequestModal')" class="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition text-sm font-semibold">Close</button>
                         <a href="wastewater_billing.php?client=${encodeURIComponent(r.owner_name)}&tank_id=${encodeURIComponent(r.tank_id)}&service_type=${encodeURIComponent(r.service_type)}&action=new_quote"
@@ -1425,7 +1425,7 @@ $title = 'Service Requests';
                 return;
             }
 
-            // ⚡ DUPLICATE REQUEST PREVENTION: Block active request overlaps
+            // DUPLICATE REQUEST PREVENTION: Block active request overlaps
             const duplicateConflict = Object.values(REQUESTS).find(r => 
                 r.tank_id === tankId && 
                 (r.status === 'pending' || r.status === 'in_progress' || r.status === 'approved')

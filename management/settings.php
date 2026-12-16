@@ -296,7 +296,7 @@ $title = 'Settings';
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-2">
-                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">✅ Up to date</span>
+                    <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Up to date</span>
                     <span class="text-[10px] text-slate-400">PostgreSQL Engine</span>
                 </div>
             </div>
@@ -337,7 +337,7 @@ $title = 'Settings';
                 </div>
                 <div class="mt-3 flex items-center gap-2">
                     <span class="px-2 py-0.5 <?php echo $notificationSettings['email']['enabled'] ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'; ?> rounded-full text-[10px] font-bold">
-                        <?php echo $notificationSettings['email']['enabled'] ? '✅ Configured' : '❌ Disabled'; ?>
+                        <?php echo $notificationSettings['email']['enabled'] ? '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Configured' : '<i class="fa-solid fa-circle-xmark mr-1" aria-hidden="true"></i>Disabled'; ?>
                     </span>
                 </div>
             </div>
@@ -1354,7 +1354,7 @@ $title = 'Settings';
             saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Saving...';
         }
 
-        showToast('💾 Saving settings to PostgreSQL database...', 'info');
+        showToast('Saving settings to PostgreSQL database...', 'info');
 
         try {
             const settingsPayload = collectSettingsPayload(pendingSaveScope);
@@ -1368,14 +1368,14 @@ $title = 'Settings';
             if (result.success) {
                 closeConfirmModal();
                 captureInitialSettingsState();
-                showToast('✅ All settings saved & cached successfully!', 'success');
+                showToast('All settings saved & cached successfully!', 'success');
             } else {
                 const errMsg = result.errors ? Object.values(result.errors).flat().join(', ') : (result.message || 'Failed to save settings.');
-                showToast('❌ ' + errMsg, 'danger');
+                showToast(errMsg, 'danger');
             }
         } catch (err) {
             console.error(err);
-            showToast('❌ Server request error while saving settings.', 'danger');
+            showToast('Server request error while saving settings.', 'danger');
         } finally {
             confirmBtn.disabled = false;
             confirmBtn.innerHTML = originalConfirmHtml;
@@ -1389,7 +1389,7 @@ $title = 'Settings';
     // REALTIME TEST EMAIL DISPATCH
     async function sendTestEmail() {
         const testEmail = document.getElementById('testEmailInput')?.value || '';
-        showToast('📧 Connecting to SMTP gateway...', 'info');
+        showToast('Connecting to SMTP gateway...', 'info');
 
         try {
             const response = await fetch(API_BASE + 'test-email.php', {
@@ -1399,19 +1399,19 @@ $title = 'Settings';
             });
             const result = await response.json();
             if (result.success) {
-                showToast('✅ ' + result.message, 'success');
+                showToast(result.message, 'success');
             } else {
-                showToast('❌ ' + (result.message || 'SMTP test failed.'), 'danger');
+                showToast(result.message || 'SMTP test failed.', 'danger');
             }
         } catch (err) {
-            showToast('❌ Email gateway connection error.', 'danger');
+            showToast('Email gateway connection error.', 'danger');
         }
     }
 
     // REALTIME TEST SMS DISPATCH
     async function sendTestSms() {
         const testNumber = document.getElementById('testSmsInput')?.value || '';
-        showToast('📱 Connecting to SMS provider...', 'info');
+        showToast('Connecting to SMS provider...', 'info');
 
         try {
             const response = await fetch(API_BASE + 'test-sms.php', {
@@ -1421,19 +1421,19 @@ $title = 'Settings';
             });
             const result = await response.json();
             if (result.success) {
-                showToast('✅ ' + result.message, 'success');
+                showToast(result.message, 'success');
             } else {
-                showToast('❌ ' + (result.message || 'SMS test failed.'), 'danger');
+                showToast(result.message || 'SMS test failed.', 'danger');
             }
         } catch (err) {
-            showToast('❌ SMS provider connection error.', 'danger');
+            showToast('SMS provider connection error.', 'danger');
         }
     }
 
     // RUN BACKUP AJAX WITH AUTO-DOWNLOAD TRIGGER
     async function runBackup(type) {
         const typeName = type === 'database' ? 'Database' : 'Files Archive';
-        showToast('🔄 Generating physical ' + typeName + ' backup snapshot...', 'info');
+        showToast('Generating physical ' + typeName + ' backup snapshot...', 'info');
 
         try {
             const response = await fetch(API_BASE + 'backup.php', {
@@ -1443,7 +1443,7 @@ $title = 'Settings';
             });
             const result = await response.json();
             if (result.success) {
-                showToast('✅ ' + result.message, 'success');
+                showToast(result.message, 'success');
                 if (result.download_url) {
                     // Trigger browser file download automatically
                     const a = document.createElement('a');
@@ -1454,10 +1454,10 @@ $title = 'Settings';
                     document.body.removeChild(a);
                 }
             } else {
-                showToast('❌ ' + (result.message || 'Backup execution failed.'), 'danger');
+                showToast(result.message || 'Backup execution failed.', 'danger');
             }
         } catch (err) {
-            showToast('❌ Error executing backup process.', 'danger');
+            showToast('Error executing backup process.', 'danger');
         }
     }
 
@@ -1467,7 +1467,7 @@ $title = 'Settings';
         const icon = document.getElementById('syncStorageIcon');
         if (btn) btn.disabled = true;
         if (icon) icon.classList.add('fa-spin');
-        showToast('☁️ Querying real-time Supabase Storage API...', 'info');
+        showToast('Querying real-time Supabase Storage API...', 'info');
 
         try {
             const response = await fetch(API_BASE + 'storage-stats.php?refresh=1');
@@ -1494,13 +1494,13 @@ $title = 'Settings';
                 if (sbPercent) sbPercent.textContent = (s.usage_percent || 0.01) + '%';
                 if (sbBar) sbBar.style.width = Math.max(1, Math.min(100, s.usage_percent || 0.01)) + '%';
 
-                showToast('✅ Supabase Storage synchronized: ' + (s.total_formatted || '0 B') + ' used (' + (s.total_files || 0) + ' files)', 'success');
+                showToast('Supabase Storage synchronized: ' + (s.total_formatted || '0 B') + ' used (' + (s.total_files || 0) + ' files)', 'success');
             } else {
-                showToast('❌ ' + (data.message || 'Failed to sync Supabase storage.'), 'danger');
+                showToast(data.message || 'Failed to sync Supabase storage.', 'danger');
             }
         } catch (err) {
             console.error(err);
-            showToast('❌ Supabase storage sync error.', 'danger');
+            showToast('Supabase storage sync error.', 'danger');
         } finally {
             if (btn) btn.disabled = false;
             if (icon) icon.classList.remove('fa-spin');
@@ -1509,7 +1509,7 @@ $title = 'Settings';
 
     // REFRESH DATA & REBUILD CACHE
     async function refreshData() {
-        showToast('🔄 Purging cache and reloading PostgreSQL settings...', 'info');
+        showToast('Purging cache and reloading PostgreSQL settings...', 'info');
 
         try {
             const response = await fetch(API_BASE + 'cache-rebuild.php', {
@@ -1519,10 +1519,10 @@ $title = 'Settings';
             const result = await response.json();
             if (result.success) {
                 captureInitialSettingsState();
-                showToast('✅ Settings refreshed & cache re-warmed!', 'success');
+                showToast('Settings refreshed & cache re-warmed!', 'success');
             }
         } catch (err) {
-            showToast('✅ Settings refreshed!', 'success');
+            showToast('Settings refreshed!', 'success');
         }
     }
 
