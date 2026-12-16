@@ -3,6 +3,17 @@ date_default_timezone_set('Asia/Manila');
 // api/export.php
 // Server-side Data Export Endpoint (CSV, Excel, PDF)
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
+    http_response_code(401);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => 'Authentication required to export reports.']);
+    exit;
+}
+
 require_once __DIR__ . '/../Core/Env.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../app/services/ExportService.php';
@@ -102,7 +113,11 @@ $exportData = [
 ];
 
 if ($format === 'pdf') {
-    \App\Services\ExportService::toPdf($exportData, $title, $filename . '.pdf');
+    \App\Services\ExportService::toPdf($exportData, $title, $filename . '.pdf', 1000, [
+        'date_from'   => (string)($dateFrom ?? ''),
+        'date_to'     => (string)($dateTo ?? ''),
+        'prepared_by' => (string)($_SESSION['full_name'] ?? $_SESSION['user_full_name'] ?? 'Authorized LGU Staff'),
+    ]);
 } elseif ($format === 'excel' || $format === 'xlsx') {
     \App\Services\ExportService::toExcel($exportData, $title, $filename . '.xlsx');
 } elseif ($format === 'word' || $format === 'doc' || $format === 'docx') {

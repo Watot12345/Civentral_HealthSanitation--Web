@@ -18,6 +18,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 header('Content-Type: application/json');
 
+if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+    exit;
+}
+
 $storageDir = __DIR__ . '/../storage';
 $storageFile = $storageDir . '/medicine_inventory.json';
 
@@ -51,12 +57,13 @@ if ($method === 'POST') {
 
     $userRole = strtolower(trim($_SESSION['role_description'] ?? $_SESSION['role_name'] ?? $_SESSION['role'] ?? ''));
     $isAuthorized = (
-        empty($_SESSION['role']) || // Allow fallback if session auth handles at page level
-        str_contains($userRole, 'doctor') ||
-        str_contains($userRole, 'director') ||
-        str_contains($userRole, 'dentist') ||
-        str_contains($userRole, 'admin') ||
-        str_contains($userRole, 'physician')
+        $userRole !== '' && (
+            str_contains($userRole, 'doctor') ||
+            str_contains($userRole, 'director') ||
+            str_contains($userRole, 'dentist') ||
+            str_contains($userRole, 'admin') ||
+            str_contains($userRole, 'physician')
+        )
     );
 
     if (!$isAuthorized) {

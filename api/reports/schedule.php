@@ -17,6 +17,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/../../Core/Env.php';
+Env::load();
+
+$cronSecret = (string)Env::get('CRON_SECRET', '');
+$providedSecret = (string)($_GET['cron_secret'] ?? $_SERVER['HTTP_X_CRON_SECRET'] ?? '');
+$isCronAuthorized = (PHP_SAPI === 'cli') || ($cronSecret !== '' && hash_equals($cronSecret, $providedSecret));
+
+if (!$isCronAuthorized && (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true)) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+    exit;
+}
+
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../app/Models/ActivityLog.php';
 require_once __DIR__ . '/../../app/Models/SchedulerLog.php';
@@ -152,7 +164,7 @@ function processDueSchedules(array &$schedules, string $storageFile): int {
 
                     <div style='text-align: center; margin: 28px 0;'>
                         <a href='" . htmlspecialchars($downloadUrl) . "' target='_blank' style='display: inline-block; background: linear-gradient(135deg, #176B87 0%, #0F4A5E 100%); color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 12px; font-weight: 700; font-size: 14px; box-shadow: 0 4px 14px rgba(23,107,135,0.35);'>
-                            📥 Download " . htmlspecialchars($title) . " ({$format})
+                            Download " . htmlspecialchars($title) . " ({$format})
                         </a>
                     </div>
                     <p style='font-size: 12px; color: #64748b; text-align: center;'>Click the button above to download your {$format} report directly.</p>
