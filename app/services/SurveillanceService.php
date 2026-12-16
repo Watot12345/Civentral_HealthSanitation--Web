@@ -470,4 +470,21 @@ class SurveillanceService
             'top_barangay' => !empty($byBarangay) ? array_key_first($byBarangay) : 'None',
         ];
     }
+
+    /**
+     * Dispatch automated dual-channel outbreak alert notifications via WorkflowAutomationService.
+     *
+     * @param array<string, mixed> $context
+     * @return array<string, mixed>
+     */
+    public function dispatchOutbreakAlertNotification(string $severity, string $disease, string $barangay, array $context = []): array
+    {
+        require_once __DIR__ . '/WorkflowAutomationService.php';
+        $automation = new \WorkflowAutomationService();
+        return $automation->notifyStatusChange('surveillance_alert', $severity, array_merge([
+            'reference' => trim($disease) . ' - ' . trim($barangay),
+            'recipient_name' => 'Surveillance Response Team',
+            'department' => 'Surveillance',
+        ], $context));
+    }
 }

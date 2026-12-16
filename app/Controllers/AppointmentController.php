@@ -6,6 +6,7 @@ require_once __DIR__ . '/../Constants/Permissions.php';
 require_once __DIR__ . '/../Models/Appointment.php';
 require_once __DIR__ . '/../Models/Patient.php';
 require_once __DIR__ . '/../Models/Employee.php';
+require_once __DIR__ . '/../Helpers/CitizenOwnershipHelper.php';
 
 use App\Constants\Permissions;
 
@@ -115,6 +116,12 @@ class AppointmentController extends BaseController
             }
 
             $dbData = $this->prepareDbData($data);
+            $patientRecord = !empty($dbData['patient_id']) ? $this->patientModel->find($dbData['patient_id']) : null;
+            $dbData = CitizenOwnershipHelper::propagateCitizenUserId(
+                $dbData,
+                is_array($patientRecord) ? $patientRecord : null,
+                false
+            );
 
             // Enforce max appointments per day quota
             $targetDate = $dbData['appointment_date'] ?? date('Y-m-d');
@@ -253,6 +260,21 @@ class AppointmentController extends BaseController
             $employeesMap = $this->getEmployeesMap();
             $updated = $this->appointmentModel->find($id);
             $enriched = $this->enrichAppointment($updated ?: array_merge($appointment, ['status' => $status]), $patientsMap, $employeesMap);
+
+            try {
+                require_once __DIR__ . '/../services/WorkflowAutomationService.php';
+                $patientRec = $patientsMap[$enriched['patient_id'] ?? ''] ?? [];
+                $automation = new \WorkflowAutomationService();
+                $automation->notifyStatusChange('appointment', $status, [
+                    'reference' => (string)($enriched['appointment_id'] ?? $id),
+                    'recipient_name' => (string)($enriched['patient_name'] ?? 'Patient'),
+                    'recipient_email' => (string)($patientRec['email'] ?? ''),
+                    'date' => (string)($enriched['appointment_date'] ?? ''),
+                    'department' => 'Health Center',
+                ]);
+            } catch (\Throwable $we) {
+                error_log('AppointmentController workflow automation warning: ' . $we->getMessage());
+            }
 
             return [
                 'success' => true,
@@ -694,6 +716,10 @@ class AppointmentController extends BaseController
             $dbData['notes'] = trim($data['notes']);
         }
 
+        if ($isUpdate) {
+            $dbData = CitizenOwnershipHelper::propagateCitizenUserId($dbData, null, true);
+        }
+
         if (isset($data['reminder_sent'])) {
             $dbData['reminder_sent'] = (bool)$data['reminder_sent'];
         }
@@ -799,7 +825,7 @@ class AppointmentController extends BaseController
             $unavailabilityReasonLabel = $reasonMap[$a['unavailability_reason']] ?? str_replace('_', ' ', $a['unavailability_reason']);
         }
 
-        return [
+        return CitizenOwnershipHelper::attachVerifiedCitizenFlags([
             'id' => (int)($a['id'] ?? 0),
             'appointment_id' => $a['appointment_id'] ?? '',
             'patient_id' => (int)($a['patient_id'] ?? 0),
@@ -822,7 +848,7 @@ class AppointmentController extends BaseController
             'created_at' => $a['created_at'] ?? '',
             'updated_at' => $a['updated_at'] ?? '',
             'source' => $a['source'] ?? 'patient_management'
-        ];
+        ], $a, is_array($patient) ? $patient : null);
     }
 
     /**

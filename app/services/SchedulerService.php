@@ -503,4 +503,70 @@ class SchedulerService
         $controller = new \BackupController();
         return $controller->runUnattendedBackup('cron');
     }
+
+    /**
+     * Cache-locked background heartbeat tick for web-triggered automation
+     * (allows background jobs to run automatically even without OS crontab).
+     *
+     * @param int           $minIntervalSeconds Minimum seconds between ticks (default 300s / 5m)
+     * @param string|null   $lockFile           Optional custom lock file path
+     * @param callable|null $runner             Optional custom job runner callback (used in tests)
+     * @param int|null      $now                Optional current Unix timestamp (used in tests)
+     * @return array<string, mixed>
+     */
+    public static function runHeartbeat(
+        int $minIntervalSeconds = 300,
+        ?string $lockFile = null,
+        ?callable $runner = null,
+        ?int $now = null
+    ): array {
+        $currentTs = $now ?? time();
+        $path = $lockFile ?? (__DIR__ . '/../../storage/cache/scheduler_heartbeat.lock');
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        if (file_exists($path)) {
+            $raw = @file_get_contents($path);
+            $lastRun = is_string($raw) ? (int)trim($raw) : 0;
+            if ($lastRun > 0 && ($currentTs - $lastRun) < $minIntervalSeconds) {
+                return [
+                    'success' => true,
+                    'skipped' => true,
+                    'reason' => 'throttled',
+                    'next_allowed_in' => $minIntervalSeconds - ($currentTs - $lastRun),
+                ];
+            }
+        }
+
+        // Write lock timestamp up front so concurrent requests are throttled immediately
+        @file_put_contents($path, (string)$currentTs, LOCK_EX);
+
+        try {
+            if ($runner !== null) {
+                $result = $runner();
+            } else {
+                $scheduler = new self();
+                $result = $scheduler->runAll('heartbeat');
+            }
+
+            return [
+                'success' => true,
+                'skipped' => false,
+                'executed_at' => date('c', $currentTs),
+                'result' => $result,
+            ];
+        } catch (\Throwable $e) {
+            error_log('SchedulerService::runHeartbeat error: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'skipped' => false,
+                'error' => $e->getMessage(),
+                'executed_at' => date('c', $currentTs),
+            ];
+        } finally {
+            @file_put_contents($path, (string)$currentTs, LOCK_EX);
+        }
+    }
 }

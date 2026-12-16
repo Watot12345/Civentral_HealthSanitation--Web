@@ -717,5 +717,29 @@ function throttle(fn, limit = 200) {
             }
         }
     };
+
+    // Dual-mode background scheduler heartbeat (throttled server-side to once every 5 minutes)
+    (function initSchedulerHeartbeat() {
+        const HEARTBEAT_INTERVAL_MS = 300000;
+        function resolveBase() {
+            if (typeof window.APP_BASE_URL === 'string' && window.APP_BASE_URL !== '') {
+                return window.APP_BASE_URL.replace(/\/+$/, '');
+            }
+            const path = window.location.pathname || '';
+            const match = path.match(/^(.*?)\/(?:pages|modules|management|includes)\//);
+            return match ? match[1] : '';
+        }
+        function triggerHeartbeat() {
+            if (document.hidden) return;
+            const url = `${resolveBase()}/api/scheduler/heartbeat.php`;
+            fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).catch(() => {});
+        }
+        window.setTimeout(triggerHeartbeat, 10000);
+        window.setInterval(triggerHeartbeat, HEARTBEAT_INTERVAL_MS);
+    })();
 })(window);
 

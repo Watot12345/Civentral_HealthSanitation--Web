@@ -336,12 +336,26 @@ class PermitController extends BaseController
                 $updateData['notes'] = trim($data['notes']);
             }
 
-            // ✅ Save rejection reason if provided
+            // Save rejection reason if provided
             if (isset($data['rejection_reason'])) {
                 $updateData['rejection_reason'] = trim($data['rejection_reason']);
             }
 
             $result = $this->permitModel->updateById($id, $updateData);
+
+            try {
+                require_once __DIR__ . '/../services/WorkflowAutomationService.php';
+                $automation = new \WorkflowAutomationService();
+                $automation->notifyStatusChange('permit', $status, [
+                    'reference' => (string)($permit['permit_number'] ?? $permit['application_number'] ?? $id),
+                    'recipient_name' => (string)($permit['owner_name'] ?? $permit['business_name'] ?? 'Applicant'),
+                    'recipient_email' => (string)($permit['email'] ?? $permit['owner_email'] ?? ''),
+                    'reason' => (string)($updateData['rejection_reason'] ?? ''),
+                    'department' => 'Sanitation',
+                ]);
+            } catch (\Throwable $we) {
+                error_log('PermitController workflow automation warning: ' . $we->getMessage());
+            }
 
             if ($status === 'approved' || $status === 'completed') {
                 try {
@@ -427,7 +441,7 @@ class PermitController extends BaseController
                 'updated_at' => date('Y-m-d H:i:sP')
             ];
 
-            // ✅ CRITICAL: Save rejection reason when rejecting
+            // CRITICAL: Save rejection reason when rejecting
             if ($status === 'rejected' && isset($data['rejection_reason'])) {
                 $updateData['rejection_reason'] = trim($data['rejection_reason']);
             } elseif ($status !== 'rejected') {
@@ -737,7 +751,7 @@ class PermitController extends BaseController
             $dbData['notes'] = trim($data['notes']);
         }
 
-        // ✅ CRITICAL: Add rejection_reason to database array
+        // CRITICAL: Add rejection_reason to database array
         if (isset($data['rejection_reason'])) {
             $dbData['rejection_reason'] = trim($data['rejection_reason']);
         }
@@ -769,7 +783,7 @@ class PermitController extends BaseController
             'approved_date' => $p['approved_date'] ?? null,
             'expiry_date' => $p['expiry_date'] ?? null,
             'notes' => $p['notes'] ?? '',
-            'rejection_reason' => $p['rejection_reason'] ?? null, // ✅ CRITICAL: Include in response
+            'rejection_reason' => $p['rejection_reason'] ?? null, // CRITICAL: Include in response
             'created_at' => $p['created_at'] ?? '',
             'updated_at' => $p['updated_at'] ?? ''
         ];

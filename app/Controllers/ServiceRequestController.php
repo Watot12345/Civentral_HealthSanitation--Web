@@ -197,7 +197,7 @@ class ServiceRequestController extends BaseController
             $result = $this->model->create($data);
             $req = $result[0] ?? $result;
 
-            // ⚡ AUTOMATED WORKFLOW: Auto-create Maintenance Record & Invoice
+            // AUTOMATED WORKFLOW: Auto-create Maintenance Record & Invoice
             try {
                 require_once __DIR__ . '/../Models/MaintenanceRecord.php';
                 require_once __DIR__ . '/../Models/WastewaterInvoice.php';
@@ -294,7 +294,7 @@ class ServiceRequestController extends BaseController
             $result = $this->model->updateById($id, $data);
             $record = $result[0] ?? $result;
 
-            // ⚡ CASCADE: Sync linked MaintenanceRecord & SepticTank when status changes
+            // CASCADE: Sync linked MaintenanceRecord & SepticTank when status changes
             $newStatus = strtolower($data['status'] ?? '');
             $tankId    = $data['tank_id'] ?? ($existing['tank_id'] ?? null);
 
@@ -334,6 +334,22 @@ class ServiceRequestController extends BaseController
                     }
                 } catch (Throwable $e) {
                     error_log('ServiceRequest cascade sync error: ' . $e->getMessage());
+                }
+            }
+
+            if ($newStatus !== '') {
+                try {
+                    require_once __DIR__ . '/../services/WorkflowAutomationService.php';
+                    $automation = new \WorkflowAutomationService();
+                    $automation->notifyStatusChange('service_request', $newStatus, [
+                        'reference' => (string)($record['request_code'] ?? $existing['request_code'] ?? $id),
+                        'recipient_name' => (string)($record['requester_name'] ?? $existing['requester_name'] ?? 'Requester'),
+                        'recipient_email' => (string)($record['requester_email'] ?? $existing['requester_email'] ?? ''),
+                        'date' => (string)($record['scheduled_date'] ?? $existing['scheduled_date'] ?? ''),
+                        'department' => 'Wastewater Services',
+                    ]);
+                } catch (Throwable $we) {
+                    error_log('ServiceRequestController workflow automation warning: ' . $we->getMessage());
                 }
             }
 
