@@ -977,11 +977,13 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider text-center mb-2">Enter 6-Digit Code</label>
+                        <label for="otpCodeInput" class="block text-xs font-bold text-gray-600 uppercase tracking-wider text-center mb-2">Enter 6-Digit Code</label>
                         <input
                             type="text"
                             id="otpCodeInput"
                             name="otp_code"
+                            inputmode="numeric"
+                            pattern="\d{6}"
                             maxlength="6"
                             placeholder="000000"
                             required
@@ -1155,15 +1157,19 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                     <p class="text-sm font-bold text-gray-800" id="resetMaskedEmail">u***@caloocan.gov.ph</p>
                 </div>
 
-                <form id="verifyCodeForm" class="space-y-4" onsubmit="handleForgotVerifyCode(event)">
+                <form id="verifyCodeForm" class="space-y-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1 text-center">Enter 6-Digit Code</label>
+                        <label for="forgotOtpInput" class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1 text-center">Enter 6-Digit Code</label>
                         <input
                             type="text"
                             id="forgotOtpInput"
+                            name="otp_code"
+                            inputmode="numeric"
+                            pattern="\d{6}"
                             maxlength="6"
                             placeholder="000000"
                             required
+                            autocomplete="one-time-code"
                             class="w-full py-2.5 text-center text-xl font-black tracking-[0.4em] font-mono border-2 border-brand-border rounded-xl focus:border-brand-medium focus:ring-2 focus:ring-brand-medium/20 outline-none text-brand-dark bg-gray-50"
                         />
                     </div>
@@ -1602,8 +1608,11 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
     }
 
     // STEP 3: Verify 6-Digit Code First
+    let isVerifyingForgotOtp = false;
     async function handleForgotVerifyCode(event) {
         event.preventDefault();
+        if (isVerifyingForgotOtp) return;
+
         const resetToken = document.getElementById('resetTokenHidden')?.value.trim();
         const otpCode = document.getElementById('forgotOtpInput')?.value.trim();
         const submitBtn = document.getElementById('verifyCodeBtn');
@@ -1616,6 +1625,7 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
             return;
         }
 
+        isVerifyingForgotOtp = true;
         submitBtn.disabled = true;
         btnText.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying Code...';
         if (errorBanner) errorBanner.classList.add('hidden');
@@ -1664,6 +1674,7 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
         } catch (error) {
             toast.error('Connection error. Please try again.', { title: 'Server Error' });
         } finally {
+            isVerifyingForgotOtp = false;
             submitBtn.disabled = false;
             btnText.textContent = 'Verify Security Code';
         }
@@ -2082,8 +2093,11 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
         }
     }
 
+    let isVerifyingOtp = false;
     async function handleVerifyOtp(event) {
         event.preventDefault();
+        if (isVerifyingOtp) return;
+
         const sessionToken = document.getElementById('otpSessionToken').value;
         const otpCode = document.getElementById('otpCodeInput').value.trim();
         const otpRememberEl = document.getElementById('otpRememberDevice');
@@ -2098,6 +2112,8 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
             return;
         }
 
+        isVerifyingOtp = true;
+        let isLocked = false;
         otpBtn.disabled = true;
         otpBtnText.innerHTML = '<span class="btn-loader"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span> Verifying Code...';
 
@@ -2135,6 +2151,7 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                 document.getElementById('otpCodeInput').value = '';
                 
                 if (data.locked) {
+                    isLocked = true;
                     document.getElementById('otpCodeInput').disabled = true;
                     document.getElementById('otpSubmitBtn').disabled = true;
                     document.getElementById('otpSubmitBtn').classList.add('opacity-50', 'cursor-not-allowed');
@@ -2146,9 +2163,37 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
             console.error('OTP Error:', error);
             toast.error('Verification error occurred. Please try again.', { title: 'System Error' });
         } finally {
-            otpBtn.disabled = false;
+            isVerifyingOtp = false;
+            if (!isLocked) {
+                otpBtn.disabled = false;
+            }
             otpBtnText.textContent = 'Verify & Access Portal';
         }
+    }
+
+    function bindOtpAutoSubmit(inputId, formId, errorBannerId) {
+        const input = document.getElementById(inputId);
+        const form = document.getElementById(formId);
+        if (!input || !form) return;
+
+        input.addEventListener('input', () => {
+            const digits = input.value.replace(/\D/g, '').slice(0, 6);
+            if (input.value !== digits) {
+                input.value = digits;
+            }
+
+            if (errorBannerId) {
+                document.getElementById(errorBannerId)?.classList.add('hidden');
+            }
+
+            if (digits.length === 6 && !input.disabled) {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+            }
+        });
     }
 
     function resendOtp() {
@@ -2183,6 +2228,10 @@ if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
 
         const resetForm = document.getElementById('resetForm');
         if (resetForm) resetForm.addEventListener('submit', handleResetPassword);
+
+        // Auto-submit 6-digit OTP inputs as soon as all 6 digits are entered or pasted
+        bindOtpAutoSubmit('otpCodeInput', 'otpForm', 'otpErrorBanner');
+        bindOtpAutoSubmit('forgotOtpInput', 'verifyCodeForm', 'forgotStep3ErrorBanner');
 
         // Clear error banners and red borders when user types
         const clearLoginErrors = () => {
