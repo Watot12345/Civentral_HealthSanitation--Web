@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../Core/Response.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../Constants/Permissions.php';
 require_once __DIR__ . '/../Models/Child.php';
+require_once __DIR__ . '/../Helpers/CitizenOwnershipHelper.php';
 
 use App\Constants\Permissions;
 use App\Services\PermissionService;
@@ -294,6 +295,11 @@ class ChildController extends BaseController
         if (isset($data['vaccine_compliance'])) {
             $dbData['vaccine_compliance'] = (int)$data['vaccine_compliance'];
         }
+
+        if (isset($data['citizen_user_id'])) {
+            $dbData['citizen_user_id'] = $data['citizen_user_id'];
+        }
+        $dbData = CitizenOwnershipHelper::propagateCitizenUserId($dbData, null, $isUpdate);
 
         return $dbData;
     }
