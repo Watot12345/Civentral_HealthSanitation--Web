@@ -18,14 +18,14 @@ class GeminiAiService
         Env::load();
         $this->apiKey = Env::get('GEMINI_API_KEY') ?: (getenv('GEMINI_API_KEY') ?: ($_ENV['GEMINI_API_KEY'] ?? null));
         $model = Env::get('GEMINI_MODEL');
-        $this->model = !empty($model) ? $model : 'gemini-2.5-flash';
+        $this->model = !empty($model) ? $model : 'gemini-3.6-flash';
         
         $fallbackConfig = Env::get('GEMINI_FALLBACK_MODELS');
         if ($fallbackConfig) {
             $configured = array_filter(array_map('trim', explode(',', $fallbackConfig)));
             $this->fallbackModels = $configured;
         } else {
-            $this->fallbackModels = ['gemini-3.6-flash'];
+            $this->fallbackModels = ['gemini-3.5-flash-lite'];
         }
 
         $this->cacheDir = __DIR__ . '/../../storage/cache';

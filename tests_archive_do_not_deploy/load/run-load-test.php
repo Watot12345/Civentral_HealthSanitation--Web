@@ -123,7 +123,10 @@ function executeConcurrentBatch(string $url, string $method, int $concurrency, i
         }
 
         foreach ($handles as $ch) {
-            $elapsedMs = round((microtime(true) - $timers[(int)$ch]) * 1000, 2);
+            $totalTimeSec = (float)curl_getinfo($ch, CURLINFO_TOTAL_TIME);
+            $elapsedMs = $totalTimeSec > 0
+                ? round($totalTimeSec * 1000, 2)
+                : round((microtime(true) - $timers[(int)$ch]) * 1000, 2);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $latencies[] = $elapsedMs;
             $statusCodes[$httpCode] = ($statusCodes[$httpCode] ?? 0) + 1;
