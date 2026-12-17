@@ -1,10 +1,18 @@
 <?php
 // api/treasury-webhook.php
-// Microservice Simulation: LGU Treasury Payment Webhook Receiver (Core Integration 2)
+// CIVENTRAL Revenue / Treasury Webhook Receiver (Supabase-backed with optional HMAC verification)
+// Accepts payment confirmation callbacks (payment.paid / payment.succeeded) and updates
+// matching Sanitary Permit or Wastewater Invoice records in Supabase.
+
+declare(strict_types=1);
+date_default_timezone_set('Asia/Manila');
+
+require_once __DIR__ . '/../Core/Env.php';
+Env::load();
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Civentral-Event, X-Civentral-Signature');
 header('Content-Type: application/json; charset=utf-8');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -16,68 +24,113 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     http_response_code(405);
     echo json_encode([
         'status' => 'error',
-        'message' => 'Method Not Allowed. Webhook expects POST.'
+        'message' => 'Method Not Allowed. Webhook expects POST.',
     ]);
     exit;
 }
 
-$rawInput = file_get_contents('php://input');
-$payload = json_decode($rawInput, true);
+$rawInput = (string)file_get_contents('php://input');
 
+// Verify HMAC-SHA256 signature if TREASURY_WEBHOOK_SECRET is configured in .env
+$webhookSecret = trim((string)Env::get('TREASURY_WEBHOOK_SECRET', ''));
+if ($webhookSecret !== '') {
+    $sigHeader = trim((string)($_SERVER['HTTP_X_CIVENTRAL_SIGNATURE'] ?? ''));
+    $expected = 'sha256=' . hash_hmac('sha256', $rawInput, $webhookSecret);
+    if ($sigHeader === '' || !hash_equals($expected, $sigHeader)) {
+        http_response_code(403);
+        echo json_encode([
+            'status' => 'error',
+            'message' => 'Invalid webhook signature.',
+        ]);
+        exit;
+    }
+}
+
+$payload = json_decode($rawInput, true);
 if (!is_array($payload)) {
     $payload = $_POST;
 }
 
-$event = $payload['event'] ?? 'payment.succeeded';
-$invoiceNumber = trim($payload['invoice_number'] ?? '');
-$orNumber = trim($payload['official_receipt_no'] ?? ('OR-' . date('Y') . '-' . rand(100000, 999999)));
-$amountPaid = floatval($payload['amount_paid'] ?? 0);
-$channel = trim($payload['payment_channel'] ?? 'GCASH');
-$paidAt = $payload['paid_at'] ?? date('c');
+$event = trim((string)($_SERVER['HTTP_X_CIVENTRAL_EVENT'] ?? $payload['event'] ?? 'payment.paid'));
+$reference = trim((string)(
+    $payload['application_id']
+    ?? $payload['invoice_number']
+    ?? $payload['account_number']
+    ?? $payload['reference_no']
+    ?? ''
+));
+$orNumber = trim((string)(
+    $payload['official_receipt_no']
+    ?? $payload['or_number']
+    ?? ('OR-' . date('Y') . '-' . random_int(100000, 999999))
+));
+$amountPaid = (float)($payload['amount_paid'] ?? $payload['amount'] ?? 0);
+$channel = trim((string)($payload['payment_method'] ?? $payload['payment_channel'] ?? 'GCash'));
+$paidAt = (string)($payload['paid_at'] ?? date('Y-m-d H:i:sP'));
 
-if (empty($invoiceNumber)) {
+if ($reference === '') {
     http_response_code(400);
     echo json_encode([
         'status' => 'error',
-        'message' => 'Missing required invoice_number in webhook payload.'
+        'message' => 'Missing required reference (application_id, invoice_number, or account_number) in webhook payload.',
     ]);
     exit;
 }
 
-// Attempt to record payment verification in system if DB connection is active
 $updatedRecord = false;
+$updatedTarget = null;
+
 try {
     require_once __DIR__ . '/../config/database.php';
-    if (isset($conn) && $conn instanceof mysqli) {
-        // Safe check if table exists
-        $check = $conn->query("SHOW TABLES LIKE 'sanitation_permits'");
-        if ($check && $check->num_rows > 0) {
-            $stmt = $conn->prepare("UPDATE sanitation_permits SET status = 'paid', payment_status = 'paid' WHERE application_number = ? OR invoice_number = ?");
-            if ($stmt) {
-                $stmt->bind_param('ss', $invoiceNumber, $invoiceNumber);
-                $stmt->execute();
-                if ($stmt->affected_rows > 0) {
-                    $updatedRecord = true;
-                }
-                $stmt->close();
-            }
+    $db = Database::getInstance();
+
+    // 1. Try matching a Sanitary Permit by permit_id (primary Supabase column) or permit_number
+    $permits = $db->select('permits', ['permit_id' => $reference]);
+    if (empty($permits)) {
+        $permits = $db->select('permits', ['permit_number' => $reference]);
+    }
+    if (!empty($permits[0]['id'])) {
+        $db->update('permits', [
+            'paid' => true,
+            'payment_status' => 'paid',
+            'payment_method' => $channel,
+            'or_number' => $orNumber,
+        ], ['id' => $permits[0]['id']], true);
+        $updatedRecord = true;
+        $updatedTarget = 'permits';
+    }
+
+    // 2. Otherwise try matching a Wastewater Invoice by invoice_id or service_request_id
+    if (!$updatedRecord) {
+        $invoices = $db->select('wastewater_invoices', ['invoice_id' => $reference]);
+        if (empty($invoices)) {
+            $invoices = $db->select('wastewater_invoices', ['service_request_id' => $reference]);
+        }
+        if (!empty($invoices[0]['id'])) {
+            $db->update('wastewater_invoices', [
+                'status' => 'paid',
+                'payment_method' => $channel,
+                'or_number' => $orNumber,
+                'paid_at' => $paidAt,
+            ], ['id' => $invoices[0]['id']], true);
+            $updatedRecord = true;
+            $updatedTarget = 'wastewater_invoices';
         }
     }
-} catch (Throwable $e) {
-    // Non-blocking in simulation environment
+} catch (\Throwable $e) {
+    error_log('api/treasury-webhook.php Supabase update warning: ' . $e->getMessage());
 }
 
 http_response_code(200);
 echo json_encode([
     'status' => 'success',
-    'message' => 'Webhook received and verified. Official Treasury OR registered into Health & Sanitation MIS.',
+    'message' => 'Treasury webhook received and processed.',
     'event' => $event,
-    'invoice_number' => $invoiceNumber,
+    'reference' => $reference,
     'official_receipt_no' => $orNumber,
     'amount_paid' => number_format($amountPaid, 2, '.', ''),
     'payment_channel' => $channel,
     'paid_at' => $paidAt,
-    'sanitation_permit_status' => 'PAID_READY_FOR_RELEASE',
-    'system_action' => 'Release clearance certificate lock removed; permit validated for download/issuance.',
-    'db_updated' => $updatedRecord
+    'db_updated' => $updatedRecord,
+    'updated_table' => $updatedTarget,
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);

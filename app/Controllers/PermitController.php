@@ -348,7 +348,7 @@ class PermitController extends BaseController
                 require_once __DIR__ . '/../services/WorkflowAutomationService.php';
                 $automation = new \WorkflowAutomationService();
                 $automation->notifyStatusChange('permit', $status, [
-                    'reference' => (string)($permit['permit_number'] ?? $permit['application_number'] ?? $id),
+                    'reference' => (string)($permit['permit_id'] ?? $permit['permit_number'] ?? $permit['application_number'] ?? $id),
                     'recipient_name' => (string)($permit['owner_name'] ?? $permit['business_name'] ?? 'Applicant'),
                     'recipient_email' => (string)($permit['email'] ?? $permit['owner_email'] ?? ''),
                     'reason' => (string)($updateData['rejection_reason'] ?? ''),
