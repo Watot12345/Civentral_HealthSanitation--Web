@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../../Core/BaseController.php';
 require_once __DIR__ . '/../Constants/Permissions.php';
 require_once __DIR__ . '/../Models/Permit.php';
+require_once __DIR__ . '/../Helpers/CitizenOwnershipHelper.php';
 
 use App\Constants\Permissions;
 
@@ -758,12 +759,12 @@ class PermitController extends BaseController
 
         $dbData['updated_at'] = date('Y-m-d H:i:sP');
 
-        return $dbData;
+        return CitizenOwnershipHelper::propagateCitizenUserId($dbData, null, $isUpdate);
     }
 
     private function enrichPermit(array $p): array
     {
-        return [
+        return CitizenOwnershipHelper::attachVerifiedCitizenFlags([
             'id' => (int)($p['id'] ?? 0),
             'permit_id' => $p['permit_id'] ?? '',
             'applicant' => $p['applicant'] ?? '',
@@ -786,7 +787,7 @@ class PermitController extends BaseController
             'rejection_reason' => $p['rejection_reason'] ?? null, // CRITICAL: Include in response
             'created_at' => $p['created_at'] ?? '',
             'updated_at' => $p['updated_at'] ?? ''
-        ];
+        ], $p);
     }
 
     /**

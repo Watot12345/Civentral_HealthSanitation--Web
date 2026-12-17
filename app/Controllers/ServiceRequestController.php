@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../Core/BaseController.php';
 require_once __DIR__ . '/../Models/ServiceRequest.php';
 require_once __DIR__ . '/../Constants/Permissions.php';
 require_once __DIR__ . '/../Policies/SepticTankPolicy.php';
+require_once __DIR__ . '/../Helpers/CitizenOwnershipHelper.php';
 
 use App\Constants\Permissions;
 use App\Policies\SepticTankPolicy;
@@ -90,6 +91,7 @@ class ServiceRequestController extends BaseController
                 if (empty($req['address']) && !empty($t['address'])) {
                     $req['address'] = $t['address'];
                 }
+                $req = CitizenOwnershipHelper::attachVerifiedCitizenFlags($req, $req);
                 $idx++;
             }
             unset($req);
@@ -134,9 +136,13 @@ class ServiceRequestController extends BaseController
                 return $matchSearch && $matchStatus && $matchType && $matchPriority;
             }));
             $total = count($filtered);
+            $pageData = array_map(
+                fn($r) => CitizenOwnershipHelper::attachVerifiedCitizenFlags($r, $r),
+                array_slice($filtered, $offset, $limit)
+            );
             return [
                 'success'     => true,
-                'data'        => array_slice($filtered, $offset, $limit),
+                'data'        => $pageData,
                 'total'       => $total,
                 'page'        => $page,
                 'limit'       => $limit,
@@ -153,7 +159,7 @@ class ServiceRequestController extends BaseController
 
             $req = $this->model->find($id);
             if (!$req) return ['success' => false, 'message' => 'Service request not found', 'code' => 404];
-            return ['success' => true, 'data' => $req];
+            return ['success' => true, 'data' => CitizenOwnershipHelper::attachVerifiedCitizenFlags($req, $req)];
         });
     }
 
@@ -289,6 +295,7 @@ class ServiceRequestController extends BaseController
                         'preferred_time','assigned_to','provider_id','status','priority',
                         'notes','feedback','rating','completed_at'];
             $data = array_intersect_key($d, array_flip($allowed));
+            $data = CitizenOwnershipHelper::propagateCitizenUserId($data, null, true);
             if (empty($data)) return ['success' => false, 'message' => 'No valid fields to update', 'code' => 422];
 
             $result = $this->model->updateById($id, $data);
