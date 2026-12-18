@@ -101,9 +101,8 @@ try {
     if (!empty($permits[0]['id'])) {
         $db->update('permits', [
             'paid' => true,
-            'payment_status' => 'paid',
             'payment_method' => $channel,
-            'or_number' => $orNumber,
+            'payment_reference' => $orNumber,
         ], ['id' => $permits[0]['id']], true);
         $updatedRecord = true;
         $updatedTarget = 'permits';
@@ -119,9 +118,12 @@ try {
             $db->update('wastewater_invoices', [
                 'status' => 'paid',
                 'payment_method' => $channel,
-                'or_number' => $orNumber,
+                'payment_reference' => $orNumber,
                 'paid_at' => $paidAt,
             ], ['id' => $invoices[0]['id']], true);
+            if (!empty($invoices[0]['service_request_id'])) {
+                $db->update('service_requests', ['status' => 'scheduled'], ['request_id' => $invoices[0]['service_request_id']], true);
+            }
             $updatedRecord = true;
             $updatedTarget = 'wastewater_invoices';
         }

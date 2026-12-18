@@ -596,9 +596,33 @@ class SchedulerService
                 if (!is_array($rows)) {
                     return [];
                 }
-                return array_values(array_filter($rows, static function ($inv): bool {
+                $unpaid = array_values(array_filter($rows, static function ($inv): bool {
                     return strtolower((string)($inv['status'] ?? '')) !== 'paid';
                 }));
+                if (empty($unpaid)) {
+                    return [];
+                }
+                // Resolve citizen_user_id from linked service_requests (wastewater_invoices links via service_request_id)
+                $srRows = $db->select('service_requests', [], ['limit' => 200, 'order' => 'id.desc']);
+                $citizenByReq = [];
+                if (is_array($srRows)) {
+                    foreach ($srRows as $sr) {
+                        $rid = trim((string)($sr['request_id'] ?? ''));
+                        if ($rid !== '' && !empty($sr['citizen_user_id'])) {
+                            $citizenByReq[$rid] = (int)$sr['citizen_user_id'];
+                        }
+                    }
+                }
+                foreach ($unpaid as &$inv) {
+                    if (empty($inv['citizen_user_id']) && !empty($inv['service_request_id'])) {
+                        $srKey = trim((string)$inv['service_request_id']);
+                        if (isset($citizenByReq[$srKey])) {
+                            $inv['citizen_user_id'] = $citizenByReq[$srKey];
+                        }
+                    }
+                }
+                unset($inv);
+                return $unpaid;
             },
             static function (string $table, $id, array $fields) use ($db): void {
                 if ($table === 'service_requests' && !is_numeric($id)) {
@@ -692,9 +716,8 @@ class SchedulerService
             $method = (string)($paidTx['payment_method'] ?? 'Online');
             $updater('permits', $permit['id'], [
                 'paid' => true,
-                'payment_status' => 'paid',
                 'payment_method' => $method,
-                'or_number' => $orNumber !== '' ? $orNumber : null,
+                'payment_reference' => $orNumber !== '' ? $orNumber : null,
             ]);
             $permitsReconciled++;
         }
@@ -723,7 +746,7 @@ class SchedulerService
             $updater('wastewater_invoices', $inv['id'], [
                 'status' => 'paid',
                 'payment_method' => $method,
-                'or_number' => $orNumber !== '' ? $orNumber : null,
+                'payment_reference' => $orNumber !== '' ? $orNumber : null,
                 'paid_at' => (string)($paidTx['paid_at'] ?? date('Y-m-d H:i:sP')),
             ]);
             if ($srRef !== '') {

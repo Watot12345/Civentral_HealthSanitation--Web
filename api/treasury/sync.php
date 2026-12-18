@@ -89,9 +89,12 @@ try {
                     $db->update('wastewater_invoices', [
                         'status' => 'paid',
                         'payment_method' => $paymentMethod,
-                        'or_number' => $orNumber,
+                        'payment_reference' => $orNumber,
                         'paid_at' => (string)($paidTx['paid_at'] ?? date('Y-m-d H:i:sP')),
                     ], ['id' => $existing[0]['id']], true);
+                    if (!empty($existing[0]['service_request_id'])) {
+                        $db->update('service_requests', ['status' => 'scheduled'], ['request_id' => $existing[0]['service_request_id']], true);
+                    }
                     $dbUpdated = true;
                 }
             } else {
@@ -102,9 +105,8 @@ try {
                 if (!empty($existing[0]['id'])) {
                     $db->update('permits', [
                         'paid' => true,
-                        'payment_status' => 'paid',
                         'payment_method' => $paymentMethod,
-                        'or_number' => $orNumber,
+                        'payment_reference' => $orNumber,
                     ], ['id' => $existing[0]['id']], true);
                     $dbUpdated = true;
                 }
