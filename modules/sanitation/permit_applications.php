@@ -1136,6 +1136,10 @@ function renderTable(permits) {
 
         const maskedApplicant = maskName(p.applicant);
         const maskedOwner = maskName(p.owner_name);
+        const isVerifiedCitizen = Boolean(p.is_verified_citizen) || (Number(p.citizen_user_id) > 0);
+        const verifiedCitizenBadge = isVerifiedCitizen
+            ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold mt-1 bg-sky-100 text-sky-800 border border-sky-200" title="Linked to Verified CIVentral Citizen Account"><i class="fa-solid fa-circle-check text-sky-600"></i> Verified Citizen</span>'
+            : '';
 
         return `
         <tr class="border-b border-slate-100 hover:bg-brand-light/40 transition-colors permit-row"
@@ -1145,6 +1149,7 @@ function renderTable(permits) {
                 <div>
                     <p class="font-semibold text-slate-800 text-sm maskable" data-real="${escapeHtml(p.applicant || '')}" data-masked="${escapeHtml(maskedApplicant)}">${escapeHtml(p.applicant || '')}</p>
                     <p class="text-xs text-slate-400 maskable" data-real="${escapeHtml(p.owner_name || '')}" data-masked="${escapeHtml(maskedOwner)}">${escapeHtml(p.owner_name || '')}</p>
+                    ${verifiedCitizenBadge}
                 </div>
             </td>
             <td class="px-4 py-3 text-slate-600 text-xs">${escapeHtml(p.business_type || '')}</td>
@@ -1439,6 +1444,7 @@ async function viewPermit(id) {
                         <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold mt-1 ${statusColor}">
                             ${statusLabel.toUpperCase()}
                         </span>
+                        ${(Boolean(p.is_verified_citizen) || (Number(p.citizen_user_id) > 0)) ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold mt-1 ml-1 bg-sky-100 text-sky-800 border border-sky-200" title="Linked to Verified CIVentral Citizen Account"><i class="fa-solid fa-circle-check text-sky-600"></i> Verified Citizen</span>' : ''}
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-4">

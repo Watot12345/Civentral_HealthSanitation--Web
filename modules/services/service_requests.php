@@ -315,6 +315,9 @@ $title = 'Service Requests';
                             <div>
                                 <p class="font-semibold text-slate-800 text-sm"><?php echo $request['owner_name']; ?></p>
                                 <p class="text-xs text-slate-400"><?php echo $request['tank_id']; ?></p>
+                                <?php if (!empty($request['is_verified_citizen']) || (int)($request['citizen_user_id'] ?? 0) > 0): ?>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold mt-1 bg-sky-100 text-sky-800 border border-sky-200" title="Linked to Verified CIVentral Citizen Account"><i class="fa-solid fa-circle-check text-sky-600"></i> Verified Citizen</span>
+                                <?php endif; ?>
                             </div>
                         </td>
                         <td class="px-4 py-3">
