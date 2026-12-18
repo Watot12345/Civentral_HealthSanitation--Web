@@ -31,8 +31,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 
 $rawInput = (string)file_get_contents('php://input');
 
-// Verify HMAC-SHA256 signature if TREASURY_WEBHOOK_SECRET is configured in .env
+// Verify HMAC-SHA256 signature; fail closed in production if TREASURY_WEBHOOK_SECRET is not configured
+$appEnv = strtolower(trim((string)Env::get('APP_ENV', 'production')));
 $webhookSecret = trim((string)Env::get('TREASURY_WEBHOOK_SECRET', ''));
+if ($webhookSecret === '' && $appEnv === 'production') {
+    http_response_code(503);
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'Treasury webhook secret is not configured for production.',
+    ]);
+    exit;
+}
 if ($webhookSecret !== '') {
     $sigHeader = trim((string)($_SERVER['HTTP_X_CIVENTRAL_SIGNATURE'] ?? ''));
     $expected = 'sha256=' . hash_hmac('sha256', $rawInput, $webhookSecret);

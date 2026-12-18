@@ -16,6 +16,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] !== 'GET' && (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true)) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Authentication required.']);
+    exit;
+}
+
 require_once __DIR__ . '/../app/Models/Announcement.php';
 
 function compressImageFile(string $sourcePath): void {

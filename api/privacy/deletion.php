@@ -8,7 +8,20 @@ require_once __DIR__ . '/../../app/Models/DataDeletionRequest.php';
 require_once __DIR__ . '/../../app/services/RateLimiterService.php';
 
 Env::load();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Content-Type: application/json');
+
+if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
+    http_response_code(401);
+    Response::error('Authentication required.', [], 401);
+    exit;
+}
+
+$sessionRole = strtolower(trim((string)($_SESSION['role_description'] ?? $_SESSION['role'] ?? $_SESSION['user_role'] ?? '')));
+$isAdmin = str_contains($sessionRole, 'admin') || str_contains($sessionRole, 'director') || str_contains($sessionRole, 'super');
+$sessionActor = trim((string)($_SESSION['full_name'] ?? $_SESSION['user_full_name'] ?? $_SESSION['username'] ?? 'Staff'));
 
 $limiter = new RateLimiterService();
 $ipCheck = $limiter->check();
@@ -40,8 +53,13 @@ if ($method === 'POST') {
     }
 
     if ($action === 'approve') {
+        if (!$isAdmin) {
+            http_response_code(403);
+            Response::error('Forbidden: Administrator privileges required to approve deletion requests.', [], 403);
+            exit;
+        }
         $requestId = (int)($input['request_id'] ?? 0);
-        $adminUser = trim((string)($input['admin_user'] ?? 'admin'));
+        $adminUser = $sessionActor;
 
         if ($requestId <= 0) {
             Response::error('Invalid request_id.', [], 400);
@@ -58,7 +76,12 @@ if ($method === 'POST') {
     }
 
     if ($action === 'execute') {
-        $executor = trim((string)($input['executor'] ?? 'admin_manual'));
+        if (!$isAdmin) {
+            http_response_code(403);
+            Response::error('Forbidden: Administrator privileges required to execute deletion requests.', [], 403);
+            exit;
+        }
+        $executor = $sessionActor;
         $count = $model->processApprovedRequests($executor);
         Response::success(['processed_count' => $count], "Executed {$count} approved deletion request(s).");
         exit;
@@ -66,6 +89,11 @@ if ($method === 'POST') {
 }
 
 if ($method === 'GET') {
+    if (!$isAdmin) {
+        http_response_code(403);
+        Response::error('Forbidden: Administrator privileges required to view deletion requests.', [], 403);
+        exit;
+    }
     $pending = $model->getPendingRequests();
     Response::success($pending, 'Pending deletion requests retrieved.');
     exit;
