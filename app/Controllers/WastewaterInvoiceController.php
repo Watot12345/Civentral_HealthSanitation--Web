@@ -216,23 +216,16 @@ class WastewaterInvoiceController extends BaseController
             $result = $this->model->updateById($id, $data);
             $record = $result[0] ?? $result;
 
-            // Automatically complete any linked active service request or maintenance record upon payment
+            // Business Process Rule: Payment verification unlocks the service request for hauler dispatch ('scheduled'),
+            // NEVER prematurely 'completed'. Physical desludging completion is recorded by MaintenanceRecordController.
             try {
                 if (!empty($existing['service_request_id'])) {
                     require_once __DIR__ . '/../Models/ServiceRequest.php';
                     $srModel = new ServiceRequest();
-                    $srModel->updateById($existing['service_request_id'], ['status' => 'completed', 'completed_at' => date('c')]);
-                }
-                if (!empty($existing['tank_id'])) {
-                    require_once __DIR__ . '/../Models/MaintenanceRecord.php';
-                    $mrModel = new MaintenanceRecord();
-                    $activeMaint = $mrModel->findActiveByTankId($existing['tank_id']);
-                    if ($activeMaint && isset($activeMaint['id'])) {
-                        $mrModel->updateById($activeMaint['id'], [
-                            'status' => 'completed',
-                            'completed_date' => date('Y-m-d'),
-                            'completed_time' => date('H:i:s')
-                        ]);
+                    $sr = $srModel->find($existing['service_request_id']);
+                    $currentSrStatus = strtolower((string)($sr['status'] ?? 'pending'));
+                    if ($currentSrStatus === 'pending' || $currentSrStatus === '') {
+                        $srModel->updateById($existing['service_request_id'], ['status' => 'scheduled']);
                     }
                 }
             } catch (Throwable $e) {

@@ -34,6 +34,7 @@ class SchedulerService
         $results['permit_renewals'] = $this->runJob('permit_renewals', $triggeredBy);
         $results['surveillance_thresholds'] = $this->runJob('surveillance_thresholds', $triggeredBy);
         $results['scheduled_reports'] = $this->runJob('scheduled_reports', $triggeredBy);
+        $results['treasury_reconciliation'] = $this->runJob('treasury_reconciliation', $triggeredBy);
         $results['system_maintenance'] = $this->runJob('system_maintenance', $triggeredBy);
 
         $totalDurationMs = (int)round((microtime(true) - $startTime) * 1000);
@@ -81,6 +82,7 @@ class SchedulerService
             'permit_renewals'           => ['PermitRenewalNoticeJob', 'processPermitRenewals'],
             'surveillance_thresholds'   => ['SurveillanceThresholdJob', 'checkSurveillanceThresholds'],
             'scheduled_reports'         => ['ScheduledReportDispatchJob', 'dispatchScheduledReports'],
+            'treasury_reconciliation'   => ['TreasuryPaymentReconciliationJob', 'runTreasuryReconciliation'],
             'system_maintenance'       => ['SystemMaintenanceJob', 'runSystemMaintenance'],
             'database_backup'          => ['AutomatedDatabaseBackupJob', 'runAutomatedBackup']
         ];
@@ -568,5 +570,174 @@ class SchedulerService
         } finally {
             @file_put_contents($path, (string)$currentTs, LOCK_EX);
         }
+    }
+
+    /**
+     * Job 7: Automated Treasury Payment Reconciliation
+     * Polls live CIVENTRAL Revenue API for unpaid citizen permits & wastewater invoices
+     * and unlocks them once City Treasury confirms payment + Official Receipt.
+     *
+     * @return array<string, mixed>
+     */
+    public function runTreasuryReconciliation(): array
+    {
+        require_once __DIR__ . '/TreasuryService.php';
+        $treasury = new \TreasuryService();
+        $db = $this->db;
+
+        return self::reconcileTreasuryPayments(
+            $treasury,
+            static function () use ($db): array {
+                $rows = $db->select('permits', ['paid' => 'false'], ['limit' => 100, 'order' => 'id.desc']);
+                return is_array($rows) ? $rows : [];
+            },
+            static function () use ($db): array {
+                $rows = $db->select('wastewater_invoices', [], ['limit' => 100, 'order' => 'id.desc']);
+                if (!is_array($rows)) {
+                    return [];
+                }
+                return array_values(array_filter($rows, static function ($inv): bool {
+                    return strtolower((string)($inv['status'] ?? '')) !== 'paid';
+                }));
+            },
+            static function (string $table, $id, array $fields) use ($db): void {
+                if ($table === 'service_requests' && !is_numeric($id)) {
+                    $db->update('service_requests', $fields, ['request_id' => $id], true);
+                } else {
+                    $db->update($table, $fields, ['id' => $id], true);
+                }
+            }
+        );
+    }
+
+    /**
+     * Testable core reconciliation logic for unpaid citizen permits & wastewater invoices.
+     *
+     * @param \TreasuryService $treasury
+     * @param callable         $fetchUnpaidPermits   fn(): array
+     * @param callable         $fetchUnpaidInvoices  fn(): array
+     * @param callable         $updater              fn(string $table, mixed $id, array $fields): void
+     * @return array<string, mixed>
+     */
+    public static function reconcileTreasuryPayments(
+        $treasury,
+        callable $fetchUnpaidPermits,
+        callable $fetchUnpaidInvoices,
+        callable $updater,
+        int $maxCitizens = 15
+    ): array {
+        $permitsReconciled = 0;
+        $invoicesReconciled = 0;
+        /** @var array<int, array<int, array<string, mixed>>> */
+        $paymentsCache = [];
+        $paidStatuses = ['paid', 'completed', 'succeeded', 'verified', 'settled'];
+
+        $lookupPaid = static function (int $citizenId, array $references) use ($treasury, &$paymentsCache, $maxCitizens, $paidStatuses): ?array {
+            if (!array_key_exists($citizenId, $paymentsCache)) {
+                if (count($paymentsCache) >= $maxCitizens) {
+                    return null;
+                }
+                $history = $treasury->getCitizenPayments($citizenId);
+                $paymentsCache[$citizenId] = (!empty($history['success']) && is_array($history['payments'] ?? null))
+                    ? $history['payments']
+                    : [];
+            }
+
+            $needles = array_values(array_filter(array_map(
+                static fn($r) => strtolower(trim((string)$r)),
+                $references
+            )));
+            if (empty($needles)) {
+                return null;
+            }
+
+            foreach ($paymentsCache[$citizenId] as $tx) {
+                if (!is_array($tx)) {
+                    continue;
+                }
+                $txStatus = strtolower(trim((string)($tx['status'] ?? $tx['payment_status'] ?? '')));
+                if (!in_array($txStatus, $paidStatuses, true)) {
+                    continue;
+                }
+                $candidates = [
+                    strtolower(trim((string)($tx['application_id'] ?? ''))),
+                    strtolower(trim((string)($tx['account_number'] ?? ''))),
+                    strtolower(trim((string)($tx['reference_no'] ?? ''))),
+                ];
+                foreach ($needles as $needle) {
+                    if (in_array($needle, $candidates, true)) {
+                        return $tx;
+                    }
+                }
+            }
+            return null;
+        };
+
+        $unpaidPermits = $fetchUnpaidPermits();
+        foreach ($unpaidPermits as $permit) {
+            if (!is_array($permit)) {
+                continue;
+            }
+            $citizenId = (int)($permit['citizen_user_id'] ?? 0);
+            $ref = trim((string)($permit['permit_id'] ?? $permit['permit_number'] ?? ''));
+            if ($citizenId <= 0 || $ref === '' || !empty($permit['paid'])) {
+                continue;
+            }
+            $paidTx = $lookupPaid($citizenId, [$ref]);
+            if ($paidTx === null) {
+                continue;
+            }
+
+            $orNumber = (string)($paidTx['official_receipt_no'] ?? $paidTx['reference_no'] ?? '');
+            $method = (string)($paidTx['payment_method'] ?? 'Online');
+            $updater('permits', $permit['id'], [
+                'paid' => true,
+                'payment_status' => 'paid',
+                'payment_method' => $method,
+                'or_number' => $orNumber !== '' ? $orNumber : null,
+            ]);
+            $permitsReconciled++;
+        }
+
+        $unpaidInvoices = $fetchUnpaidInvoices();
+        foreach ($unpaidInvoices as $inv) {
+            if (!is_array($inv)) {
+                continue;
+            }
+            if (strtolower((string)($inv['status'] ?? '')) === 'paid') {
+                continue;
+            }
+            $citizenId = (int)($inv['citizen_user_id'] ?? 0);
+            $invRef = trim((string)($inv['invoice_id'] ?? ''));
+            $srRef = trim((string)($inv['service_request_id'] ?? ''));
+            if ($citizenId <= 0 || ($invRef === '' && $srRef === '')) {
+                continue;
+            }
+            $paidTx = $lookupPaid($citizenId, [$invRef, $srRef]);
+            if ($paidTx === null) {
+                continue;
+            }
+
+            $orNumber = (string)($paidTx['official_receipt_no'] ?? $paidTx['reference_no'] ?? '');
+            $method = (string)($paidTx['payment_method'] ?? 'Online');
+            $updater('wastewater_invoices', $inv['id'], [
+                'status' => 'paid',
+                'payment_method' => $method,
+                'or_number' => $orNumber !== '' ? $orNumber : null,
+                'paid_at' => (string)($paidTx['paid_at'] ?? date('Y-m-d H:i:sP')),
+            ]);
+            if ($srRef !== '') {
+                // Advance paid request to 'scheduled' (ready for hauler dispatch — NEVER premature 'completed')
+                $updater('service_requests', $srRef, ['status' => 'scheduled']);
+            }
+            $invoicesReconciled++;
+        }
+
+        return [
+            'citizens_checked' => count($paymentsCache),
+            'permits_reconciled' => $permitsReconciled,
+            'invoices_reconciled' => $invoicesReconciled,
+            'executed_at' => date('c'),
+        ];
     }
 }

@@ -12,6 +12,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     exit;
 }
 
+require_once __DIR__ . '/../../Core/Env.php';
+Env::load();
+if (strtolower(trim((string)Env::get('APP_ENV', 'production'))) === 'production') {
+    http_response_code(410);
+    echo json_encode([
+        'status' => 'error',
+        'message' => 'Legacy Treasury simulator is disabled in production. Use live CIVENTRAL Revenue API at https://revenue.civentral.tech/api/citizen/treasury/payments.php.',
+    ]);
+    exit;
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     http_response_code(405);
     echo json_encode([

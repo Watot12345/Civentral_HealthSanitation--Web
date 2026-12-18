@@ -48,13 +48,8 @@ $action = strtolower(trim((string)($input['action'] ?? 'verify_status')));
 $treasury = new TreasuryService();
 
 try {
-    if ($action === 'initiate') {
-        $result = $treasury->initiateCitizenPayment($input);
-        http_response_code(!empty($result['success']) ? 200 : 422);
-        echo json_encode($result);
-        exit;
-    }
-
+    // Health & Sanitation Staff ERP is strictly Application + Treasury Payment Verification only.
+    // Payment collection & checkout initiation are owned by City Treasury (revenue.civentral.tech).
     if ($action === 'verify_status') {
         $citizenUserId = (int)($input['citizen_user_id'] ?? 0);
         $reference = trim((string)($input['application_id'] ?? $input['account_number'] ?? $input['invoice_number'] ?? ''));
