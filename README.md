@@ -38,13 +38,28 @@ To ensure this module remains highly decoupled and resilient, we strictly adhere
 *   **Purpose:** Eliminates duplicate data entry and prevents human error.
 *   **Mechanism:** When registering a patient, our system sends a `GET` request to `api/v1/citizens.php?citizen_id={id}`. The registry returns verified demographic data (Name, DOB, Address), which is parsed to instantly auto-fill our clinical registration forms.
 
-### Integration 2: Central Treasury (API Client & Webhook Receiver)
-*   **Purpose:** Enforces strict separation of duties. The Health Department does not collect physical cash for permits or fines.
-*   **Mechanism:** Our system generates an invoice and `POST`s the billing data to the Treasury. Once the citizen pays, the Treasury fires a `POST` Webhook back to our system, which automatically updates the status to "PAID" and releases the permit.
+### Integration 2: Central Treasury / Revenue (`https://revenue.civentral.tech`)
+*   **Purpose:** Enforces strict separation of duties. Health & Sanitation handles **applications, inspections, and Order of Payment assessments only** — City Treasury owns payment collection and Official Receipt (OR) issuance.
+*   **Mechanism:**
+    *   **Automated Reconciliation:** `SchedulerService::reconcileTreasuryPayments()` polls `GET https://revenue.civentral.tech/api/citizen/treasury/payments.php?citizen_id={id}` every 5 minutes (deduplicated per citizen) to verify paid Sanitary Permits (`permits`) and Wastewater Invoices (`wastewater_invoices`), recording Treasury's OR and unlocking permits or scheduling hauler dispatch.
+    *   **Manual Verification Endpoint:** Authenticated staff can trigger verification via `POST /api/treasury/sync.php` (`action=verify_status`).
+    *   **Webhook Receiver (Optional):** `POST /api/treasury-webhook.php` accepts `payment.paid` callbacks signed with `X-Civentral-Signature: sha256=<HMAC>` (`TREASURY_WEBHOOK_SECRET` required in production; fails closed with HTTP `503` if unset).
 
 ### Integration 3: Business Permits / BPLO (API Provider)
 *   **Purpose:** Acts as the digital gatekeeper for commercial operations.
-*   **Mechanism:** The BPLO system `GET`s our `clearance_status` API. If our system returns `clearance_valid: false`, the BPLO automatically blocks the issuance of the Mayor's Business Permit.
+*   **Mechanism:** The BPLO system `GET`s our `api/v1/clearance_status.php` API. If our system returns `clearance_valid: false`, the BPLO automatically blocks the issuance of the Mayor's Business Permit.
+
+### Integration 4: Disaster Risk Reduction & Management (DRRM / CDRRMO) — Health Surveillance API (API Provider)
+*   **Purpose:** Shares real-time, **RA 10173-compliant anonymized barangay-level disease surveillance & outbreak data** (e.g., Leptospirosis, Dengue, Cholera, Acute Watery Diarrhea, Measles) with the DRRM dev team for flood/evacuation risk mapping — **zero patient PII** (`patient_name`, `contact_number`, `address`, `email`, and `citizen_user_id` are never exposed).
+*   **Endpoint:** `GET /api/v1/surveillance_drrm.php` (read-only, rate-limited to 60 req/min)
+*   **Authentication:** Pass `X-API-Key: <DRRM_API_KEY>` (or `Authorization: Bearer <DRRM_API_KEY>`). Configure `DRRM_API_KEY` in `.env` (fails closed with HTTP `503` in production if unset).
+*   **Query Parameters (Optional):** `from=YYYY-MM-DD`, `to=YYYY-MM-DD`, `barangay=<name/number>`, `disease=<name>`
+*   **Quick Start (`curl`):**
+    ```bash
+    curl -X GET "https://<your-health-domain>/api/v1/surveillance_drrm.php?from=2026-12-01&to=2026-12-31" \
+      -H "X-API-Key: YOUR_DRRM_API_KEY"
+    ```
+*   **Full Documentation & Sample JSON Payload:** See [docs/DRRM_API_INTEGRATION_GUIDE.md](docs/DRRM_API_INTEGRATION_GUIDE.md).
 
 ---
 
