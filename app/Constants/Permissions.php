@@ -42,6 +42,7 @@ class Permissions
     // Sanitation Permits (5)
     public const PERMITS_VIEW        = 'permits.view';
     public const PERMITS_CREATE      = 'permits.create';
+    public const PERMITS_EDIT        = 'permits.edit';
     public const PERMITS_APPROVE     = 'permits.approve';
     public const INSPECTIONS_VIEW    = 'inspections.view';
     public const INSPECTIONS_CONDUCT = 'inspections.conduct';
@@ -93,6 +94,7 @@ class Permissions
             self::PRESCRIPTIONS_CREATE,
             self::PERMITS_VIEW,
             self::PERMITS_CREATE,
+            self::PERMITS_EDIT,
             self::PERMITS_APPROVE,
             self::INSPECTIONS_VIEW,
             self::INSPECTIONS_CONDUCT,

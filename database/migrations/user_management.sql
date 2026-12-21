@@ -100,6 +100,7 @@ INSERT INTO public.permissions (module, slug, label) VALUES
   ('Sanitation Permits', 'permits.view', 'View Permits'),
   ('Sanitation Permits', 'permits.create', 'Create Permits'),
   ('Sanitation Permits', 'permits.approve', 'Approve Permits'),
+  ('Sanitation Permits', 'permits.edit', 'Edit Permits'),
   ('Sanitation Permits', 'inspections.view', 'View Inspections'),
   ('Sanitation Permits', 'inspections.conduct', 'Conduct Inspections'),
   ('Immunization & Nutrition', 'immunization.view', 'View Records'),
@@ -166,7 +167,7 @@ SELECT 8, id FROM public.permissions WHERE slug IN ('dashboard.view','patients.v
 
 -- 9. Sanitation Director (Role 9)
 INSERT INTO public.role_permissions (role_id, permission_id)
-SELECT 9, id FROM public.permissions WHERE slug IN ('dashboard.view','analytics.view','reports.view','compliance.view','permits.view','permits.create','permits.approve','inspections.view','inspections.conduct','users.view','logs.view') ON CONFLICT (role_id, permission_id) DO NOTHING;
+SELECT 9, id FROM public.permissions WHERE slug IN ('dashboard.view','analytics.view','reports.view','compliance.view','permits.view','permits.create','permits.edit','permits.approve','inspections.view','inspections.conduct','users.view','logs.view') ON CONFLICT (role_id, permission_id) DO NOTHING;
 
 -- 10. Inspector (Role 10)
 INSERT INTO public.role_permissions (role_id, permission_id)
@@ -174,7 +175,7 @@ SELECT 10, id FROM public.permissions WHERE slug IN ('dashboard.view','reports.v
 
 -- 11. Permit Clerk (Role 11)
 INSERT INTO public.role_permissions (role_id, permission_id)
-SELECT 11, id FROM public.permissions WHERE slug IN ('dashboard.view','permits.view','permits.create','inspections.view') ON CONFLICT (role_id, permission_id) DO NOTHING;
+SELECT 11, id FROM public.permissions WHERE slug IN ('dashboard.view','permits.view','permits.create','permits.edit','inspections.view') ON CONFLICT (role_id, permission_id) DO NOTHING;
 
 -- 12. Cashier (Role 12)
 INSERT INTO public.role_permissions (role_id, permission_id)

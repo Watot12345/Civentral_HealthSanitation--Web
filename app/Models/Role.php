@@ -236,12 +236,13 @@ class Role
             ['id' => 15, 'module' => 'Sanitation Permits', 'slug' => 'permits.view',         'label' => 'View Permits'],
             ['id' => 16, 'module' => 'Sanitation Permits', 'slug' => 'permits.create',       'label' => 'Create Permits'],
             ['id' => 17, 'module' => 'Sanitation Permits', 'slug' => 'permits.approve',      'label' => 'Approve Permits'],
-            ['id' => 18, 'module' => 'Sanitation Permits', 'slug' => 'inspections.view',     'label' => 'View Inspections'],
-            ['id' => 19, 'module' => 'Sanitation Permits', 'slug' => 'inspections.conduct',  'label' => 'Conduct Inspections'],
+            ['id' => 18, 'module' => 'Sanitation Permits', 'slug' => 'permits.edit',         'label' => 'Edit Permits'],
+            ['id' => 19, 'module' => 'Sanitation Permits', 'slug' => 'inspections.view',     'label' => 'View Inspections'],
+            ['id' => 20, 'module' => 'Sanitation Permits', 'slug' => 'inspections.conduct',  'label' => 'Conduct Inspections'],
 
-            ['id' => 20, 'module' => 'Immunization & Nutrition', 'slug' => 'immunization.view',   'label' => 'View Records'],
-            ['id' => 21, 'module' => 'Immunization & Nutrition', 'slug' => 'immunization.create', 'label' => 'Create Records'],
-            ['id' => 22, 'module' => 'Immunization & Nutrition', 'slug' => 'immunization.edit',   'label' => 'Edit Records'],
+            ['id' => 21, 'module' => 'Immunization & Nutrition', 'slug' => 'immunization.view',   'label' => 'View Records'],
+            ['id' => 22, 'module' => 'Immunization & Nutrition', 'slug' => 'immunization.create', 'label' => 'Create Records'],
+            ['id' => 23, 'module' => 'Immunization & Nutrition', 'slug' => 'immunization.edit',   'label' => 'Edit Records'],
 
             ['id' => 34, 'module' => 'Wastewater Services', 'slug' => 'wastewater.view',   'label' => 'View Wastewater & Septic Records'],
             ['id' => 35, 'module' => 'Wastewater Services', 'slug' => 'wastewater.create', 'label' => 'Create Service Request / Tank'],
@@ -253,13 +254,13 @@ class Role
             ['id' => 32, 'module' => 'Health Surveillance', 'slug' => 'surveillance.edit',   'label' => 'Edit Case & Investigation'],
             ['id' => 33, 'module' => 'Health Surveillance', 'slug' => 'surveillance.manage', 'label' => 'Manage Surveillance & Tracing'],
 
-            ['id' => 23, 'module' => 'System Management', 'slug' => 'users.view',       'label' => 'View Users'],
-            ['id' => 24, 'module' => 'System Management', 'slug' => 'users.create',     'label' => 'Create Users'],
-            ['id' => 25, 'module' => 'System Management', 'slug' => 'users.edit',       'label' => 'Edit Users'],
-            ['id' => 26, 'module' => 'System Management', 'slug' => 'users.delete',     'label' => 'Delete Users'],
-            ['id' => 27, 'module' => 'System Management', 'slug' => 'roles.manage',     'label' => 'Manage Roles'],
-            ['id' => 28, 'module' => 'System Management', 'slug' => 'settings.manage',  'label' => 'Manage Settings'],
-            ['id' => 29, 'module' => 'System Management', 'slug' => 'logs.view',        'label' => 'View Logs'],
+            ['id' => 24, 'module' => 'System Management', 'slug' => 'users.view',       'label' => 'View Users'],
+            ['id' => 25, 'module' => 'System Management', 'slug' => 'users.create',     'label' => 'Create Users'],
+            ['id' => 26, 'module' => 'System Management', 'slug' => 'users.edit',       'label' => 'Edit Users'],
+            ['id' => 27, 'module' => 'System Management', 'slug' => 'users.delete',     'label' => 'Delete Users'],
+            ['id' => 28, 'module' => 'System Management', 'slug' => 'roles.manage',     'label' => 'Manage Roles'],
+            ['id' => 29, 'module' => 'System Management', 'slug' => 'settings.manage',  'label' => 'Manage Settings'],
+            ['id' => 30, 'module' => 'System Management', 'slug' => 'logs.view',        'label' => 'View Logs'],
         ];
     }
 

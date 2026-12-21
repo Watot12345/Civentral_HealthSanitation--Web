@@ -19,7 +19,7 @@ class PermissionService
         'patients.view', 'patients.create', 'patients.edit', 'patients.delete',
         'consultations.view', 'consultations.create', 'triage.view', 'triage.create',
         'prescriptions.view', 'prescriptions.create',
-        'permits.view', 'permits.create', 'permits.approve', 'inspections.view', 'inspections.conduct',
+        'permits.view', 'permits.create', 'permits.edit', 'permits.approve', 'inspections.view', 'inspections.conduct',
         'immunization.view', 'immunization.create', 'immunization.edit',
         'wastewater.view', 'wastewater.create', 'wastewater.edit', 'wastewater.manage',
         'surveillance.view', 'surveillance.create', 'surveillance.edit', 'surveillance.manage',
@@ -577,7 +577,7 @@ class PermissionService
                 'patients.view', 'patients.create', 'patients.edit', 'patients.delete',
                 'consultations.view', 'consultations.create', 'triage.view', 'triage.create',
                 'prescriptions.view', 'prescriptions.create',
-                'permits.view', 'permits.create', 'permits.approve', 'inspections.view', 'inspections.conduct',
+                'permits.view', 'permits.create', 'permits.edit', 'permits.approve', 'inspections.view', 'inspections.conduct',
                 'immunization.view', 'immunization.create', 'immunization.edit',
                 'wastewater.view', 'wastewater.create', 'wastewater.edit', 'wastewater.manage',
                 'surveillance.view', 'surveillance.create', 'surveillance.edit', 'surveillance.manage',
@@ -589,7 +589,7 @@ class PermissionService
                 'patients.view', 'patients.create', 'patients.edit', 'patients.delete',
                 'consultations.view', 'consultations.create', 'triage.view', 'triage.create',
                 'prescriptions.view', 'prescriptions.create',
-                'permits.view', 'permits.create', 'permits.approve', 'inspections.view', 'inspections.conduct',
+                'permits.view', 'permits.create', 'permits.edit', 'permits.approve', 'inspections.view', 'inspections.conduct',
                 'immunization.view', 'immunization.create', 'immunization.edit',
                 'wastewater.view', 'wastewater.create', 'wastewater.edit', 'wastewater.manage',
                 'surveillance.view', 'surveillance.create', 'surveillance.edit', 'surveillance.manage',
@@ -636,7 +636,7 @@ class PermissionService
             'Sanitation Director' => [
                 'dashboard.view', 'dashboard.sanitation',
                 'analytics.view', 'analytics.sanitation', 'reports.view', 'reports.sanitation',
-                'permits.view', 'permits.create', 'permits.approve',
+                'permits.view', 'permits.create', 'permits.edit', 'permits.approve',
                 'inspections.view', 'inspections.conduct',
                 'wastewater.view', 'wastewater.create', 'wastewater.edit',
                 'users.view', 'users.create', 'users.edit'
@@ -647,7 +647,7 @@ class PermissionService
             ],
             'Permit Clerk' => [
                 'dashboard.view', 'dashboard.sanitation',
-                'reports.view', 'reports.sanitation', 'permits.view', 'permits.create', 'inspections.view'
+                'reports.view', 'reports.sanitation', 'permits.view', 'permits.create', 'permits.edit', 'inspections.view'
             ],
             'Cashier' => [
                 'dashboard.view', 'dashboard.sanitation', 'permits.view', 'permits.create'

@@ -215,7 +215,7 @@ class PermitController extends BaseController
     {
         $this->validateCsrf();
         $this->requireDepartment('sanitation');
-        $this->requireCapability(Permissions::PERMITS_CREATE);
+        $this->requireCapability(Permissions::PERMITS_EDIT);
 
         $data = $this->input();
 
