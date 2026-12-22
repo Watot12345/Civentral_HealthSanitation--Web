@@ -72,7 +72,7 @@ class DashboardService
             'patients'           => ['select' => 'id,patient_id,first_name,last_name,status,created_at', 'limit' => 100],
             'consultations'      => ['select' => 'id,status,created_at,diagnosis,icd_code,date', 'limit' => 100],
             'prescriptions'      => ['select' => 'id,status,created_at,dispensed_at', 'limit' => 100],
-            'permits'            => ['select' => 'id,status,created_at,paid,fee,expiry_date', 'limit' => 100],
+            'permits'            => ['select' => 'id,status,created_at,approved_date,paid,fee,expiry_date', 'limit' => 100],
             'inspections'        => ['select' => 'id,status,overall_status,created_at,scheduled_date', 'limit' => 100],
             'appointments'       => ['select' => 'id,status,created_at,priority,appointment_date', 'limit' => 100],
             'children'           => ['select' => 'id,status,created_at,nutrition_status,vaccine_compliance', 'limit' => 100],
@@ -98,7 +98,7 @@ class DashboardService
         $maintenanceRecords = $batch['maintenance_records'] ?? [];
         $wastewaterInvoices = $batch['wastewater_invoices'] ?? [];
         $serviceProviders   = $batch['service_providers'] ?? [];
-        $wastewater         = !empty($septicTanks) ? $septicTanks : ($batch['permits'] ?? []);
+        $wastewater         = $septicTanks;
         $survCases          = $batch['surveillance_cases'] ?? [];
 
         $calcGrowth = function(array $records): string {
@@ -1156,6 +1156,209 @@ class DashboardService
         }));
 
         return array_slice(!empty($scopedLogs) ? $scopedLogs : $filtered, 0, 6);
+    }
+
+    /**
+     * Compute real Sanitation Compliance & Permit Status panel metrics from DB rows.
+     */
+    public static function computeSanitationPanelMetrics(
+        array $permits,
+        array $inspections,
+        array $serviceRequests,
+        array $septicTanks
+    ): array {
+        $totalPermits = count($permits);
+        $activePermits = 0;
+        $pendingPermits = 0;
+        $processingDaysSum = 0.0;
+        $processingDaysCount = 0;
+
+        foreach ($permits as $p) {
+            $status = strtolower(trim((string)($p['status'] ?? '')));
+            if (in_array($status, ['approved', 'active', 'issued', 'completed'], true)) {
+                $activePermits++;
+            } elseif (in_array($status, ['pending', 'under_review'], true)) {
+                $pendingPermits++;
+            }
+
+            if (!empty($p['created_at']) && !empty($p['approved_date'])) {
+                $startTs = strtotime(substr((string)$p['created_at'], 0, 10));
+                $endTs   = strtotime(substr((string)$p['approved_date'], 0, 10));
+                if ($startTs && $endTs && $endTs >= $startTs) {
+                    $processingDaysSum += ($endTs - $startTs) / 86400;
+                    $processingDaysCount++;
+                }
+            }
+        }
+
+        $permitApprovalPct = $totalPermits > 0 ? (int)round(($activePermits / $totalPermits) * 100) : 0;
+        $avgProcessingLabel = $processingDaysCount > 0
+            ? number_format($processingDaysSum / $processingDaysCount, 1) . ' days'
+            : 'N/A';
+
+        $todayStr = date('Y-m-d');
+        $thisMonthStart = strtotime('first day of this month 00:00:00');
+        $lastMonthStart = strtotime('first day of last month 00:00:00');
+        $lastMonthEnd   = strtotime('last day of last month 23:59:59');
+
+        $completedInspections = 0;
+        $scheduledToday = 0;
+        $passingInspections = 0;
+        $followupsPending = 0;
+        $thisMonthCompleted = 0;
+        $thisMonthPassing = 0;
+        $lastMonthCompleted = 0;
+        $lastMonthPassing = 0;
+
+        foreach ($inspections as $insp) {
+            $status = strtolower(trim((string)($insp['status'] ?? '')));
+            $overall = strtolower(trim((string)($insp['overall_status'] ?? '')));
+            $schedDate = substr((string)($insp['scheduled_date'] ?? ''), 0, 10);
+            $inspTs = strtotime((string)($insp['created_at'] ?? $insp['scheduled_date'] ?? ''));
+
+            if ($schedDate === $todayStr && in_array($status, ['scheduled', 'pending', 'in_progress'], true)) {
+                $scheduledToday++;
+            }
+
+            $isCompleted = in_array($status, ['completed', 'passed', 'failed', 'follow_up_required'], true)
+                || in_array($overall, ['passed', 'compliant', 'failed', 'non_compliant', 'conditional'], true);
+            $isPassing = in_array($overall, ['passed', 'compliant'], true)
+                || ($overall === '' && $status === 'passed');
+            $isFollowup = in_array($overall, ['failed', 'non_compliant', 'conditional'], true)
+                || in_array($status, ['failed', 'follow_up_required', 'reinspection'], true);
+
+            if ($isCompleted) {
+                $completedInspections++;
+                if ($isPassing) {
+                    $passingInspections++;
+                }
+                if ($inspTs) {
+                    if ($inspTs >= $thisMonthStart) {
+                        $thisMonthCompleted++;
+                        if ($isPassing) {
+                            $thisMonthPassing++;
+                        }
+                    } elseif ($inspTs >= $lastMonthStart && $inspTs <= $lastMonthEnd) {
+                        $lastMonthCompleted++;
+                        if ($isPassing) {
+                            $lastMonthPassing++;
+                        }
+                    }
+                }
+            }
+            if ($isFollowup) {
+                $followupsPending++;
+            }
+        }
+
+        $inspectionPassPct = $completedInspections > 0
+            ? (int)round(($passingInspections / $completedInspections) * 100)
+            : 0;
+        $lastMonthCompliancePct = $lastMonthCompleted > 0
+            ? (int)round(($lastMonthPassing / $lastMonthCompleted) * 100)
+            : null;
+
+        $wastewaterRequests = count($serviceRequests);
+        $pendingWastewaterRequests = count(array_filter(
+            $serviceRequests,
+            fn($r) => in_array(strtolower(trim((string)($r['status'] ?? ''))), ['pending', 'open'], true)
+        ));
+        $registeredTanks = count($septicTanks);
+
+        $thisMonthReqs = 0;
+        $lastMonthReqs = 0;
+        foreach ($serviceRequests as $req) {
+            $ts = strtotime((string)($req['created_at'] ?? ''));
+            if (!$ts) continue;
+            if ($ts >= $thisMonthStart) {
+                $thisMonthReqs++;
+            } elseif ($ts >= $lastMonthStart && $ts <= $lastMonthEnd) {
+                $lastMonthReqs++;
+            }
+        }
+        if ($thisMonthReqs === 0 && $lastMonthReqs === 0) {
+            $wastewaterGrowthLabel = '0.0% this month';
+        } elseif ($lastMonthReqs === 0) {
+            $wastewaterGrowthLabel = '+' . $thisMonthReqs . ' this month';
+        } else {
+            $diff = (($thisMonthReqs - $lastMonthReqs) / $lastMonthReqs) * 100;
+            $wastewaterGrowthLabel = ($diff >= 0 ? '+' : '') . number_format($diff, 1) . '% this month';
+        }
+
+        return [
+            'total_permits'               => $totalPermits,
+            'active_permits'              => $activePermits,
+            'pending_permits'             => $pendingPermits,
+            'permit_approval_pct'         => $permitApprovalPct,
+            'avg_processing_label'        => $avgProcessingLabel,
+            'completed_inspections'       => $completedInspections,
+            'scheduled_today'             => $scheduledToday,
+            'passing_inspections'         => $passingInspections,
+            'followups_pending'           => $followupsPending,
+            'inspection_pass_pct'         => $inspectionPassPct,
+            'compliance_rate_pct'         => $inspectionPassPct,
+            'last_month_compliance_pct'   => $lastMonthCompliancePct,
+            'wastewater_requests'         => $wastewaterRequests,
+            'pending_wastewater_requests' => $pendingWastewaterRequests,
+            'registered_tanks'            => $registeredTanks,
+            'wastewater_growth_label'     => $wastewaterGrowthLabel,
+        ];
+    }
+
+    /**
+     * Compute real Surveillance right-panel metrics from DB rows.
+     */
+    public static function computeSurveillancePanelMetrics(array $cases): array
+    {
+        $totalCases = count($cases);
+        $criticalCases = 0;
+        $routineCases = 0;
+        $resolvedCases = 0;
+        $pendingCases = 0;
+        $barangayCounts = [];
+
+        foreach ($cases as $c) {
+            $status = strtolower(trim((string)($c['status'] ?? '')));
+            if (in_array($status, ['outbreak', 'critical', 'alert'], true)) {
+                $criticalCases++;
+            } elseif (in_array($status, ['resolved', 'closed', 'recovered'], true)) {
+                $resolvedCases++;
+            } else {
+                $routineCases++;
+            }
+
+            if (in_array($status, ['pending', 'investigating', 'active', 'open', 'outbreak', 'critical', 'alert'], true)) {
+                $pendingCases++;
+            }
+
+            $brgy = trim((string)($c['barangay'] ?? ''));
+            if ($brgy !== '') {
+                $barangayCounts[$brgy] = ($barangayCounts[$brgy] ?? 0) + 1;
+            }
+        }
+
+        arsort($barangayCounts);
+        $topBarangays = [];
+        foreach (array_slice($barangayCounts, 0, 3, true) as $brgyName => $count) {
+            $topBarangays[] = ['barangay' => $brgyName, 'count' => $count];
+        }
+
+        $activeCases = $criticalCases + $routineCases;
+        $activePct = $totalCases > 0 ? (int)round(($activeCases / $totalCases) * 100) : 0;
+        $resolvedPct = $totalCases > 0 ? (int)round(($resolvedCases / $totalCases) * 100) : 0;
+
+        return [
+            'total_cases'     => $totalCases,
+            'critical_cases'  => $criticalCases,
+            'routine_cases'   => $routineCases,
+            'active_cases'    => $activeCases,
+            'pending_cases'   => $pendingCases,
+            'resolved_cases'  => $resolvedCases,
+            'active_pct'      => $activePct,
+            'resolved_pct'    => $resolvedPct,
+            'cluster_count'   => count($barangayCounts),
+            'top_barangays'   => $topBarangays,
+        ];
     }
 
     /**

@@ -306,7 +306,7 @@ class PermitController extends BaseController
                 }
                 
                 $hasOverride = !empty($data['bypass_payment_verification']) || !empty($data['fee_waived']);
-                $isPaidForGate = $hasPaid || $hasOverride || empty($payments);
+                $isPaidForGate = $hasPaid || $hasOverride;
 
                 require_once __DIR__ . '/../Models/Inspection.php';
                 require_once __DIR__ . '/PermitRecordsController.php';
@@ -466,10 +466,15 @@ class PermitController extends BaseController
                 }
                 
                 $hasOverride = !empty($data['bypass_payment_verification']) || !empty($data['fee_waived']);
-                if (!$hasPaid && !$hasOverride && !empty($payments)) {
+                require_once __DIR__ . '/../Models/Inspection.php';
+                require_once __DIR__ . '/PermitRecordsController.php';
+                $inspectionModel = new \App\Models\Inspection();
+                $hasPassedInspection = $inspectionModel->hasPassedInspection($permitDbId);
+                $gate = PermitRecordsController::evaluateApprovalGate($hasPaid || $hasOverride, $hasPassedInspection);
+                if (!$gate['allowed']) {
                     return [
                         'success' => false,
-                        'message' => 'Cannot approve permit: Sanitation permit fees are unpaid. Please complete fee payment before granting approval.',
+                        'message' => $gate['message'],
                         'code'    => 422
                     ];
                 }
@@ -527,6 +532,17 @@ class PermitController extends BaseController
                     'success' => false,
                     'message' => 'Please select an inspector',
                     'code' => 400
+                ];
+            }
+
+            // Block inspection assignment if recorded required documents are still Missing or To Follow
+            $docReadiness = self::evaluateDocumentReadiness((string)($permit['notes'] ?? ''));
+            if (!$docReadiness['ready']) {
+                $incomplete = array_merge($docReadiness['missing'], $docReadiness['to_follow']);
+                return [
+                    'success' => false,
+                    'message' => 'Cannot assign inspector: required documents are incomplete (' . implode(', ', $incomplete) . '). Mark documents as Received or Verified first.',
+                    'code' => 422
                 ];
             }
 
@@ -788,6 +804,48 @@ class PermitController extends BaseController
             'created_at' => $p['created_at'] ?? '',
             'updated_at' => $p['updated_at'] ?? ''
         ], $p);
+    }
+
+    /**
+     * Parse [DOCUMENT REQUIREMENTS RECORD] from permit notes and evaluate readiness.
+     * Supports Missing, Received, Verified, and To Follow (plus legacy Pending/Submitted).
+     */
+    public static function evaluateDocumentReadiness(string $notes): array
+    {
+        $missing = [];
+        $toFollow = [];
+        $received = [];
+        $verified = [];
+
+        if ($notes !== '' && str_contains($notes, '[DOCUMENT REQUIREMENTS RECORD]')) {
+            $lines = preg_split('/\r\n|\r|\n/', $notes) ?: [];
+            foreach ($lines as $line) {
+                $trimmed = trim($line);
+                if (preg_match('/^•?\s*\[(MISSING|TO_FOLLOW|TO FOLLOW|PENDING|RECEIVED|VERIFIED|SUBMITTED)\]\s*(.+?)(?::\s*Ref#|$)/i', $trimmed, $m)) {
+                    $state = strtoupper(str_replace(' ', '_', trim($m[1])));
+                    $docTitle = trim($m[2]);
+                    if ($state === 'MISSING') {
+                        $missing[] = $docTitle;
+                    } elseif ($state === 'TO_FOLLOW' || $state === 'PENDING') {
+                        $toFollow[] = $docTitle;
+                    } elseif ($state === 'VERIFIED') {
+                        $verified[] = $docTitle;
+                    } else {
+                        $received[] = $docTitle;
+                    }
+                }
+            }
+        }
+
+        $ready = empty($missing) && empty($toFollow);
+
+        return [
+            'ready'     => $ready,
+            'missing'   => $missing,
+            'to_follow' => $toFollow,
+            'received'  => $received,
+            'verified'  => $verified,
+        ];
     }
 
     /**

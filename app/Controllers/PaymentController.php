@@ -185,6 +185,10 @@ class PaymentController extends BaseController
                     'paid' => true,
                     'payment_method' => $data['method'],
                 ];
+                $orRef = trim((string)($payload['reference_number'] ?? $createdPayment['reference_number'] ?? ''));
+                if ($orRef !== '') {
+                    $updateFields['payment_reference'] = $orRef;
+                }
                 $this->permitModel->updateById($data['permit_id'], $updateFields);
                 $this->autoGeneratePermitDocument((int)$data['permit_id'], $createdPayment['receipt_number'] ?? null);
             }

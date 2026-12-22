@@ -165,17 +165,17 @@ if ($canViewActivityFeed) {
 require_once __DIR__ . '/../config/database.php';
 $dashDb = Database::getInstance();
 $sbStorageMetrics = [
-    'usage_percent' => 0.08,
-    'total_files' => 12,
-    'total_formatted' => '1.2 MB',
+    'usage_percent' => 0.0,
+    'total_files' => 0,
+    'total_formatted' => '0 B',
     'quota_formatted' => '1 GB',
-    'buckets_count' => 6
+    'buckets_count' => 0
 ];
 $sbDbMetrics = [
     'status' => 'healthy',
-    'total_records' => 540,
-    'active_tables_count' => 33,
-    'latency_ms' => 45
+    'total_records' => 0,
+    'active_tables_count' => 0,
+    'latency_ms' => null
 ];
 $cachedStorage = $dashCache->getStale('dash_storage_metrics');
 if ($cachedStorage !== null && is_array($cachedStorage['data'])) {
@@ -1583,6 +1583,14 @@ if ($_isHcRole) {
                 </div>
             </div>
             <?php elseif ($_isSanRole): ?>
+            <?php
+                $_sanPanel = \App\Services\DashboardService::computeSanitationPanelMetrics(
+                    $_permitsDbRecords,
+                    $_inspectionsDbRecords,
+                    $_serviceReqDbRecords,
+                    $_septicDbRecords
+                );
+            ?>
             <!-- SANITATION: Compliance & Permit Status Panel -->
             <div class="bg-white rounded-2xl p-4 border border-c1/25 shadow-sm flex flex-col h-[400px] lg:h-[420px]">
                 <div class="flex items-center justify-between mb-3 flex-shrink-0">
@@ -1608,16 +1616,16 @@ if ($_isHcRole) {
                                 </div>
                                 <div>
                                     <p class="text-xs font-bold text-amber-900">Permit Processing</p>
-                                    <p class="text-[10px] text-amber-700">156 active &bull; 3 pending approval</p>
+                                    <p class="text-[10px] text-amber-700"><?= number_format($_sanPanel['active_permits']) ?> active &bull; <?= number_format($_sanPanel['pending_permits']) ?> pending review</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-amber-500 text-white font-black text-xs rounded-lg shadow-sm">87%</span>
+                            <span class="px-2.5 py-1 bg-amber-500 text-white font-black text-xs rounded-lg shadow-sm"><?= $_sanPanel['permit_approval_pct'] ?>%</span>
                         </div>
                         <div class="mt-2">
                             <div class="w-full bg-amber-200 h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-amber-500 h-full rounded-full" style="width:87%"></div>
+                                <div class="bg-amber-500 h-full rounded-full" style="width:<?= $_sanPanel['permit_approval_pct'] ?>%"></div>
                             </div>
-                            <p class="text-[9px] text-amber-700 mt-1"><i class="fas fa-clock mr-1"></i>Avg. processing: 3.2 days</p>
+                            <p class="text-[9px] text-amber-700 mt-1"><i class="fas fa-clock mr-1"></i>Avg. processing: <?= htmlspecialchars($_sanPanel['avg_processing_label']) ?></p>
                         </div>
                     </div>
 
@@ -1630,16 +1638,16 @@ if ($_isHcRole) {
                                 </div>
                                 <div>
                                     <p class="text-xs font-bold text-emerald-900">Field Inspections</p>
-                                    <p class="text-[10px] text-emerald-700">89 completed &bull; 12 scheduled today</p>
+                                    <p class="text-[10px] text-emerald-700"><?= number_format($_sanPanel['completed_inspections']) ?> completed &bull; <?= number_format($_sanPanel['scheduled_today']) ?> scheduled today</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-xs rounded-lg shadow-sm">90%</span>
+                            <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-xs rounded-lg shadow-sm"><?= $_sanPanel['inspection_pass_pct'] ?>%</span>
                         </div>
                         <div class="mt-2">
                             <div class="w-full bg-emerald-200 h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-emerald-500 h-full rounded-full" style="width:90%"></div>
+                                <div class="bg-emerald-500 h-full rounded-full" style="width:<?= $_sanPanel['inspection_pass_pct'] ?>%"></div>
                             </div>
-                            <p class="text-[9px] text-emerald-700 mt-1"><i class="fas fa-map-marker-alt mr-1"></i>2 follow-ups pending &bull; 87 passing</p>
+                            <p class="text-[9px] text-emerald-700 mt-1"><i class="fas fa-map-marker-alt mr-1"></i><?= number_format($_sanPanel['followups_pending']) ?> follow-ups pending &bull; <?= number_format($_sanPanel['passing_inspections']) ?> passing</p>
                         </div>
                     </div>
 
@@ -1652,14 +1660,14 @@ if ($_isHcRole) {
                                 </div>
                                 <div>
                                     <p class="text-xs font-bold text-purple-900">Wastewater & Septic</p>
-                                    <p class="text-[10px] text-purple-700">23 requests &bull; 1,284 registered tanks</p>
+                                    <p class="text-[10px] text-purple-700"><?= number_format($_sanPanel['wastewater_requests']) ?> requests &bull; <?= number_format($_sanPanel['registered_tanks']) ?> registered tanks</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-purple-600 text-white font-black text-xs rounded-lg shadow-sm">5 Pending</span>
+                            <span class="px-2.5 py-1 bg-purple-600 text-white font-black text-xs rounded-lg shadow-sm"><?= number_format($_sanPanel['pending_wastewater_requests']) ?> Pending</span>
                         </div>
                         <div class="mt-1.5 text-[9px] text-purple-800 flex items-center justify-between border-t border-purple-200/60 pt-1.5">
-                            <span><i class="fas fa-flask mr-1"></i>Septic registry current</span>
-                            <span class="font-bold text-purple-900">+4.1% this month</span>
+                            <span><i class="fas fa-flask mr-1"></i>Septic registry synced</span>
+                            <span class="font-bold text-purple-900"><?= htmlspecialchars($_sanPanel['wastewater_growth_label']) ?></span>
                         </div>
                     </div>
 
@@ -1670,17 +1678,20 @@ if ($_isHcRole) {
                                 <i class="fas fa-chart-line text-blue-600 text-xs"></i>
                                 <span class="text-xs font-bold text-slate-800">Overall Compliance Rate</span>
                             </div>
-                            <span class="text-[10px] font-bold text-blue-600">92% Compliant</span>
+                            <span class="text-[10px] font-bold text-blue-600"><?= $_sanPanel['compliance_rate_pct'] ?>% Compliant</span>
                         </div>
                         <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                            <div class="bg-blue-500 h-full rounded-full" style="width: 92%"></div>
+                            <div class="bg-blue-500 h-full rounded-full" style="width: <?= $_sanPanel['compliance_rate_pct'] ?>%"></div>
                         </div>
-                        <p class="text-[9px] text-slate-500 mt-1"><i class="fas fa-calendar mr-1"></i>This month vs. 88% last month</p>
+                        <p class="text-[9px] text-slate-500 mt-1"><i class="fas fa-calendar mr-1"></i><?= $_sanPanel['last_month_compliance_pct'] !== null ? ('This period vs. ' . $_sanPanel['last_month_compliance_pct'] . '% last month') : ($_sanPanel['completed_inspections'] > 0 ? 'Based on completed inspections' : 'No completed inspections yet') ?></p>
                     </div>
 
                 </div>
             </div>
             <?php elseif ($_isSurvRole): ?>
+            <?php
+                $_survPanel = \App\Services\DashboardService::computeSurveillancePanelMetrics($_survCasesDbRecords);
+            ?>
             <!-- SURVEILLANCE LEAD RIGHT PANEL (Column 3) -->
             <div class="bg-white rounded-2xl p-4 border border-c1/25 shadow-sm flex flex-col h-[400px] lg:h-[420px]">
                 <div class="flex items-center justify-between mb-3 flex-shrink-0">
@@ -1705,25 +1716,23 @@ if ($_isHcRole) {
                                     <i class="fas fa-location-dot text-xs"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-bold text-rose-900">Dengue Hotspots</p>
-                                    <p class="text-[10px] text-rose-700">3 Active Clusters • 28 Cases</p>
+                                    <p class="text-xs font-bold text-rose-900">Barangay Case Clusters</p>
+                                    <p class="text-[10px] text-rose-700"><?= number_format($_survPanel['cluster_count']) ?> Affected Barangays &bull; <?= number_format($_survPanel['total_cases']) ?> Cases</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-rose-600 text-white font-black text-xs rounded-lg shadow-sm">P1 Alert</span>
+                            <span class="px-2.5 py-1 bg-rose-600 text-white font-black text-xs rounded-lg shadow-sm"><?= $_survPanel['critical_cases'] > 0 ? ($_survPanel['critical_cases'] . ' Alert') : 'Normal' ?></span>
                         </div>
                         <div class="mt-2 text-[9px] text-rose-800 space-y-1">
-                            <div class="flex justify-between">
-                                <span><i class="fas fa-map-pin mr-1"></i>Brgy. San Jose</span>
-                                <span class="font-bold">12 cases</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span><i class="fas fa-map-pin mr-1"></i>Brgy. Poblacion</span>
-                                <span class="font-bold">9 cases</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span><i class="fas fa-map-pin mr-1"></i>Brgy. Santa Cruz</span>
-                                <span class="font-bold">7 cases</span>
-                            </div>
+                            <?php if (empty($_survPanel['top_barangays'])): ?>
+                                <p class="text-rose-700/80">No active barangay clusters recorded yet.</p>
+                            <?php else: ?>
+                                <?php foreach ($_survPanel['top_barangays'] as $_tb): ?>
+                                <div class="flex justify-between">
+                                    <span><i class="fas fa-map-pin mr-1"></i><?= htmlspecialchars($_tb['barangay']) ?></span>
+                                    <span class="font-bold"><?= number_format($_tb['count']) ?> case<?= $_tb['count'] === 1 ? '' : 's' ?></span>
+                                </div>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </div>
                     </div>
 
@@ -1736,20 +1745,20 @@ if ($_isHcRole) {
                                 </div>
                                 <div>
                                     <p class="text-xs font-bold text-amber-900">Priority Investigations</p>
-                                    <p class="text-[10px] text-amber-700">5 Critical • 42 Routine</p>
+                                    <p class="text-[10px] text-amber-700"><?= number_format($_survPanel['critical_cases']) ?> Critical &bull; <?= number_format($_survPanel['routine_cases']) ?> Routine</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-amber-500 text-white font-black text-xs rounded-lg shadow-sm">47 Active</span>
+                            <span class="px-2.5 py-1 bg-amber-500 text-white font-black text-xs rounded-lg shadow-sm"><?= number_format($_survPanel['active_cases']) ?> Active</span>
                         </div>
                         <div class="mt-2">
                             <div class="w-full bg-amber-200 h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-amber-500 h-full rounded-full" style="width:72%"></div>
+                                <div class="bg-amber-500 h-full rounded-full" style="width:<?= $_survPanel['active_pct'] ?>%"></div>
                             </div>
-                            <p class="text-[9px] text-amber-700 mt-1"><i class="fas fa-user-md mr-1"></i>8 Field Epidemiologists deployed</p>
+                            <p class="text-[9px] text-amber-700 mt-1"><i class="fas fa-user-md mr-1"></i><?= number_format($_survPanel['pending_cases']) ?> open cases under field review</p>
                         </div>
                     </div>
 
-                    <!-- Lab Network Status -->
+                    <!-- Case Resolution Progress -->
                     <div class="p-3 bg-blue-50 rounded-xl border border-blue-200">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2.5">
@@ -1757,21 +1766,21 @@ if ($_isHcRole) {
                                     <i class="fas fa-flask-vial text-xs"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-bold text-blue-900">Laboratory Network</p>
-                                    <p class="text-[10px] text-blue-700">3 Labs Active • 89 Pending</p>
+                                    <p class="text-xs font-bold text-blue-900">Case Verification &amp; Closure</p>
+                                    <p class="text-[10px] text-blue-700"><?= number_format($_survPanel['resolved_cases']) ?> Resolved &bull; <?= number_format($_survPanel['pending_cases']) ?> Open</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-blue-600 text-white font-black text-xs rounded-lg shadow-sm">85% Capacity</span>
+                            <span class="px-2.5 py-1 bg-blue-600 text-white font-black text-xs rounded-lg shadow-sm"><?= $_survPanel['resolved_pct'] ?>% Closed</span>
                         </div>
                         <div class="mt-2">
                             <div class="w-full bg-blue-200 h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-blue-500 h-full rounded-full" style="width:85%"></div>
+                                <div class="bg-blue-500 h-full rounded-full" style="width:<?= $_survPanel['resolved_pct'] ?>%"></div>
                             </div>
-                            <p class="text-[9px] text-blue-700 mt-1"><i class="fas fa-clock mr-1"></i>Avg. turnaround: 48 hours</p>
+                            <p class="text-[9px] text-blue-700 mt-1"><i class="fas fa-clock mr-1"></i>Synced from live surveillance case records</p>
                         </div>
                     </div>
 
-                    <!-- Contact Tracing Metrics -->
+                    <!-- Outbreak Watch Summary -->
                     <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2.5">
@@ -1779,15 +1788,15 @@ if ($_isHcRole) {
                                     <i class="fas fa-people-arrows text-xs"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs font-bold text-emerald-900">Contact Tracing</p>
-                                    <p class="text-[10px] text-emerald-700">94% Contact Rate • 12 Tracers</p>
+                                    <p class="text-xs font-bold text-emerald-900">Surveillance Coverage</p>
+                                    <p class="text-[10px] text-emerald-700"><?= number_format($_survPanel['cluster_count']) ?> Barangays Reported</p>
                                 </div>
                             </div>
-                            <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-xs rounded-lg shadow-sm">412 Traced</span>
+                            <span class="px-2.5 py-1 bg-emerald-600 text-white font-black text-xs rounded-lg shadow-sm"><?= number_format($_survPanel['total_cases']) ?> Logged</span>
                         </div>
                         <div class="mt-1.5 text-[9px] text-emerald-800 flex items-center justify-between border-t border-emerald-200/60 pt-1.5">
-                            <span><i class="fas fa-phone-volume mr-1"></i>388 reached</span>
-                            <span class="font-bold text-emerald-900">24 unreachable</span>
+                            <span><i class="fas fa-check-circle mr-1"></i><?= number_format($_survPanel['resolved_cases']) ?> resolved</span>
+                            <span class="font-bold text-emerald-900"><?= number_format($_survPanel['active_cases']) ?> active</span>
                         </div>
                     </div>
 
@@ -1924,10 +1933,10 @@ if ($_isHcRole) {
                                     </p>
                                 </div>
                             </div>
-                            <span class="text-[9px] text-[#4a6080]">10 min ago</span>
+                            <span class="text-[9px] text-[#4a6080]"><?= date('g:i A') ?></span>
                         </div>
                         <div class="mt-1.5 text-[9px] text-[#4a6080]">
-                            <i class="fas fa-clock text-[8px] mr-1" aria-hidden="true"></i> Uptime: 199d 02h 14m
+                            <i class="fas fa-clock text-[8px] mr-1" aria-hidden="true"></i> PHP <?= htmlspecialchars(PHP_VERSION) ?> &bull; Online
                         </div>
                     </div>
 
@@ -1948,8 +1957,8 @@ if ($_isHcRole) {
                             <span class="text-[9px] text-[#4a6080] font-medium">PostgreSQL</span>
                         </div>
                         <div class="mt-1.5 text-[9px] text-[#4a6080] flex items-center justify-between">
-                            <span><i class="fas fa-link text-[8px] mr-1 text-emerald-500" aria-hidden="true"></i> <?= htmlspecialchars((string)($sbDbMetrics['total_records'] ?? 530)); ?> Live Records (<?= htmlspecialchars((string)($sbDbMetrics['active_tables_count'] ?? 33)); ?> tables)</span>
-                            <span class="font-semibold text-emerald-600"><?= htmlspecialchars((string)($sbDbMetrics['latency_ms'] ?? 45)); ?>ms</span>
+                            <span><i class="fas fa-link text-[8px] mr-1 text-emerald-500" aria-hidden="true"></i> <?= number_format((int)($sbDbMetrics['total_records'] ?? 0)); ?> Live Records (<?= number_format((int)($sbDbMetrics['active_tables_count'] ?? 0)); ?> tables)</span>
+                            <span class="font-semibold text-emerald-600"><?= isset($sbDbMetrics['latency_ms']) && $sbDbMetrics['latency_ms'] !== null ? (htmlspecialchars((string)$sbDbMetrics['latency_ms']) . 'ms') : 'Syncing'; ?></span>
                         </div>
                     </div>
 
@@ -2005,22 +2014,22 @@ if ($_isHcRole) {
                                 <div>
                                     <p class="text-xs font-semibold text-[#1a2e44]">Supabase Storage</p>
                                     <p class="text-[10px] text-blue-600 font-semibold">
-                                        <i class="fas fa-chart-pie text-[8px] mr-1" aria-hidden="true"></i> <?= number_format($sbStorageMetrics['usage_percent'] ?? 0.01, 2); ?>% Used
+                                        <i class="fas fa-chart-pie text-[8px] mr-1" aria-hidden="true"></i> <?= number_format((float)($sbStorageMetrics['usage_percent'] ?? 0), 2); ?>% Used
                                     </p>
                                 </div>
                             </div>
-                            <span class="text-[9px] text-slate-500 font-medium"><?= htmlspecialchars((string)($sbStorageMetrics['total_files'] ?? 1)); ?> file<?= ($sbStorageMetrics['total_files'] ?? 1) == 1 ? '' : 's'; ?></span>
+                            <span class="text-[9px] text-slate-500 font-medium"><?= number_format((int)($sbStorageMetrics['total_files'] ?? 0)); ?> file<?= ((int)($sbStorageMetrics['total_files'] ?? 0)) === 1 ? '' : 's'; ?></span>
                         </div>
                         <div class="mt-1.5">
                             <div class="flex justify-between text-[8px] text-[#4a6080] mb-0.5 font-medium">
-                                <span><?= htmlspecialchars((string)($sbStorageMetrics['total_formatted'] ?? '79.8 KB')); ?> used</span>
+                                <span><?= htmlspecialchars((string)($sbStorageMetrics['total_formatted'] ?? '0 B')); ?> used</span>
                                 <span><?= htmlspecialchars((string)($sbStorageMetrics['quota_formatted'] ?? '1 GB')); ?> quota</span>
                             </div>
                             <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                <div class="h-full bg-blue-600 rounded-full transition-all duration-500" style="width:<?= max(2, min(100, (float)($sbStorageMetrics['usage_percent'] ?? 0.01))); ?>%"></div>
+                                <div class="h-full bg-blue-600 rounded-full transition-all duration-500" style="width:<?= max(0, min(100, (float)($sbStorageMetrics['usage_percent'] ?? 0))); ?>%"></div>
                             </div>
                             <div class="text-[8px] text-slate-400 mt-1 flex items-center justify-between">
-                                <span><?= htmlspecialchars((string)($sbStorageMetrics['buckets_count'] ?? 6)); ?> cloud storage buckets active</span>
+                                <span><?= number_format((int)($sbStorageMetrics['buckets_count'] ?? 0)); ?> cloud storage buckets active</span>
                                 <span class="text-emerald-600 font-semibold flex items-center gap-0.5"><i class="fas fa-check text-[7px]"></i> Healthy</span>
                             </div>
                         </div>

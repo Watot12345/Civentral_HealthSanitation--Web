@@ -524,11 +524,26 @@ $title = 'Permit Applications';
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Official Receipt (O.R.) Number <span class="text-rose-500">*</span></label>
-                <input type="text" id="treasury_or_number" required placeholder="e.g. OR-2026-104892" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                <input type="text" id="treasury_or_number" required placeholder="Enter exact O.R. # from City Treasurer's Office" autocomplete="off" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                <p class="text-[11px] text-slate-400 mt-1">Must match the physical Official Receipt issued by the City Treasurer's Office (never auto-generated).</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Exact Amount Paid (₱) <span class="text-rose-500">*</span></label>
+                    <input type="number" id="treasury_or_amount_input" required step="0.01" min="0.01" placeholder="0.00" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">O.R. Date <span class="text-rose-500">*</span></label>
+                    <input type="date" id="treasury_or_date" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Payer Name on O.R. <span class="text-rose-500">*</span></label>
+                <input type="text" id="treasury_or_payer_name" required placeholder="Exact name printed on Official Receipt" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Remarks</label>
-                <input type="text" id="treasury_or_notes" placeholder="Verified physical O.R. from City Treasurer's Office" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
+                <input type="text" id="treasury_or_notes" placeholder="Optional verification notes (e.g. Window #, Collecting Officer)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-medium/40 focus:border-brand-medium outline-none">
             </div>
             <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onclick="printOrderOfPayment(document.getElementById('treasury_or_permit_id').value)"
@@ -689,35 +704,40 @@ function renderRequirementsChecklist(businessType) {
     const requirements = SANITATION_REQUIREMENTS_MATRIX[normalizedType] || SANITATION_REQUIREMENTS_MATRIX['Non-Food / Public Accommodation'];
 
     reqList.innerHTML = requirements.map((req, idx) => `
-        <div id="req_card_${idx}" class="p-2.5 bg-white rounded-lg border border-slate-200 shadow-2xs space-y-1.5 transition-all">
-            <div class="flex items-center justify-between font-semibold text-slate-800 text-xs">
-                <label class="flex items-center gap-2 cursor-pointer select-none">
-                    <input type="checkbox"
-                           id="req_doc_check_${idx}"
-                           class="req-doc-checkbox w-4 h-4 rounded text-brand-dark focus:ring-brand-medium border-slate-300 accent-brand-dark cursor-pointer"
-                           checked
-                           onchange="toggleReqItemState(${idx})">
-                    <span id="req_doc_title_${idx}" class="text-slate-800">${escapeHtml(req)}</span>
-                </label>
-                <span id="req_status_badge_${idx}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"><i class="fa-solid fa-square-check mr-1" aria-hidden="true"></i>Submitted</span>
+        <div id="req_card_${idx}" class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 shadow-2xs space-y-1.5 transition-all">
+            <div class="flex items-center justify-between gap-2 font-semibold text-slate-800 text-xs">
+                <span id="req_doc_title_${idx}" class="text-slate-700">${escapeHtml(req)}</span>
+                <span id="req_status_badge_${idx}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 flex-shrink-0"><i class="fa-solid fa-circle-xmark mr-1" aria-hidden="true"></i>Missing</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5">
+                <div>
+                    <select name="req_doc_state_${idx}"
+                            id="req_doc_state_${idx}"
+                            onchange="updateReqDocState(${idx})"
+                            class="req-doc-state-select w-full px-2.5 py-1.5 border border-slate-200 rounded-md text-xs bg-white font-semibold focus:ring-1 focus:ring-brand-medium outline-none">
+                        <option value="Missing" selected>Missing</option>
+                        <option value="Received">Received</option>
+                        <option value="Verified">Verified</option>
+                        <option value="To Follow">To Follow</option>
+                    </select>
+                </div>
                 <div>
                     <input type="text"
                            name="req_doc_id_${idx}"
                            id="req_doc_id_${idx}"
                            data-req-title="${escapeHtml(req)}"
-                           placeholder="Cert / Serial Ref ID (e.g. WTR-2026-9012)"
-                           class="req-doc-ref-input w-full px-2.5 py-1.5 border border-slate-200 rounded-md text-xs focus:ring-1 focus:ring-brand-medium outline-none font-mono">
+                           placeholder="Cert / Serial Ref ID (optional)"
+                           class="req-doc-ref-input w-full px-2.5 py-1.5 border border-slate-200 rounded-md text-xs bg-white focus:ring-1 focus:ring-brand-medium outline-none font-mono">
                 </div>
                 <div>
                     <select name="req_doc_type_${idx}"
                             id="req_doc_type_${idx}"
                             onchange="toggleDropZone(${idx})"
                             class="req-doc-type-select w-full px-2.5 py-1.5 border border-slate-200 rounded-md text-xs bg-slate-50 focus:ring-1 focus:ring-brand-medium outline-none">
+                        <option value="Not Provided Yet" selected>Not Provided Yet</option>
                         <option value="Physical Copy (Photocopy On-File)">Physical Copy (Photocopy On-File)</option>
                         <option value="Digital Upload">Digital Upload (Drag & Drop File)</option>
-                        <option value="To Follow / Pending">To Follow / Pending</option>
+                        <option value="To Follow">To Follow</option>
                     </select>
                 </div>
             </div>
@@ -736,7 +756,7 @@ function renderRequirementsChecklist(businessType) {
                 </div>
                 <div id="dropzone_file_preview_${idx}" class="hidden flex items-center justify-between bg-white p-2 rounded-lg border border-brand-border text-xs text-brand-dark font-semibold">
                     <span class="flex items-center gap-1.5 truncate max-w-[220px]" id="dropzone_file_name_${idx}">
-                        <i class="fa-solid fa-file-check text-brand-medium"></i> document.pdf
+                        <i class="fa-solid fa-file-check text-brand-medium"></i> No file selected
                     </span>
                     <button type="button" onclick="clearDropzoneFile(${idx}, event)" class="text-rose-500 hover:text-rose-700 text-xs px-1.5 py-0.5 rounded hover:bg-rose-50 z-20">
                         <i class="fa-solid fa-xmark"></i> Remove
@@ -747,67 +767,70 @@ function renderRequirementsChecklist(businessType) {
     `).join('');
 
     if (reqCount) {
-        reqCount.textContent = `${requirements.length} Required Documents`;
+        reqCount.textContent = `${requirements.length} Required Documents (All Missing by Default)`;
     }
 
     reqContainer.classList.remove('hidden');
 }
 
-function toggleReqItemState(idx) {
-    const chk = document.getElementById(`req_doc_check_${idx}`);
+function updateReqDocState(idx) {
+    const stateSelect = document.getElementById(`req_doc_state_${idx}`);
     const card = document.getElementById(`req_card_${idx}`);
     const badge = document.getElementById(`req_status_badge_${idx}`);
-    const title = document.getElementById(`req_doc_title_${idx}`);
     const typeSelect = document.getElementById(`req_doc_type_${idx}`);
     const dropzone = document.getElementById(`dropzone_container_${idx}`);
+    if (!stateSelect || !card || !badge) return;
 
-    if (!chk || !card) return;
-
-    if (chk.checked) {
-        card.classList.remove('opacity-60', 'bg-slate-50');
-        card.classList.add('bg-white');
-        if (title) title.classList.remove('line-through', 'text-slate-400');
-        if (badge) {
-            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
-            badge.innerHTML = '<i class="fa-solid fa-square-check mr-1" aria-hidden="true"></i>Submitted';
-        }
-        if (typeSelect && typeSelect.value === 'To Follow / Pending') {
+    const state = stateSelect.value;
+    if (state === 'Verified') {
+        card.className = 'p-2.5 bg-white rounded-lg border border-emerald-200 shadow-2xs space-y-1.5 transition-all';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0';
+        badge.innerHTML = '<i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>Verified';
+        if (typeSelect && (typeSelect.value === 'Not Provided Yet' || typeSelect.value === 'To Follow')) {
             typeSelect.value = 'Physical Copy (Photocopy On-File)';
         }
+    } else if (state === 'Received') {
+        card.className = 'p-2.5 bg-white rounded-lg border border-blue-200 shadow-2xs space-y-1.5 transition-all';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 flex-shrink-0';
+        badge.innerHTML = '<i class="fa-solid fa-inbox mr-1" aria-hidden="true"></i>Received';
+        if (typeSelect && (typeSelect.value === 'Not Provided Yet' || typeSelect.value === 'To Follow')) {
+            typeSelect.value = 'Physical Copy (Photocopy On-File)';
+        }
+    } else if (state === 'To Follow') {
+        card.className = 'p-2.5 bg-amber-50/50 rounded-lg border border-amber-200 shadow-2xs space-y-1.5 transition-all';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 flex-shrink-0';
+        badge.innerHTML = '<i class="fa-solid fa-clock mr-1" aria-hidden="true"></i>To Follow';
+        if (typeSelect) typeSelect.value = 'To Follow';
+        if (dropzone) dropzone.classList.add('hidden');
     } else {
-        card.classList.add('opacity-60', 'bg-slate-50');
-        card.classList.remove('bg-white');
-        if (title) title.classList.add('line-through', 'text-slate-400');
-        if (badge) {
-            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
-            badge.innerHTML = '<i class="fa-regular fa-square mr-1" aria-hidden="true"></i>Pending / To Follow';
-        }
-        if (typeSelect) {
-            typeSelect.value = 'To Follow / Pending';
-        }
-        if (dropzone) {
-            dropzone.classList.add('hidden');
-        }
+        card.className = 'p-2.5 bg-slate-50 rounded-lg border border-slate-200 shadow-2xs space-y-1.5 transition-all';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 flex-shrink-0';
+        badge.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1" aria-hidden="true"></i>Missing';
+        if (typeSelect) typeSelect.value = 'Not Provided Yet';
+        if (dropzone) dropzone.classList.add('hidden');
     }
 }
 
 function toggleDropZone(idx) {
     const typeSelect = document.getElementById(`req_doc_type_${idx}`);
     const dropzone = document.getElementById(`dropzone_container_${idx}`);
-    const chk = document.getElementById(`req_doc_check_${idx}`);
+    const stateSelect = document.getElementById(`req_doc_state_${idx}`);
     if (!typeSelect || !dropzone) return;
 
     if (typeSelect.value === 'Digital Upload') {
         dropzone.classList.remove('hidden');
-        if (chk && !chk.checked) {
-            chk.checked = true;
-            toggleReqItemState(idx);
+        if (stateSelect && (stateSelect.value === 'Missing' || stateSelect.value === 'To Follow')) {
+            stateSelect.value = 'Received';
+            updateReqDocState(idx);
         }
     } else {
         dropzone.classList.add('hidden');
-        if (typeSelect.value === 'To Follow / Pending' && chk && chk.checked) {
-            chk.checked = false;
-            toggleReqItemState(idx);
+        if (typeSelect.value === 'To Follow' && stateSelect && stateSelect.value !== 'To Follow') {
+            stateSelect.value = 'To Follow';
+            updateReqDocState(idx);
+        } else if (typeSelect.value === 'Not Provided Yet' && stateSelect && stateSelect.value !== 'Missing') {
+            stateSelect.value = 'Missing';
+            updateReqDocState(idx);
         }
     }
 }
@@ -1088,6 +1111,43 @@ async function loadPermits(page = 1) {
     }
 }
 
+function getPrimaryPermitAction(p) {
+    const status = (p.status || 'pending').toLowerCase();
+    if (!p.paid && (status === 'pending' || status === 'under_review')) {
+        return `<button onclick="openRecordTreasuryORModal(${p.id})"
+                        class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 whitespace-nowrap"
+                        title="Issue Order of Payment or record City Treasurer O.R.">
+                    <i class="fa-solid fa-building-columns text-[10px]"></i> Record O.R.
+                </button>`;
+    }
+    if (status === 'pending') {
+        return `<button onclick="openAssignInspectorModal(${p.id})"
+                        class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 whitespace-nowrap"
+                        title="Assign a Sanitation Inspector and schedule inspection">
+                    <i class="fa-solid fa-user-check text-[10px]"></i> Assign Inspector
+                </button>`;
+    }
+    if (status === 'under_review') {
+        return `<button onclick="openAssignInspectorModal(${p.id})"
+                        class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 whitespace-nowrap"
+                        title="Reassign or reschedule inspection">
+                    <i class="fa-solid fa-clipboard-check text-[10px]"></i> Inspection
+                </button>`;
+    }
+    if (status === 'rejected') {
+        return `<button onclick="reapplyPermit(${p.id})"
+                        class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-semibold transition flex items-center gap-1 whitespace-nowrap"
+                        title="Create a new application from this record">
+                    <i class="fa-solid fa-file-circle-plus text-[10px]"></i> Re-apply
+                </button>`;
+    }
+    return `<button onclick="viewPermit(${p.id})"
+                    class="px-2.5 py-1 bg-brand-light/70 hover:bg-brand-light text-brand-dark border border-brand-border rounded-lg text-[11px] font-semibold transition flex items-center gap-1 whitespace-nowrap"
+                    title="View Permit Details">
+                <i class="fa-solid fa-eye text-[10px]"></i> View
+            </button>`;
+}
+
 // ============================================================
 // RENDER TABLE
 // ============================================================
@@ -1165,48 +1225,36 @@ function renderTable(permits) {
             </td>
             <td class="px-4 py-3 text-slate-500 text-xs">${escapeHtml(dateApplied)}</td>
             <td class="px-4 py-3">
-                <div class="flex items-center justify-center gap-1">
-                    <!-- View Details -->
-                    <button onclick="viewPermit(${p.id})"
-                            class="p-1.5 text-brand-medium hover:bg-brand-light rounded-lg transition" title="View Details">
-                        <i class="fa-solid fa-eye text-sm"></i>
-                    </button>
+                <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                    <!-- Primary Status-Based Next Action -->
+                    ${getPrimaryPermitAction(p)}
 
-                    <!-- Record City Treasurer's Office O.R. / Print Order of Payment -->
-                    ${!p.paid ? `
-                        <button onclick="openRecordTreasuryORModal(${p.id})"
-                                class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition"
-                                title="Order of Payment / Record City Treasurer O.R.">
-                            <i class="fa-solid fa-building-columns text-sm"></i>
+                    <!-- Secondary Actions -->
+                    ${(p.status !== 'approved' && p.status !== 'expired') ? `
+                        <button onclick="viewPermit(${p.id})"
+                                class="p-1.5 text-brand-medium hover:bg-brand-light rounded-lg transition" title="View Details" aria-label="View Details">
+                            <i class="fa-solid fa-eye text-sm"></i>
                         </button>
                     ` : ''}
 
-                    <!-- Assign / Reassign Inspector after requirements verification. -->
-                    ${(p.status === 'pending' || p.status === 'under_review') ? `
+                    ${(!p.paid && p.status === 'pending') ? `
                         <button onclick="openAssignInspectorModal(${p.id})"
-                                class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                                title="${p.status === 'under_review' ? 'Reassign Inspector' : 'Assign to Inspector'}">
+                                class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Assign to Inspector" aria-label="Assign to Inspector">
                             <i class="fa-solid fa-user-check text-sm"></i>
                         </button>
                     ` : ''}
 
                     <!-- Edit Application -->
                     <button onclick="editPermit(${p.id})"
-                            class="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition" title="Edit Application">
+                            class="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 rounded-lg transition" title="Edit Application" aria-label="Edit Application">
                         <i class="fa-solid fa-pen text-sm"></i>
                     </button>
 
                     <!-- Cancel Application (Pending only) -->
                     ${p.status === 'pending' ? `
                         <button onclick="cancelPermit(${p.id})"
-                                class="p-1.5 text-rose-400 hover:bg-rose-50 hover:text-rose-600 rounded-lg transition" title="Cancel Application">
+                                class="p-1.5 text-rose-400 hover:bg-rose-50 hover:text-rose-600 rounded-lg transition" title="Cancel Application" aria-label="Cancel Application">
                             <i class="fa-solid fa-ban text-sm"></i>
-                        </button>
-                    ` : ''}
-                    ${p.status === 'rejected' ? `
-                        <button onclick="reapplyPermit(${p.id})"
-                                class="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Re-apply">
-                            <i class="fa-solid fa-file-circle-plus text-sm"></i>
                         </button>
                     ` : ''}
                 </div>
@@ -1493,12 +1541,36 @@ async function viewPermit(id) {
                 ${(() => {
                     const categoryReqs = SANITATION_REQUIREMENTS_MATRIX[normalizeBusinessCategory(p.business_type)] || SANITATION_REQUIREMENTS_MATRIX['Non-Food / Public Accommodation'] || [];
                     if (!categoryReqs.length) return '';
+                    const parsedDocs = {};
+                    if (p.notes && p.notes.includes('[DOCUMENT REQUIREMENTS RECORD]')) {
+                        p.notes.split(/\r?\n/).forEach(line => {
+                            const m = line.trim().match(/^•?\s*\[(MISSING|TO_FOLLOW|TO FOLLOW|PENDING|RECEIVED|VERIFIED|SUBMITTED)\]\s*(.+?):\s*Ref#\s*([^\(]+?)(?:\s*\((.+)\))?$/i);
+                            if (m) {
+                                const rawState = m[1].toUpperCase().replace(/\s+/g, '_');
+                                const normState = rawState === 'VERIFIED' ? 'Verified'
+                                    : (rawState === 'RECEIVED' || rawState === 'SUBMITTED') ? 'Received'
+                                    : (rawState === 'TO_FOLLOW' || rawState === 'PENDING') ? 'To Follow'
+                                    : 'Missing';
+                                parsedDocs[m[2].trim().toLowerCase()] = {
+                                    state: normState,
+                                    refId: (m[3] || '').trim(),
+                                    mode: (m[4] || '').trim()
+                                };
+                            }
+                        });
+                    }
+                    const stateBadgeMap = {
+                        'Verified': 'bg-emerald-100 text-emerald-700 border-emerald-200',
+                        'Received': 'bg-blue-100 text-blue-700 border-blue-200',
+                        'To Follow': 'bg-amber-100 text-amber-700 border-amber-200',
+                        'Missing': 'bg-rose-100 text-rose-700 border-rose-200'
+                    };
                     return `
                         <div class="col-span-2 bg-slate-50 rounded-xl p-4 border border-slate-200 mt-2 space-y-2">
                             <div class="flex items-center justify-between">
                                 <h5 class="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
                                     <i class="fa-solid fa-folder-open text-brand-medium"></i>
-                                    Document Requirements & Physical Copy Tracking
+                                    Document Requirements & Verification Status
                                 </h5>
                                 <a href="documents.php?q=${encodeURIComponent(p.applicant || '')}" class="text-[11px] font-bold text-brand-medium hover:text-brand-dark flex items-center gap-1">
                                     <i class="fa-solid fa-search"></i> Find in Documents
@@ -1509,26 +1581,30 @@ async function viewPermit(id) {
                                     <thead class="bg-slate-100/80 text-slate-500 font-bold uppercase text-[10px]">
                                         <tr>
                                             <th class="px-2.5 py-1.5">Requirement Item</th>
+                                            <th class="px-2.5 py-1.5">Status</th>
                                             <th class="px-2.5 py-1.5">Submission Mode</th>
                                             <th class="px-2.5 py-1.5">Document / Cert Ref ID</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-200">
-                                        ${categoryReqs.map((r, idx) => `
+                                        ${categoryReqs.map((r) => {
+                                            const rec = parsedDocs[r.trim().toLowerCase()] || null;
+                                            const state = rec ? rec.state : 'Missing';
+                                            const badgeClass = stateBadgeMap[state] || stateBadgeMap['Missing'];
+                                            const mode = rec && rec.mode ? rec.mode : 'Not submitted yet';
+                                            const refId = rec && rec.refId && rec.refId !== 'NONE' ? rec.refId : '—';
+                                            return `
                                             <tr>
                                                 <td class="px-2.5 py-2 font-medium text-slate-800">${escapeHtml(r)}</td>
-                                                <td class="px-2.5 py-2 text-slate-600">
-                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-light/70 text-brand-dark border border-brand-border/60">
-                                                        <i class="fa-solid fa-file-lines mr-1" aria-hidden="true"></i>Physical / Recorded On-File
+                                                <td class="px-2.5 py-2">
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">
+                                                        ${escapeHtml(state)}
                                                     </span>
                                                 </td>
-                                                <td class="px-2.5 py-2 font-mono text-slate-700 font-bold">
-                                                    <a href="documents.php?q=${encodeURIComponent(r)}" class="hover:underline text-brand-dark">
-                                                        ${escapeHtml(p.permit_id || 'SAN')}-DOC-${idx + 1}
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        `).join('')}
+                                                <td class="px-2.5 py-2 text-slate-600 text-[11px]">${escapeHtml(mode)}</td>
+                                                <td class="px-2.5 py-2 font-mono text-slate-700 font-semibold">${escapeHtml(refId)}</td>
+                                            </tr>`;
+                                        }).join('')}
                                     </tbody>
                                 </table>
                             </div>
@@ -1588,7 +1664,11 @@ function openRecordTreasuryORModal(permitId) {
     document.getElementById('treasury_or_business_type').textContent = p.business_type || 'Non-Food / Public Accommodation';
     const fee = parseFloat(p.fee || 0);
     document.getElementById('treasury_or_amount_display').textContent = '₱' + fee.toLocaleString('en-US', { minimumFractionDigits: 2 });
-    document.getElementById('treasury_or_number').value = p.reference_number || `OR-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+    // Never auto-generate a fake O.R. number: keep empty unless a real recorded O.R. already exists
+    document.getElementById('treasury_or_number').value = p.payment_reference || p.reference_number || '';
+    document.getElementById('treasury_or_amount_input').value = fee > 0 ? fee.toFixed(2) : '';
+    document.getElementById('treasury_or_date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('treasury_or_payer_name').value = p.owner_name || p.applicant || '';
     document.getElementById('treasury_or_notes').value = '';
 
     ModalSystem.open('recordTreasuryORModal');
@@ -1599,62 +1679,82 @@ async function submitTreasuryOR() {
     if (!permitId) return;
 
     const p = permitsCache[permitId];
-    const amount = p ? parseFloat(p.fee || 0) : 1500;
+    const assessedFee = p ? parseFloat(p.fee || 0) : 0;
     const method = document.getElementById('treasury_or_method').value;
     const orNum = document.getElementById('treasury_or_number').value.trim();
+    const amountPaid = parseFloat(document.getElementById('treasury_or_amount_input').value || '0');
+    const orDate = document.getElementById('treasury_or_date').value.trim();
+    const payerName = document.getElementById('treasury_or_payer_name').value.trim();
     const notes = document.getElementById('treasury_or_notes').value.trim();
 
-    if (!orNum) {
-        ModalSystem.toast.error('Please enter the Official Receipt (O.R.) number issued by the City Treasurer\'s Office.');
+    if (!orNum || orNum.length < 4) {
+        ModalSystem.toast.error('Please enter the valid Official Receipt (O.R.) number issued by the City Treasurer\'s Office.');
+        return;
+    }
+    if (!amountPaid || amountPaid <= 0) {
+        ModalSystem.toast.error('Please enter the exact amount paid printed on the Official Receipt.');
+        return;
+    }
+    if (assessedFee > 0 && Math.abs(amountPaid - assessedFee) > 0.01) {
+        ModalSystem.toast.error(`Amount paid (₱${amountPaid.toFixed(2)}) must match the assessed permit fee (₱${assessedFee.toFixed(2)}).`);
+        return;
+    }
+    if (!orDate) {
+        ModalSystem.toast.error('Please select the Official Receipt date.');
+        return;
+    }
+    if (!payerName) {
+        ModalSystem.toast.error('Please enter the payer name printed on the Official Receipt.');
         return;
     }
 
-    try {
-        let paymentRecorded = false;
+    const confirmSummary = `Confirm recording Official Receipt ${orNum} for ₱${amountPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })} (Payer: ${payerName}, Date: ${orDate})? This marks the permit fee as verified against the City Treasurer's Office.`;
+
+    const executeSave = async () => {
         try {
+            const verificationNote = [
+                `Official Receipt verified against City Treasurer's Office (${method})`,
+                `Payer: ${payerName}`,
+                `O.R. Date: ${orDate}`,
+                notes ? `Notes: ${notes}` : ''
+            ].filter(Boolean).join(' | ');
+
             await apiRequest('../../api/payments.php', {
                 method: 'POST',
                 body: JSON.stringify({
                     permit_id: parseInt(permitId, 10),
-                    amount: amount > 0 ? amount : 1500,
+                    amount: amountPaid,
                     method: 'cash',
                     reference_number: orNum,
-                    notes: notes || `Official Receipt verified — City Treasurer's Office — Authorized Collecting Officer (${method})`
+                    notes: verificationNote
                 })
             });
-            paymentRecorded = true;
-        } catch (e) {
-            console.warn('Payment API notice:', e);
-        }
 
-        if (!paymentRecorded) {
-            await apiRequest(API_BASE + '?id=' + permitId + '&action=update', {
-                method: 'POST',
-                body: JSON.stringify({
-                    paid: 1,
-                    payment_method: method,
-                    reference_number: orNum
-                })
-            });
-        }
+            if (permitsCache[permitId]) {
+                permitsCache[permitId].paid = 1;
+                permitsCache[permitId].payment_method = method;
+                permitsCache[permitId].payment_reference = orNum;
+                permitsCache[permitId].reference_number = orNum;
+            }
 
-        if (permitsCache[permitId]) {
-            permitsCache[permitId].paid = 1;
-            permitsCache[permitId].payment_method = method;
-            permitsCache[permitId].reference_number = orNum;
-        }
+            ModalSystem.close('recordTreasuryORModal');
+            ModalSystem.toast.success('Official Receipt (' + orNum + ') recorded and verified!');
+            window._lastLocalPermitAction = Date.now();
+            loadStats();
+            loadPermits(currentPage);
 
-        ModalSystem.close('recordTreasuryORModal');
-        ModalSystem.toast.success('Official Receipt (' + orNum + ') recorded from City Treasurer\'s Office!');
-        window._lastLocalPermitAction = Date.now();
-        loadStats();
-        loadPermits(currentPage);
-
-        if (typeof window.broadcastSanitationChange === 'function') {
-            window.broadcastSanitationChange('permits', { action: 'paid', id: permitId });
+            if (typeof window.broadcastSanitationChange === 'function') {
+                window.broadcastSanitationChange('permits', { action: 'paid', id: permitId });
+            }
+        } catch (err) {
+            ModalSystem.toast.error('Failed to record Official Receipt: ' + err.message);
         }
-    } catch (err) {
-        ModalSystem.toast.error('Failed to record Official Receipt: ' + err.message);
+    };
+
+    if (typeof ModalSystem !== 'undefined' && typeof ModalSystem.confirm === 'function') {
+        ModalSystem.confirm(confirmSummary, executeSave, { title: 'Confirm Treasury O.R. Verification' });
+    } else if (window.confirm(confirmSummary)) {
+        await executeSave();
     }
 }
 
@@ -1947,18 +2047,19 @@ document.getElementById('newPermitForm').addEventListener('submit', async functi
     docRefInputs.forEach((input, idx) => {
         const title = input.getAttribute('data-req-title') || '';
         const val = input.value.trim();
-        const chk = document.getElementById(`req_doc_check_${idx}`);
-        const isChecked = chk ? chk.checked : true;
+        const stateSelect = document.getElementById(`req_doc_state_${idx}`);
+        const docState = stateSelect ? stateSelect.value : 'Missing';
+        const stateToken = docState.toUpperCase().replace(/\s+/g, '_');
         const typeSelect = document.getElementById(`req_doc_type_${idx}`);
-        const submissionType = typeSelect ? typeSelect.value : (isChecked ? 'Physical Copy (Photocopy On-File)' : 'To Follow / Pending');
+        const submissionType = typeSelect ? typeSelect.value : 'Not Provided Yet';
         const fileInput = document.getElementById(`req_doc_file_${idx}`);
         const uploadedFile = fileInput && fileInput.files && fileInput.files.length ? fileInput.files[0].name : null;
 
         if (title) {
             docRecords.push({
                 title: title,
-                is_submitted: isChecked,
-                ref_id: val || (uploadedFile ? 'DIGITAL: ' + uploadedFile : (isChecked ? 'ON-FILE' : 'NONE')),
+                state_token: stateToken,
+                ref_id: val || (uploadedFile ? 'DIGITAL: ' + uploadedFile : 'NONE'),
                 submission_type: uploadedFile ? `Digital Upload (${uploadedFile})` : submissionType
             });
         }
@@ -1966,7 +2067,7 @@ document.getElementById('newPermitForm').addEventListener('submit', async functi
 
     let finalNotes = data.notes || '';
     if (docRecords.length > 0) {
-        const reqSummary = '[DOCUMENT REQUIREMENTS RECORD]\n' + docRecords.map(r => `• [${r.is_submitted ? 'SUBMITTED' : 'PENDING'}] ${r.title}: Ref# ${r.ref_id} (${r.submission_type})`).join('\n');
+        const reqSummary = '[DOCUMENT REQUIREMENTS RECORD]\n' + docRecords.map(r => `• [${r.state_token}] ${r.title}: Ref# ${r.ref_id} (${r.submission_type})`).join('\n');
         finalNotes = finalNotes ? `${reqSummary}\n\n${finalNotes}` : reqSummary;
     }
     data.notes = finalNotes;
