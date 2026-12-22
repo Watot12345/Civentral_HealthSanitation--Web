@@ -53,11 +53,52 @@ check('Citizen API allows only GET/POST protected routes', str_contains($appEdge
 $permitController = file_get_contents($root . '/app/Controllers/PermitController.php') ?: '';
 check('Permit updates require a dedicated PERMITS_EDIT capability', str_contains($permitController, 'Permissions::PERMITS_EDIT'));
 
-$phpMigration = file_get_contents($root . '/database/migrations/2026_12_08_citizen_health_integration.sql') ?: '';
-$appMigration = file_get_contents($citizenRoot . '/supabase/migrations/20261208_citizen_health_integration.sql') ?: '';
-check('CitizenApp and PHP integration migrations match', $phpMigration !== '' && $phpMigration === $appMigration);
+$phpMigrations = glob($root . '/database/migrations/*citizen*.sql') ?: [];
+$appMigrations = glob($citizenRoot . '/supabase/migrations/*citizen*.sql') ?: [];
+$phpMigMap = [];
+foreach ($phpMigrations as $path) {
+    $norm = str_replace('_', '', basename($path));
+    $phpMigMap[$norm] = $path;
+}
+$appMigMap = [];
+foreach ($appMigrations as $path) {
+    $norm = str_replace('_', '', basename($path));
+    $appMigMap[$norm] = $path;
+}
+$allMigKeys = array_unique(array_merge(array_keys($phpMigMap), array_keys($appMigMap)));
+sort($allMigKeys);
+$mismatchedMigs = [];
+foreach ($allMigKeys as $key) {
+    if (!isset($phpMigMap[$key]) || !isset($appMigMap[$key])) {
+        $mismatchedMigs[] = $key . ' (missing in ' . (!isset($phpMigMap[$key]) ? 'PHP' : 'CitizenApp') . ')';
+        continue;
+    }
+    $a = file_get_contents($phpMigMap[$key]) ?: '';
+    $b = file_get_contents($appMigMap[$key]) ?: '';
+    if ($a === '' || $a !== $b) {
+        $mismatchedMigs[] = $key . ' (content differs)';
+    }
+}
+check(
+    'CitizenApp and PHP integration migrations match (' . count($allMigKeys) . ' files)',
+    !empty($allMigKeys) && empty($mismatchedMigs),
+    implode(', ', $mismatchedMigs)
+);
 
 check('Mobile Edge PII write path requires DB_ENCRYPTION_KEY', str_contains($appEdgeIndex, "Deno.env.get('DB_ENCRYPTION_KEY')") && str_contains($appEdgeIndex, 'if (!dbEncryptionKey)'));
+
+$dirtyEdgeOutput = [];
+$dirtyEdgeExit = 0;
+exec(
+    'git -C ' . escapeshellarg($citizenRoot) . ' status --porcelain -- supabase/functions supabase/migrations 2>&1',
+    $dirtyEdgeOutput,
+    $dirtyEdgeExit
+);
+check(
+    'CitizenApp supabase/functions and supabase/migrations are cleanly committed',
+    $dirtyEdgeExit === 0 && empty(array_filter(array_map('trim', $dirtyEdgeOutput))),
+    implode('; ', $dirtyEdgeOutput)
+);
 
 if ($failed) {
     echo "\nDeployment verification failed: " . count($failed) . " issue(s).\n";
