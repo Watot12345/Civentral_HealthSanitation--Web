@@ -138,38 +138,31 @@ assert_true(
 assert_true(
     'Duplicate built-in maplibregl.GeolocateControl is removed from mapping.php',
     !str_contains($mappingHtml, 'maplibregl.GeolocateControl'),
-    'Expected only the custom My Location button so there are not two competing location controls'
+    'Expected no competing MapLibre GeolocateControl'
 );
 
 assert_true(
-    'locateUser checks window.isSecureContext before geolocation to explain HTTP/LAN failures',
-    str_contains($mappingHtml, 'window.isSecureContext'),
-    'Expected locateUser to detect insecure origin (non-HTTPS/non-localhost) and explain why location failed'
+    'Staff GIS map removes citizen-facing My Location button and Reset button',
+    !str_contains($mappingHtml, 'btnLocateUser') && !str_contains($mappingHtml, 'onclick="resetMapView()"'),
+    'Expected My Location and Reset buttons to be removed from staff GIS toolbar'
 );
 
 assert_true(
-    'locateUser error handler distinguishes geolocation error codes (PERMISSION_DENIED, POSITION_UNAVAILABLE, TIMEOUT)',
-    str_contains($mappingHtml, 'PERMISSION_DENIED') && str_contains($mappingHtml, 'POSITION_UNAVAILABLE') && str_contains($mappingHtml, 'TIMEOUT'),
-    'Expected locateUser error toast to report the specific geolocation failure reason'
+    'Staff GIS map removes personal proximity badges (You Are Outside / Nearest Cluster)',
+    !str_contains($mappingHtml, 'gisNearestClusterBadge') && !str_contains($mappingHtml, 'You Are Outside'),
+    'Expected citizen proximity badges to be removed from staff GIS map'
 );
 
 assert_true(
-    'locateUser checks case bounds before flying to user location',
-    str_contains($mappingHtml, 'isWithinCaseBounds('),
-    'Expected locateUser to only flyTo user location when it falls within the active case bounds'
+    'Staff GIS map does not prompt staff browsers for personal GPS geolocation',
+    !str_contains($mappingHtml, 'navigator.geolocation'),
+    'Expected no browser geolocation calls in staff GIS map'
 );
 
 assert_true(
-    'resetMapView always fits all cases instead of flying back to userLocationCoords',
-    preg_match('/function\s+resetMapView\s*\(\)\s*\{[^}]*fitAllCases\(\)/s', $mappingHtml) === 1
-        && preg_match('/function\s+resetMapView\s*\(\)\s*\{[^}]*userLocationCoords/s', $mappingHtml) !== 1,
-    'Expected resetMapView() to always fit all cases so out-of-jurisdiction staff can return to clusters'
-);
-
-assert_true(
-    'mapping.php includes distance-to-nearest-cluster readout and Haversine helper',
-    str_contains($mappingHtml, 'gisNearestClusterBadge') && str_contains($mappingHtml, 'findNearestCluster') && str_contains($mappingHtml, 'haversineDistanceKm'),
-    'Expected distance-to-nearest-cluster badge and Haversine calculation'
+    'Staff GIS map automatically fits all active surveillance cases on load',
+    str_contains($mappingHtml, 'fitAllCases();'),
+    'Expected fitAllCases() to frame active cases on map load'
 );
 
 // =====================================================================
